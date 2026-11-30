@@ -15,6 +15,7 @@ import { notion } from "./client";
 import { notionConfig } from "../config";
 import { cached } from "../cache";
 import * as x from "./extract";
+import { projectSocialSnapshot, type SocialAnalyticsSnapshot } from "../social/content-analytics";
 
 const EDITORIAL_TTL_MS = 5 * 60 * 1000; // workflow state moves daily, not weekly
 
@@ -170,6 +171,7 @@ export interface PerformanceSnapshotRow {
     sessions: number | null;
     engagementRate: number | null;
     assetIds: string[];
+    social?: SocialAnalyticsSnapshot;
 }
 
 /** Audits DB has no verified property catalogue — mapped schema-tolerantly. */
@@ -269,20 +271,35 @@ const mapContentNeed = (p: PageObjectResponse): ContentNeedRow => ({
     impactEvidence: x.richText(x.prop(p.properties, "Impact Evidence")),
 });
 
-const mapPerformanceSnapshot = (p: PageObjectResponse): PerformanceSnapshotRow => ({
-    id: p.id,
-    title: x.anyTitle(p.properties),
-    channel: x.select(x.prop(p.properties, "Channel")),
-    weekOf: x.date(x.prop(p.properties, "Week Of")),
-    source: x.select(x.prop(p.properties, "Source")),
-    impressions: x.number(x.prop(p.properties, "Impressions")),
-    clicks: x.number(x.prop(p.properties, "Clicks")),
-    ctr: x.number(x.prop(p.properties, "CTR")),
-    averagePosition: x.number(x.prop(p.properties, "Average Position")),
-    sessions: x.number(x.prop(p.properties, "Sessions")),
-    engagementRate: x.number(x.prop(p.properties, "Engagement Rate")),
-    assetIds: x.relationIds(x.prop(p.properties, "Asset")),
-});
+const mapPerformanceSnapshot = (p: PageObjectResponse): PerformanceSnapshotRow => {
+    const properties = p.properties;
+    const channel = x.select(x.prop(properties, "Channel"));
+    const source = x.select(x.prop(properties, "Source"));
+    const weekOf = x.date(x.prop(properties, "Week Of"));
+    const social = projectSocialSnapshot({
+        channel, source, weekOf, recordedAt: p.created_time,
+        rawPayload: x.richText(x.prop(properties, "Raw Payload")),
+        format: x.select(x.prop(properties, "Media Product Type")),
+        postUrl: x.url(x.prop(properties, "Post URL")),
+        views: x.number(x.prop(properties, "Views")),
+        minutesWatched: x.number(x.prop(properties, "Watch Time")),
+    });
+    return {
+        id: p.id,
+        title: x.anyTitle(properties),
+        channel,
+        weekOf,
+        source,
+        impressions: x.number(x.prop(properties, "Impressions")),
+        clicks: x.number(x.prop(properties, "Clicks")),
+        ctr: x.number(x.prop(properties, "CTR")),
+        averagePosition: x.number(x.prop(properties, "Average Position")),
+        sessions: x.number(x.prop(properties, "Sessions")),
+        engagementRate: x.number(x.prop(properties, "Engagement Rate")),
+        assetIds: x.relationIds(x.prop(properties, "Asset")),
+        ...(social && { social }),
+    };
+};
 
 const mapActivityLog = (p: PageObjectResponse): ActivityLogRow => ({
     id: p.id,
