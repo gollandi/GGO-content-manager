@@ -6,6 +6,7 @@ import { useNotionData } from "../../lib/hooks/useNotionData";
 import type { PerformanceSnapshotRow } from "../../lib/notion/editorial";
 import type { NatasciaReport } from "../../lib/notion/natascia";
 import { day, summariseWeek } from "../../lib/social/views";
+import SocialAnalyticsPanel from "./SocialAnalyticsPanel";
 
 /**
  * Performance — read-only. Natascia's weekly readings and the Performance
@@ -64,20 +65,23 @@ function NatasciaPanel() {
 
 export default function PerformancePage() {
     const { data: rows, loading, error } = useNotionData<PerformanceSnapshotRow>("/api/notion/performance-snapshot");
-    const week = useMemo(() => summariseWeek(rows), [rows]);
+    const otherRows = useMemo(() => rows.filter((row) => !row.social), [rows]);
+    const week = useMemo(() => summariseWeek(otherRows), [otherRows]);
     const latestRows = useMemo(
-        () => rows.filter((r) => day(r.weekOf) === week.latest).sort((a, b) => (b.impressions ?? 0) - (a.impressions ?? 0)),
-        [rows, week.latest],
+        () => otherRows.filter((r) => day(r.weekOf) === week.latest).sort((a, b) => (b.impressions ?? 0) - (a.impressions ?? 0)),
+        [otherRows, week.latest],
     );
 
     return (
-        <div className="mx-auto max-w-5xl p-8 max-sm:p-4">
+        <div className="mx-auto w-full max-w-5xl p-8 max-sm:p-4">
             <header className="page-header">
                 <div>
                     <h1 className="page-title">Risultati</h1>
-                    <p className="page-subtitle">Come sono andati il sito e i canali — sola lettura. Dati fino a domenica scorsa.</p>
+                    <p className="page-subtitle">Come sono andati il sito e i canali — sola lettura.</p>
                 </div>
             </header>
+
+            <SocialAnalyticsPanel rows={rows} loading={loading} error={error} />
 
             <section className={section}>
                 <h2 className={h2}>La lettura settimanale di Natascia</h2>
@@ -99,7 +103,7 @@ export default function PerformancePage() {
             </section>
 
             <section className={section}>
-                <h2 className={h2}>Tutte le righe dell'ultima settimana</h2>
+                <h2 className={h2}>Altre righe dell’ultima settimana</h2>
                 {!loading && !error && (
                     <div className="overflow-x-auto">
                         <table className="w-full text-[13px] [&_td]:border-t [&_td]:border-paper-edge [&_td]:py-1.5 [&_td]:pr-4 [&_th]:pb-1.5 [&_th]:pr-4 [&_th]:font-semibold">
