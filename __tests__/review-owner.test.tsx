@@ -1,6 +1,7 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { localToday } from "../lib/house/families";
 import ReviewPage from "../app/review/page";
 
 vi.mock("next/link", () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
@@ -17,15 +18,15 @@ const row = (over: Record<string, unknown> = {}) => ({
 const state = (calendar: unknown[]) => ({ wall: [], desk: [], website: [], calendar, generatedAt: "2026-11-26T10:00:00.000Z", cached: false });
 
 let posts: Record<string, unknown>[];
-function serve(rows: unknown[][]) {
+function serve(rows: unknown[][], answer: (() => Promise<unknown>) = async () => ({ ok: true }), desk: unknown[] = []) {
     posts = [];
     let reads = 0;
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
         if (init?.method === "POST") {
             posts.push(JSON.parse(String(init.body)));
-            return { ok: true, status: 200, headers: new Headers(), json: async () => ({ ok: true }) } as Response;
+            return { ok: true, status: 200, headers: new Headers(), json: answer } as Response;
         }
-        const body = state(rows[Math.min(reads++, rows.length - 1)]);
+        const body = { ...state(rows[Math.min(reads++, rows.length - 1)]), desk };
         return { ok: true, status: 200, headers: new Headers(), json: async () => body } as Response;
     }));
 }
@@ -106,6 +107,49 @@ describe("publishing takes two steps", () => {
         expect(posts[0]).toMatchObject({ decision: "settle", verdict: "sent", sanityId: "s", comment: "" });
     });
 
+    it("keeps the page still while an act is on its way", async () => {
+        let finish!: (v: unknown) => void;
+        serve([[row(), row({ rowId: "r2", title: "Another post" })]], () => new Promise((r) => { finish = r; }));
+        render(<ReviewPage />);
+        await press("Approva e pubblica…");
+        await arm();
+        await press("Sì, pubblica");
+        await press("Torna al post");
+        expect(screen.getByRole("dialog")).toBeTruthy();
+        await press("Another post");
+        expect(screen.getByRole("heading", { name: "Varicocele" })).toBeTruthy();
+        await act(async () => { finish({ ok: true }); });
+        expect(await screen.findByText(/^Approvato alle/)).toBeTruthy();
+        expect(posts).toHaveLength(1);
+    });
+
+    it("says on the post itself when the hand-off stopped halfway", async () => {
+        serve([[row()]], async () => ({ ok: true, send: { outcome: "partial", posts: [{ sanityId: "social-aa-instagram", outcome: "failed", detail: "no" }] } }));
+        render(<ReviewPage />);
+        await press("Approva e pubblica…");
+        await arm();
+        await press("Sì, pubblica");
+        expect((await screen.findAllByText(/^Consegna incompleta/)).some((el) => el.className.includes("notice"))).toBe(true);
+    });
+
+    it("promises a day, never an hour the approval does not send", async () => {
+        serve([[row({ date: `${iso(3)}T18:30:00.000Z` })]]);
+        render(<ReviewPage />);
+        await screen.findByRole("heading", { name: "Varicocele" });
+        expect(screen.queryByText(/\d\d:30/)).toBeNull();
+        await press("Approva e pubblica…");
+        await arm();
+        await press("Sì, pubblica");
+        expect(posts[0]).toMatchObject({ date: iso(3) });
+    });
+
+    it("says a post dated today goes out as soon as it is ready", async () => {
+        serve([[row({ date: localToday() })]]);
+        render(<ReviewPage />);
+        await press("Approva e pubblica…");
+        expect(screen.getByRole("heading", { name: "Esce al pubblico oggi, appena è pronto" })).toBeTruthy();
+    });
+
     it("confirms a hand-off to Buffer too", async () => {
         serve([[row({ status: "Approved", sanitySync: "staged" })]]);
         render(<ReviewPage />);
@@ -157,6 +201,18 @@ describe("the closings behind Altro", () => {
         await press("Rimanda con la nota");
         expect(posts[0]).toMatchObject({ decision: "modify", comment: "Accorcia." });
     });
+});
+
+it("offers the Desk's standing instruction for editing and does not send it unchanged", async () => {
+    serve([[]], undefined, [{ rowId: "d", title: "Clip", type: "clip-script", status: "Pending", priority: "Normal", due: null, correction: "Taglia a 40 secondi.", body: "x", videos: [], media: [], url: "" }]);
+    render(<ReviewPage />);
+    await press("Rimanda con una nota");
+    const box = screen.getByLabelText(/La nota va a Ernesto/) as HTMLTextAreaElement;
+    expect(box.value).toBe("Taglia a 40 secondi.");
+    expect((screen.getByRole("button", { name: "Rimanda con la nota" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(box, { target: { value: "Taglia a 40 secondi. E i sottotitoli." } });
+    await press("Rimanda con la nota");
+    expect(posts[0]).toMatchObject({ rowId: "d", target: "desk", decision: "modify", comment: "Taglia a 40 secondi. E i sottotitoli." });
 });
 
 it("tells what happened in words and keeps the house's own markers for JJ", async () => {

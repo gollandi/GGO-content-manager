@@ -12,7 +12,7 @@ import { dayLabel } from "../../lib/social/submission-state";
 import { EDITORIAL_KINDS, needsNewDate } from "../../lib/house/families";
 import type { Decision, Entry, WebsiteArticle } from "../../lib/cancello/gate-types";
 
-type Act = { decision: Decision; at: number } | undefined;
+type Act = { decision: Decision; at: number; problem?: string } | undefined;
 
 /* ── The stage: the thing itself ────────────────────────────────────────── */
 
@@ -158,10 +158,8 @@ export function DocumentSide({ entry, isSocial, act, busy, problem, plannedDate,
     const posts = c ? composePosts(c) : [];
     const mark = entry.mark ?? null;
     const { events, rest } = readHistory(c?.notes ?? (d ? d.correction : ""));
-    const planned = plannedDate || c?.date;
-    // A slot's time is shown while JJ has not moved its day.
-    const slot = c?.date && c.date.length > 10 && planned?.slice(0, 10) === c.date.slice(0, 10) ? new Date(c.date) : null;
-    const day = dayLabel(planned) && `${dayLabel(planned)}${slot && !Number.isNaN(slot.getTime()) ? `, ${slot.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}` : ""}`;
+    // The day only: an approval sends a day, so a time here would promise an hour nobody keeps.
+    const day = dayLabel(plannedDate || c?.date);
     const passed = c ? needsNewDate({ proposed: c.date ?? null, planned: plannedDate }) : false;
     const elsewhere = [...new Set(posts.flatMap((p) => p.elsewhere))];
 
@@ -270,10 +268,10 @@ export function DocumentSide({ entry, isSocial, act, busy, problem, plannedDate,
             {/* The acts: always in view, the same place on every post. */}
             <div className="sticky bottom-0 z-30 space-y-2.5 border-t border-line bg-white px-9 py-5 max-lg:bottom-[calc(4.6rem+env(safe-area-inset-bottom))] max-lg:px-6 max-lg:py-3 max-sm:px-5">
                 {problem}
-                {!isSocial && c?.heldUnreadable && (
+                {!isSocial && !act && c?.heldUnreadable && (
                     <p className="notice" role="alert">Non riesco a leggere da Sanity lo stato della consegna: un post potrebbe essere già su Buffer.</p>
                 )}
-                {!isSocial && c?.held?.map((post) => (
+                {!isSocial && !act && c?.held?.map((post) => (
                     <div key={post.sanityId} className="notice" role="alert">
                         <p>{post.message}</p>
                         {post.reason && <p className="mt-1 font-normal">Risposta ricevuta: {post.reason}</p>}
@@ -338,6 +336,7 @@ function Landed({ entry, act, next, onOpen }: { entry: Entry; act: NonNullable<A
         : "Rifiutato";
     return (
         <div className="space-y-2.5" role="status">
+            {act.problem && <p className="notice">{act.problem}</p>}
             <p className="flex items-center gap-2.5 font-semibold"><Icon name="check" className="text-leaf" /> {what} alle {at}</p>
             {next && (
                 <button type="button" className="act-primary w-full" onClick={() => onOpen(next.key)}>

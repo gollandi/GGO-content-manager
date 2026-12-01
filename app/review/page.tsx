@@ -87,7 +87,10 @@ export default function ReviewPage() {
     const [dates, setDates] = useState<Record<string, string>>({});
     const [toast, setToast] = useState<string | null>(null);
     const [openKey, setOpenKey] = useState<string | null>(null);
-    const [landed, setLanded] = useState<{ entry: Entry; act: { decision: Decision; at: number } } | null>(null);
+    const [landed, setLanded] = useState<{ entry: Entry; act: { decision: Decision; at: number; problem?: string } } | null>(null);
+    // While an act is on its way the page stays where it is: its answer must
+    // never land on, or unlock, another post.
+    const inFlight = useRef(false);
     /**
      * The sheet open over the post, and the post it was opened for: if the
      * queue is re-read underneath and another post takes its place, the sheet
@@ -295,6 +298,7 @@ export default function ReviewPage() {
     // The open post lives in the address, so Back closes it and Oggi can link to it.
     useEffect(() => {
         const read = () => {
+            if (inFlight.current) return;
             let key = "";
             try { key = decodeURIComponent(window.location.hash.slice(1)); } catch { /* a mangled link opens nothing */ }
             setLanded(null);
@@ -306,6 +310,7 @@ export default function ReviewPage() {
         return () => { window.removeEventListener("hashchange", read); window.removeEventListener("popstate", read); };
     }, []);
     const show = useCallback((key: string | null) => {
+        if (inFlight.current) return;
         setSheet(null);
         setError(null);
         setLanded(null);
@@ -380,6 +385,7 @@ export default function ReviewPage() {
             : "Confermi che su Buffer il post non c'è? Potrà essere inviato di nuovo."
         )) return;
 
+        inFlight.current = true;
         setBusyKey(entry.key);
         setOpenKey(entry.key);
         setError(null);
@@ -422,7 +428,10 @@ export default function ReviewPage() {
             const incomplete = decision === "send" && result.send?.outcome !== "handed-off";
             if (!incomplete) {
                 recordAct(entry.key, decision);
-                setLanded({ entry, act: { decision, at: Date.now() } });
+                // Approved is not delivered: a hand-off that stopped halfway stays on the post, not only in a toast.
+                const halfway = decision === "approve" && result.send && !["handed-off", "awaiting-staging"].includes(result.send.outcome);
+                setLanded({ entry, act: { decision, at: Date.now(), ...(halfway ? { problem: describeHandOff(result.send) } : {}) } });
+                setNotes(({ [entry.key]: _spent, ...rest }) => rest);
             }
             // The act stood; only its note did not fit. Say so where JJ looks.
             const skipped = result.noteSkipped ? " · nota NON salvata" : "";
@@ -446,6 +455,7 @@ export default function ReviewPage() {
         } catch (err) {
             setError(err instanceof Error ? err.message : String(err));
         } finally {
+            inFlight.current = false;
             setBusyKey(null);
         }
     }
@@ -543,6 +553,7 @@ export default function ReviewPage() {
     // The Desk's Correction is JJ's own latest instruction and is overwritten
     // by the next: it is offered for editing, so a short note cannot erase it.
     const note = notes[open.key] ?? (open.target === "desk" ? open.desk?.correction ?? "" : "");
+    const closeSheet = () => { if (!inFlight.current) setSheet(null); };
     const sheetName = sheet?.key === open.key ? sheet.name : null;
     const openSheet = (name: SheetName) => { setOpenKey(open.key); setError(null); setSheet({ name, key: open.key }); };
 
@@ -597,7 +608,7 @@ export default function ReviewPage() {
                     onDate={(value) => setDates((current) => ({ ...current, [open.key]: value }))}
                     note={note}
                     onNote={(value) => setNote(open.key, value)}
-                    onClose={() => setSheet(null)}
+                    onClose={closeSheet}
                     onConfirm={() => void (open.family === "Buffer"
                         ? decide(open, "send", note)
                         : decide(open, "approve", note, open.target === "calendar" && plannedDate ? { date: plannedDate } : {}))}
@@ -608,9 +619,10 @@ export default function ReviewPage() {
                     entry={open}
                     busy={busy}
                     error={error}
-                    note={notes[open.key] ?? ""}
+                    note={note}
+                    standing={open.desk?.correction ?? ""}
                     onNote={(value) => setNote(open.key, value)}
-                    onClose={() => setSheet(null)}
+                    onClose={closeSheet}
                     onSend={(value) => void decide(open, "modify", value)}
                 />
             )}
@@ -621,12 +633,12 @@ export default function ReviewPage() {
                     error={error}
                     note={note}
                     onNote={(value) => setNote(open.key, value)}
-                    onClose={() => setSheet(null)}
+                    onClose={closeSheet}
                     onDecide={(decision) => void decide(open, decision, note)}
                 />
             )}
             {sheetName === "queue" && (
-                <Sheet title={heading} lead={<div className="flex flex-wrap items-center justify-between gap-3">{freshness}{reload}</div>} onClose={() => setSheet(null)}>
+                <Sheet title={heading} lead={<div className="flex flex-wrap items-center justify-between gap-3">{freshness}{reload}</div>} onClose={closeSheet}>
                     {problem && <div className="mb-5">{problem}</div>}
                     <QueueList entries={entries} acted={acted} openKey={open.key} onOpen={show} />
                     <LaterList sections={laterSections} inSheet />

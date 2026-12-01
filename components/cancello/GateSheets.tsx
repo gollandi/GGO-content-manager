@@ -48,8 +48,9 @@ export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDa
     const title = !publishes
         ? entry.target === "website" ? "Applica come bozza" : "Approva"
         : !c ? "Può uscire al pubblico"
-            : buffer ? (day && plannedDate >= minDate ? `Esce al pubblico ${day}` : "Esce al pubblico subito")
+            : buffer ? (day && plannedDate > minDate ? `Esce al pubblico ${day}` : "Esce al pubblico subito")
             : needsDate ? "La data è passata: scegline una nuova"
+                : plannedDate === minDate ? "Esce al pubblico oggi, appena è pronto"
                 : day ? `Esce al pubblico ${day}`
                     : "Esce al pubblico appena è pronto";
     const lead = c
@@ -98,8 +99,10 @@ export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDa
 }
 
 /** Send it back: one note, one act. */
-export function NoteSheet({ entry, busy, error, note, onNote, onClose, onSend }: {
+export function NoteSheet({ entry, busy, error, note, standing, onNote, onClose, onSend }: {
     entry: Entry; busy: boolean; error: string | null; note: string;
+    /** The instruction already on the row, offered for editing: sending it unchanged says nothing new. */
+    standing: string;
     onNote: (value: string) => void; onClose: () => void; onSend: (value: string) => void;
 }) {
     return (
@@ -110,7 +113,7 @@ export function NoteSheet({ entry, busy, error, note, onNote, onClose, onSend }:
                 <textarea rows={6} value={note} onChange={(e) => onNote(e.target.value)} className="field mt-1.5" />
             </label>
             <div className="mt-5 grid gap-2">
-                <button type="button" className="act-primary min-h-14" disabled={busy || !note.trim()} onClick={() => onSend(note)}>
+                <button type="button" className="act-primary min-h-14" disabled={busy || !note.trim() || note.trim() === standing.trim()} onClick={() => onSend(note)}>
                     {busy ? "Un momento…" : "Rimanda con la nota"}
                 </button>
                 <button type="button" className="act-text" onClick={onClose}>Annulla</button>
