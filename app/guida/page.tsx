@@ -19,6 +19,10 @@ export default function GuidePage() {
                 {/* Newest first. Every change the social media manager can see adds an entry here. */}
                 <dl className="space-y-4">
                     <div>
+                        <dt className="font-semibold">1 dicembre 2026: chiedi agli agenti dal post</dt>
+                        <dd>Aprendo un post da <a className="underline" href="/review">Oggi</a>, o dai tuoi post in <a className="underline" href="/posts#miei">Proponi</a>, trovi <strong>Chiedi agli agenti</strong>: il messaggio parte con il post già indicato e le risposte si leggono lì e in <a className="underline" href="/briefs">Brief</a>. Un post tuo che JJ rimanda lo correggi tu: gli agenti non lo toccano, salvo che glielo chieda tu.</dd>
+                    </div>
+                    <div>
                         <dt className="font-semibold">Dicembre 2026: Ernesto ti risponde subito</dt>
                         <dd>Quando scrivi a Ernesto nei <a className="underline" href="/briefs">Brief</a>, di solito ti arriva una <strong>risposta rapida</strong> in pochi minuti: conferma, ti chiede quello che manca e dice quando se ne occupa. Il lavoro vero resta nei suoi turni. Le altre conversazioni restano come prima.</dd>
                     </div>

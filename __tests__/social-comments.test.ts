@@ -1,17 +1,17 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { retrieve, update, list, append } = vi.hoisted(() => ({
-    retrieve: vi.fn(), update: vi.fn(), list: vi.fn(), append: vi.fn(),
+const { retrieve, update, list, append, query } = vi.hoisted(() => ({
+    retrieve: vi.fn(), update: vi.fn(), list: vi.fn(), append: vi.fn(), query: vi.fn(),
 }));
 vi.mock("../lib/notion/client", () => ({
-    notion: { pages: { retrieve, update }, blocks: { children: { list, append } }, databases: { query: vi.fn() } },
+    notion: { pages: { retrieve, update }, blocks: { children: { list, append } }, databases: { query } },
 }));
 vi.mock("../lib/config", () => ({ notionConfig: { dbs: { ernestoDesk: () => "desk-db", contentCalendar: () => "cal-db" } } }));
 vi.mock("../lib/cache", () => ({ cached: (_k: string, f: () => unknown) => f(), invalidateCache: vi.fn() }));
 
 import { blockText, defang, parseCommentRow, suggestionBlocks, approvalBlock, type Block } from "../lib/social/comments";
-import { approveReply, markManual, markReady, prepareDeskDecision, suggestReply } from "../lib/social/comments-notion";
+import { approveReply, listComments, markManual, markReady, prepareDeskDecision, suggestReply } from "../lib/social/comments-notion";
 
 const p = (type: string, text: string): Block => ({ type, [type]: { rich_text: [{ plain_text: text }] } });
 
@@ -185,5 +185,33 @@ describe("/api/social/comments", () => {
         as("viewer");
         const route = await import("../app/api/social/comments/route");
         expect((await route.GET()).status).toBe(403);
+    });
+});
+
+describe("listing the comments", () => {
+    /** How many and/or groups stand inside one another: Notion refuses a third. */
+    const depth = (f: unknown): number => {
+        if (!f || typeof f !== "object") return 0;
+        const g = f as { and?: unknown[]; or?: unknown[] };
+        const inner = g.and ?? g.or;
+        return inner ? 1 + Math.max(0, ...inner.map(depth)) : 0;
+    };
+    const page = (id: string, status: string, created: string) => ({ id, created_time: created, last_edited_time: created, properties: {
+        Item: { type: "title", title: [{ plain_text: `Reply [yt:${id}]` }] }, Status: { type: "select", select: { name: status } } } });
+
+    it("asks nothing Notion would refuse, and shows a row found by both reads once, newest first", async () => {
+        const asked: { filter: { and: unknown[] } }[] = [];
+        query.mockReset().mockImplementation(async (q: { filter: { and: unknown[] } }) => {
+            asked.push(q);
+            return { has_more: false, next_cursor: null, results: JSON.stringify(q.filter).includes('"or"')
+                ? [page("Ugx1", "Pending", "2026-11-20T10:00:00Z"), page("Ugx2", "Approved", "2026-11-22T10:00:00Z")]
+                : [page("Ugx2", "Done", "2026-11-22T10:00:00Z"), page("Ugx3", "Done", "2026-11-21T10:00:00Z")] };
+        });
+        list.mockReset().mockImplementation(async ({ block_id }: { block_id: string }) => ({ results: body(block_id), next_cursor: null }));
+        const { rows, unreadable } = await listComments();
+        for (const q of asked) expect(depth(q.filter)).toBeLessThanOrEqual(2);
+        expect(asked).toHaveLength(2);
+        expect(unreadable).toBe(0);
+        expect(rows.map((r) => [r.rowId, r.status])).toEqual([["Ugx2", "Done"], ["Ugx3", "Done"], ["Ugx1", "Pending"]]);
     });
 });

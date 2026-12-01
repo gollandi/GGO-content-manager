@@ -193,7 +193,7 @@ export default function SocialToday({ heading, problem, freshness, reload, loadi
                             </summary>
                             <ul className="pb-3">
                                 {s.rows.map((r) => (
-                                    <li key={r.key} className="flex items-baseline justify-between gap-4 py-1.5"><span className="min-w-0">{r.title}</span><span className="flex-none text-soft">{r.state}</span></li>
+                                    <li key={r.key} className="flex items-baseline justify-between gap-4 py-1.5"><span className="min-w-0 break-words">{r.title}</span><span className="max-w-[40%] text-right text-soft">{r.state}</span></li>
                                 ))}
                             </ul>
                         </details>

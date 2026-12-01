@@ -90,14 +90,14 @@ const blockPlainText = (blocks: { _key?: string; children?: { text?: string }[] 
         .filter(Boolean)
         .join("\n");
 
-/** What the patch actually does, readable in the register — no Studio trip. */
+/** What the patch actually does, readable in the register — no Studio trip. The words that would change are whole: JJ approves what he can read. */
 export function operationViews(patch: PreparedPatch): PatchOperationView[] {
     return (patch.operations ?? []).map((op) => ({
         type: op.type,
-        anchorText: op.anchorText ? op.anchorText.slice(0, 240) : null,
-        newText: op.newText ? op.newText.slice(0, 700) : null,
+        anchorText: op.anchorText || null,
+        newText: op.newText || null,
         blocksText: op.blocks?.length
-            ? blockPlainText(op.blocks as { children?: { text?: string }[] }[]).slice(0, 700) || null
+            ? blockPlainText(op.blocks as { children?: { text?: string }[] }[]) || null
             : null,
         blocksCount: op.blocks?.length ?? 0,
     }));

@@ -25,6 +25,9 @@ import { NoteSheet, OtherSheet, PublishSheet } from "../../components/cancello/G
  * post in the same layout, with the three acts her role has.
  */
 
+/** How long a decided row keeps its mark: a reworked one must not come back still wearing it. */
+const ACT_MARK_MS = 12 * 3_600_000;
+
 type SheetName = "publish" | "note" | "other" | "queue";
 
 const STATE_WORD: Record<string, string> = {
@@ -183,8 +186,8 @@ export default function ReviewPage() {
     useEffect(() => {
         if (!state) return;
         setActed((current) => {
-            const live = new Set(entries.map((e) => e.key));
-            const kept = Object.fromEntries(Object.entries(current).filter(([k]) => live.has(k)));
+            const live = new Set(openable.map((e) => e.key));
+            const kept = Object.fromEntries(Object.entries(current).filter(([k, a]) => live.has(k) && Date.now() - a.at < ACT_MARK_MS));
             if (Object.keys(kept).length !== Object.keys(current).length) {
                 try { sessionStorage.setItem("cancello-acts", JSON.stringify(kept)); } catch { /* best effort */ }
                 return kept;
@@ -286,16 +289,25 @@ export default function ReviewPage() {
     }, [state, tr]);
     // JJ's register shows at most SEAL_CAP acts; the rest wait in a queue
     // listed under it (JJ, 27/11/2026). The collaborator's queue is unchanged.
-    const { entries, held } = useMemo(() => {
-        if (isSocial) return { entries: allEntries.filter((e) => e.family === "Social"), held: [] as Entry[] };
-        const split = capForSeal(allEntries.map((e) => ({ ...e, priority: e.desk?.priority ?? null })));
-        return { entries: split.shown as Entry[], held: split.held as Entry[] };
-    }, [allEntries, isSocial]);
+    // A website draft already in Sanity has no act left here, so it takes none
+    // of the five places (the house state counts it out too): it stays
+    // readable, apart. Every row in the queue opens here like the five.
+    const { entries, held, drafts } = useMemo(() => {
+        const none = [] as Entry[];
+        if (isSocial) return { entries: allEntries.filter((e) => e.family === "Social"), held: none, drafts: none };
+        const inStudio = (e: Entry) => e.website?.patchState === "awaiting-publish";
+        const pool = allEntries.filter((e) => !inStudio(e)).map((e) => ({ ...e, priority: e.desk?.priority ?? null }));
+        // One already decided gives up its place (a Desk row sent back stays
+        // Pending at the source), so the next always rises.
+        const split = capForSeal(pool.filter((e) => !acted[e.key]));
+        return { entries: split.shown as Entry[], held: [...split.held, ...pool.filter((e) => acted[e.key])] as Entry[], drafts: allEntries.filter(inStudio) };
+    }, [allEntries, isSocial, acted]);
+    const openable = useMemo(() => [...entries, ...held, ...drafts], [entries, held, drafts]);
 
     // JJ lands on the first post still to decide; a collaborator on her page.
     // A decided one stays in view, with what happened to it, until JJ moves
     // on: the next publish button never slides under a finger by itself.
-    const chosen = entries.find((e) => e.key === openKey) ?? null;
+    const chosen = openable.find((e) => e.key === openKey) ?? null;
     const open = landed?.entry ?? acting ?? chosen ?? (isSocial ? null : entries.find((e) => !acted[e.key]) ?? entries[0] ?? null);
     // The open post lives in the address, so Back closes it and Oggi can link to it.
     useEffect(() => {
@@ -326,10 +338,6 @@ export default function ReviewPage() {
     const laterSections = useMemo(() => {
         if (!state) return [];
         return [
-            ...(held.length > 0 ? [{
-                label: tr("In coda, salgono man mano che decidi", "In coda, salgono man mano che JJ decide"),
-                rows: held.map((e) => ({ key: `h:${e.key}`, title: e.title, state: e.stateLabel, url: e.notionUrl }))
-            }] : []),
             // The website and the desk are JJ's: the social media manager's
             // queue shows the social calendar only.
             ...(isSocial ? [] : [{
@@ -362,7 +370,7 @@ export default function ReviewPage() {
                     .map((r) => ({ key: `c:${r.rowId}`, title: r.title, state: r.date ? whenLabel(r.date) : "Programmato", url: r.url }))
             }
         ];
-    }, [state, tr, held, isSocial]);
+    }, [state, tr, isSocial]);
 
     /* ── Acts ─────────────────────────────────────────────────────────────── */
 
@@ -558,6 +566,11 @@ export default function ReviewPage() {
                         <div className="flex flex-wrap items-center gap-4">{reload}{freshness}</div>
                     </header>
                 </div>
+                {drafts.length > 0 && (
+                    <section className="mx-auto max-w-3xl px-10 pt-10 max-sm:px-5" aria-label="Bozze in Sanity">
+                        <QueueList title="In Sanity, da pubblicare in Studio" entries={drafts} acted={{}} openKey="" onOpen={show} />
+                    </section>
+                )}
                 {state && <LaterList sections={laterSections} />}
                 {toastLine}
             </>
@@ -573,6 +586,7 @@ export default function ReviewPage() {
     // by the next: it is offered for editing, so a short note cannot erase it.
     const note = notes[open.key] ?? (open.target === "desk" ? open.desk?.correction ?? "" : "");
     const closeSheet = () => { if (!inFlight.current) setSheet(null); };
+    const waitingHeld = held.filter((e) => !acted[e.key]).length;
     const sheetName = sheet?.key === open.key ? sheet.name : null;
     const openSheet = (name: SheetName) => { setOpenKey(open.key); setError(null); setSheet({ name, key: open.key }); };
 
@@ -592,6 +606,7 @@ export default function ReviewPage() {
                             entries={entries}
                             openKey={open.key}
                             acted={acted}
+                            decided={Boolean(landed)}
                             onOpen={show}
                             onAll={() => openSheet("queue")}
                         />
@@ -659,7 +674,11 @@ export default function ReviewPage() {
             {sheetName === "queue" && (
                 <Sheet title={heading} lead={<div className="flex flex-wrap items-center justify-between gap-3">{freshness}{reload}</div>} onClose={closeSheet}>
                     {problem && <div className="mb-5">{problem}</div>}
-                    <QueueList entries={entries} acted={acted} openKey={open.key} onOpen={show} />
+                    <div className="space-y-8">
+                        <QueueList entries={entries} acted={acted} openKey={open.key} onOpen={show} />
+                        {held.length > 0 && <QueueList title={waitingHeld === 0 ? "Già decise" : waitingHeld === 1 ? "Un'altra in coda" : `Altre ${waitingHeld} in coda`} entries={held} acted={acted} openKey={open.key} onOpen={show} />}
+                        {drafts.length > 0 && <QueueList title="In Sanity, da pubblicare in Studio" entries={drafts} acted={{}} openKey={open.key} onOpen={show} />}
+                    </div>
                     <LaterList sections={laterSections} inSheet />
                 </Sheet>
             )}
@@ -671,8 +690,8 @@ export default function ReviewPage() {
 type Later = { label: string; rows: { key: string; title: string; state: string; url: string }[] }[];
 
 /** The whole queue by family, for when one at a time is not enough. */
-function QueueList({ entries, acted, openKey, onOpen }: {
-    entries: Entry[]; acted: Record<string, { decision: Decision; at: number }>; openKey: string; onOpen: (key: string) => void;
+function QueueList({ title, entries, acted, openKey, onOpen }: {
+    title?: string; entries: Entry[]; acted: Record<string, { decision: Decision; at: number }>; openKey: string; onOpen: (key: string) => void;
 }) {
     const groups: [string, (e: Entry) => boolean][] = [
         ["Da pubblicare, clip e script", (e) => e.family === "Desk"],
@@ -683,12 +702,13 @@ function QueueList({ entries, acted, openKey, onOpen }: {
     ];
     return (
         <div className="space-y-5">
+            {title && <h3 className="border-t border-line pt-5 text-[1.25rem] font-bold tracking-[-0.015em]">{title}</h3>}
             {groups.map(([label, belongs]) => {
                 const rows = entries.filter(belongs);
                 if (rows.length === 0) return null;
                 return (
                     <section key={label}>
-                        <h3 className="font-semibold text-soft">{label}</h3>
+                        <h4 className="font-semibold text-soft">{label}</h4>
                         <ul>
                             {rows.map((e) => (
                                 <li key={e.key}>
@@ -698,7 +718,7 @@ function QueueList({ entries, acted, openKey, onOpen }: {
                                         aria-current={e.key === openKey ? "true" : undefined}
                                         className="-mx-3 flex min-h-12 w-[calc(100%+1.5rem)] items-center justify-between gap-3 rounded-xl px-3 py-2 text-left hover:bg-stone aria-[current]:bg-stone"
                                     >
-                                        <span className={`min-w-0 font-semibold ${acted[e.key] ? "text-soft line-through" : ""}`}>{e.title}</span>
+                                        <span className={`min-w-0 break-words font-semibold ${acted[e.key] ? "text-soft line-through" : ""}`}>{e.title}</span>
                                         <span className="flex-none text-soft">{acted[e.key] ? "deciso" : e.calendar?.date ? whenLabel(e.calendar.date) : ""}</span>
                                     </button>
                                 </li>
@@ -726,8 +746,8 @@ function LaterList({ sections, inSheet = false }: { sections: Later; inSheet?: b
                     <ul className="pb-3">
                         {section.rows.map((row) => (
                             <li key={row.key} className="flex items-baseline justify-between gap-4 py-1.5">
-                                <a href={row.url} target="_blank" rel="noreferrer" className="min-w-0 underline decoration-line hover:decoration-ink">{row.title}</a>
-                                <span className="flex-none text-soft">{row.state}</span>
+                                <a href={row.url} target="_blank" rel="noreferrer" className="min-w-0 break-words underline decoration-line hover:decoration-ink">{row.title}</a>
+                                <span className="max-w-[40%] text-right text-soft">{row.state}</span>
                             </li>
                         ))}
                     </ul>
