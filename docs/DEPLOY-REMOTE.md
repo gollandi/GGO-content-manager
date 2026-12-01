@@ -256,8 +256,8 @@ Cross-check the 🤖 Agents Activity Log in Notion: one row per run, not two.
 
 ## Social staging — prepared, not activated
 
-Turning an approved post into Sanity drafts can move here from the Mac:
-units, release script, switch and rollback live in ernesto-agents-house,
+Turning an approved post into Sanity drafts can also run here, beside the Mac:
+units, release script, activation and rollback live in ernesto-agents-house,
 `ops/runbooks/social-staging-vps.md` (`ops/vps/`). It is a release of its own
 in `/srv/ggo-staging`, not `/srv/ggo-ernesto`, with its own credentials in
 `/etc/ggo-staging.env`. It reads `/srv/ggomed-media` and
