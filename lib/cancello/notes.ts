@@ -11,14 +11,16 @@
  */
 
 /**
- * The whole field stays within 2,000 characters. Notion would take more
- * (100 elements of 2,000), but five house writers rewrite `Notes` as one
- * element through `truncateText(…, 2000)` (ernesto-agents-house
- * core/notion-client.js), which keeps the head and drops the tail — the
- * marker they have just appended included. The cockpit stops at 1,600 so
- * the house keeps 400 characters for its own markers after any note.
+ * A ceiling against runaway growth, not a working limit. Notion takes 100
+ * elements of 2,000 characters and the house's writers split `Notes` across
+ * elements (`toRichText`, ernesto-agents-house core/notion-props.js) instead
+ * of truncating it, so a long production entry never crowds out a person's
+ * note. 1,600 until 2026-12-01, when one stopped JJ sending a post back.
  */
-export const NOTES_LIMIT = 1600;
+export const NOTES_LIMIT = 20_000;
+/** Notion's own limits on one rich_text property. */
+const ELEMENT_MAX = 2000;
+const ELEMENTS_MAX = 100;
 export const NOTE_MAX = 1900;
 
 export interface NoteAuthor {
@@ -109,10 +111,12 @@ export type RichTextRequest = { type: "text"; text: { content: string; link?: { 
  */
 export function appendNote(existingProp: unknown, line: string): { rich_text: RichTextRequest[]; text: string } {
     const elements = richElements(existingProp);
-    const kept: RichTextRequest[] = elements.map((e) => e.type === "text" && e.text
+    const kept: RichTextRequest[] = elements.map((e): RichTextRequest => e.type === "text" && e.text
         ? { type: "text", text: { content: e.text.content, link: e.text.link ?? null }, ...(e.annotations ? { annotations: e.annotations } : {}) }
         // A mention or equation cannot be written back as it was; its text is kept.
-        : { type: "text", text: { content: e.plain_text ?? "" } });
+        : { type: "text", text: { content: e.plain_text ?? "" } })
+        // Notion can hand back a longer element than it accepts.
+        .flatMap(splitElement);
     const existing = elements.map((e) => e.plain_text ?? e.text?.content ?? "").join("");
     const addition = existing ? `\n${line}` : line;
     if (existing.length + addition.length > NOTES_LIMIT) {
@@ -121,7 +125,26 @@ export function appendNote(existingProp: unknown, line: string): { rich_text: Ri
             + "shorten the note, or ask JJ to tidy the row's notes in Notion",
         );
     }
+    // Every note used to be a new element, so about a hundred short ones would
+    // have met Notion's element limit: once there, the line joins the last one.
+    const last = kept.at(-1);
+    if (kept.length >= ELEMENTS_MAX) {
+        if (kept.length > ELEMENTS_MAX || !last || last.text.link || last.text.content.length + addition.length > ELEMENT_MAX) {
+            throw new Error("this post's notes are full (Notion's limit of 100 pieces); ask JJ to tidy the row's notes in Notion");
+        }
+        kept[kept.length - 1] = { ...last, text: { ...last.text, content: last.text.content + addition } };
+        return { rich_text: kept, text: existing + addition };
+    }
     return { rich_text: [...kept, { type: "text", text: { content: addition } }], text: existing + addition };
+}
+
+function splitElement(e: RichTextRequest): RichTextRequest[] {
+    if (e.text.content.length <= ELEMENT_MAX) return [e];
+    const parts: RichTextRequest[] = [];
+    for (let i = 0; i < e.text.content.length; i += ELEMENT_MAX) {
+        parts.push({ ...e, text: { ...e.text, content: e.text.content.slice(i, i + ELEMENT_MAX) } });
+    }
+    return parts;
 }
 
 function richElements(prop: unknown): RichElement[] {
