@@ -5,6 +5,7 @@ import { getHouseState } from "../../../../lib/house/state";
 import {
     CancelloStateTimeoutError, loadCancelloState, loadCancelloStateWithin,
 } from "../../../../lib/cancello/state";
+import { settleSubmissions } from "../../../../lib/social/submissions-notion";
 import { viewFor } from "../../../../lib/cancello/view";
 import type { Role } from "../../../../lib/auth/roles";
 
@@ -46,6 +47,9 @@ export async function GET(req: NextRequest) {
             const house = await getHouseState({ revalidate: true });
             const cancello = await loadCancelloState();
             const briefings = await warmBriefings();
+            // Proposed posts move along on this timer, on their own feet: the
+            // warming neither waits for Notion nor fails with it.
+            void settleSubmissions().catch((err) => console.error("[social/submissions]", err instanceof Error ? err.message : err));
             return NextResponse.json({ ok: true, briefings, elapsedMs: Date.now() - started,
                 cancelloGeneratedAt: cancello.generatedAt, houseGeneratedAt: house.generatedAt,
                 warnings: cancello.warnings.length, errors: house.errors.length },

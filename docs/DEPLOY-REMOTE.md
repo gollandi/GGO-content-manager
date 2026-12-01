@@ -299,6 +299,31 @@ changes upstream, run `node tools/board/sync-vendor.mjs` in this repo;
 curl -s -H "Authorization: Bearer $COCKPIT_SERVICE_TOKEN" http://127.0.0.1:3010/api/board/sync | python3 -m json.tool
 ```
 
+## Proposed posts — `/posts`
+
+A collaborator's finished post is taken in, prepared and written from this
+server; no new service, timer or variable is needed on it.
+
+1. The browser uploads each file to Il Carico's inbox (kind `post`).
+2. The Carico worker cleans and converts it (`ready/<id>/post.jpg|mp4`).
+3. The cockpit copies the results to `$COCKPIT_MEDIA_ROOT/submissions/<id>/`
+   beside `submission.json`, registers them in Media Assets, writes one Content
+   Calendar row at Draft (`[submission:<id>]` in Notes). `ggo-cockpit-warm.timer` moves this
+   along every three minutes; an open `/posts` page does too.
+4. The Mac's board bridge takes a verified copy over
+   `/api/social/submissions/sync` (service token), for Ernesto's check and for
+   staging, which still run there. Only then does the cockpit queue the brief
+   to Ernesto, in the collaborator's name.
+
+The Mac's token is the bridge's own (`COCKPIT_BOARD_TOKEN`, else
+`COCKPIT_SERVICE_TOKEN`) and must equal this server's. Merge this repository
+before the house's side: until the route is live the bridge reports a failure
+on every pass, after doing the board.
+
+Media Assets uses `NOTION_MEDIA_ASSETS_DB` or the default in `lib/config.ts`;
+the Notion integration needs insert access to it. If it lacks it, the post
+stays "Non ancora nel calendario" and the service logs `[social/submissions]`.
+
 ## Collaborators — access for people other than JJ
 
 Since 26 November 2026 the cockpit admits collaborators besides the env

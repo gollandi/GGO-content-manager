@@ -50,6 +50,7 @@ const EXEMPT = (p: string) =>
     || p === "/api/media/uploads"
     || p === "/api/media/jobs"
     || p === "/api/board/sync"
+    || p === "/api/social/submissions/sync"
     || p === "/api/review-dashboard/buffer-sweep";
 
 export function gate(pathname: string, session: GateSession | null | undefined): GateDecision {

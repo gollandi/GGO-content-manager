@@ -21,6 +21,9 @@
  *   talking-head  probe + poster + 16 kHz mono audio + Whisper transcript
  *   voce          audio only + Whisper transcript
  *   b-roll/altro  probe + poster
+ *   post          one file of a finished post: cleaned of metadata and turned
+ *                 into what Instagram and Facebook take (JPEG; H.264/AAC MP4
+ *                 that starts at once), with the transcript of a video
  *
  * Output lands in `ready/<id>/`, with `job.json` as the record. Nothing
  * here writes to Sanity or Notion, and none of the three publish gates is
@@ -81,7 +84,9 @@ async function main() {
         const claimed = await claim(manifest.id);
         if (!claimed) continue;
 
-        done += 1;
+        // A still takes a second: a ten-slide carousel must not wait four
+        // passes behind the cap meant for video.
+        if (!isPostStill(manifest)) done += 1;
         try {
             const job = await process_(manifest);
             await writeJson(jobPath(manifest.id), job);
@@ -139,7 +144,11 @@ async function process_(manifest) {
     const dir = jobDir(manifest.id);
     await mkdir(dir, { recursive: true });
 
-    const probe = await probeMedia(source);
+    // FFmpeg goes by content, not by name: a text file called .mp4 can be a
+    // playlist that names other files, or itself a hundred thousand times.
+    const demuxer = await demuxerOf(source, manifest);
+    const probe = await probeMedia(source, demuxer);
+    if (manifest.kind === "post") checkPost(probe);
     const outputs = [];
     const notes = [];
 
@@ -176,6 +185,25 @@ async function process_(manifest) {
             outputs.push(...(await transcribe(wav.path, dir, notes)));
             break;
         }
+        case "post": {
+            if (isPostStill(manifest)) {
+                outputs.push(await postImage(source, dir, demuxer));
+                break;
+            }
+            if (!hasVideo) throw new Error("the file has no video in it");
+            outputs.push(await postVideo(source, dir, probe, notes, demuxer));
+            // The words spoken are what the compliance check reads. No audio
+            // track, or a Whisper failure, must not lose the post itself.
+            if (probe.audio) {
+                try {
+                    const wav = await extractAudio(path.join(dir, "post.mp4"), dir);
+                    outputs.push(...(await transcribe(wav.path, dir, notes)));
+                } catch (err) {
+                    notes.push(`no transcript — ${String(err?.message ?? err).slice(0, 200)}`);
+                }
+            }
+            break;
+        }
         default: {
             // b-roll, altro: identify it and give JJ something to look at.
             if (hasVideo) outputs.push(await poster(source, dir));
@@ -202,9 +230,9 @@ async function process_(manifest) {
 
 /* ── the operations ─────────────────────────────────────────────────────── */
 
-async function probeMedia(file) {
+async function probeMedia(file, demuxer = []) {
     const { stdout } = await run(FFPROBE, [
-        "-v", "error",
+        "-v", "error", ...demuxer,
         "-print_format", "json",
         "-show_format",
         "-show_streams",
@@ -225,6 +253,7 @@ async function probeMedia(file) {
                   width: Number(video.width),
                   height: Number(video.height),
                   fps: rateToNumber(video.avg_frame_rate),
+                  pixelFormat: video.pix_fmt ?? null,
               }
             : null,
         audio: audio
@@ -262,6 +291,99 @@ async function splitSideBySide(source, dir, video) {
         { role: "roll-a", path: left, bytes: await sizeOf(left) },
         { role: "roll-b", path: right, bytes: await sizeOf(right) },
     ];
+}
+
+/* ── a finished post ────────────────────────────────────────────────────── */
+
+const POST_MAX_SECONDS = 15 * 60;
+const POST_MAX_BYTES = 1024 * 1024 * 1024;
+const POST_STILL_MAX_BYTES = 8_000_000;
+const POST_TIMEOUT_MS = 30 * 60 * 1000;
+const POST_STILLS = new Set(["jpg", "jpeg", "png", "webp"]);
+
+function isPostStill(manifest) {
+    return manifest.kind === "post" && POST_STILLS.has(manifest.extension);
+}
+
+/**
+ * One still, as JPEG without metadata: a phone's photograph carries where it
+ * was taken. Drawn on white, because a transparent PNG turns black otherwise.
+ */
+async function postImage(source, dir, demuxer) {
+    const out = path.join(dir, "post.jpg");
+    // Instagram takes stills up to 8 MB: step the quality down only if needed.
+    for (const quality of ["1", "3", "6"]) {
+        await ffmpeg([
+            ...demuxer, "-i", source,
+            "-filter_complex",
+            "[0:v]scale=w='min(2160,iw)':h='min(2700,ih)':force_original_aspect_ratio=decrease,format=rgba,split[bg][fg];"
+                + "[bg]drawbox=c=white@1:t=fill:replace=1[white];[white][fg]overlay=format=auto,format=yuvj444p",
+            "-map_metadata", "-1", "-frames:v", "1", "-q:v", quality, out,
+        ], POST_TIMEOUT_MS);
+        if ((await sizeOf(out)) <= POST_STILL_MAX_BYTES) break;
+    }
+    const bytes = await sizeOf(out);
+    if (bytes === 0) throw new Error("the image could not be read");
+    return { role: "post-image", path: out, bytes };
+}
+
+const PLAYLIST = /^\uFEFF?\s*(ffconcat|#EXTM3U|<\?xml|<MPD|\[playlist\]|file\s)/i;
+
+/**
+ * Refuse a playlist posing as media, and for a finished post hold FFmpeg to
+ * the one demuxer its first bytes call for.
+ */
+async function demuxerOf(source, manifest) {
+    const fh = await open(source, "r");
+    const head = Buffer.alloc(512);
+    try {
+        await fh.read(head, 0, head.length, 0);
+    } finally {
+        await fh.close();
+    }
+    if (PLAYLIST.test(head.toString("utf8"))) throw new Error("not a media file");
+    if (manifest.kind !== "post") return [];
+    if (isPostStill(manifest)) {
+        if (head.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return ["-f", "jpeg_pipe"];
+        if (head.subarray(1, 4).toString("latin1") === "PNG") return ["-f", "png_pipe"];
+        if (head.subarray(0, 4).toString("latin1") === "RIFF" && head.subarray(8, 12).toString("latin1") === "WEBP") return ["-f", "webp_pipe"];
+        throw new Error("not a JPEG, PNG or WebP image");
+    }
+    if (!["ftyp", "moov", "wide", "mdat", "free"].includes(head.subarray(4, 8).toString("latin1"))) throw new Error("not an MP4 or MOV video");
+    return ["-f", "mov"];
+}
+
+/** A finished post has known limits; past them it is a mistake or an attack on the server. */
+function checkPost(probe) {
+    const v = probe.video;
+    if (!v || !v.width || !v.height) throw new Error("no picture in the file");
+    if (v.width * v.height > 60_000_000 || Math.max(v.width, v.height) > 12_000) throw new Error(`${v.width}x${v.height} is too large`);
+    if (probe.durationSeconds > POST_MAX_SECONDS) throw new Error("the video is longer than fifteen minutes");
+}
+
+/** Already what the platforms take? Repackage it untouched; otherwise encode. */
+async function postVideo(source, dir, probe, notes, demuxer) {
+    const out = path.join(dir, "post.mp4");
+    const v = probe.video;
+    const fits = v.codec === "h264" && v.pixelFormat === "yuv420p"
+        && Math.max(v.width, v.height) <= 1920 && (v.fps ?? 0) <= 60
+        && (!probe.audio || probe.audio.codec === "aac");
+    const clean = ["-map", "0:v:0", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1", "-movflags", "+faststart",
+        "-t", String(POST_MAX_SECONDS), "-fs", String(POST_MAX_BYTES)];
+    if (fits) {
+        await ffmpeg([...demuxer, "-i", source, ...clean, "-c", "copy", out], POST_TIMEOUT_MS);
+    } else {
+        await ffmpeg([
+            ...demuxer, "-i", source, ...clean,
+            "-vf", "scale=w='min(1920,iw)':h='min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p",
+            "-fpsmax", "60", "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-threads", "3",
+            "-c:a", "aac", "-b:a", "192k", out,
+        ], POST_TIMEOUT_MS);
+        notes.push(`converted from ${v.codec} ${v.width}x${v.height}`);
+    }
+    const bytes = await sizeOf(out);
+    if (bytes === 0) throw new Error("the video could not be read");
+    return { role: "post-video", path: out, bytes };
 }
 
 async function poster(source, dir) {
@@ -317,11 +439,11 @@ async function transcribe(wav, dir, notes) {
     return made;
 }
 
-function ffmpeg(args) {
+function ffmpeg(args, timeout = 3 * 60 * 60 * 1000) {
     // -nostdin: a worker under systemd has no terminal to consult.
     return run(FFMPEG, ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], {
         maxBuffer: 8 * 1024 * 1024,
-        timeout: 3 * 60 * 60 * 1000,
+        timeout,
     });
 }
 

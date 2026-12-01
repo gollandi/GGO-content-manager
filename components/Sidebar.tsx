@@ -67,6 +67,7 @@ const ROLE_LABELS: Record<string, string> = {
  */
 const SOCIAL_LINKS = [
   { href: "/review", label: "Coda social", hint: "Post in attesa di revisione" },
+  { href: "/posts", label: "Proponi un post", hint: "Il tuo lavoro finito, per JJ" },
   { href: "/carico", label: "Carica media", hint: "Video e audio per il team" },
   { href: "/comments", label: "Commenti", hint: "Commenti e risposte su YouTube" },
   { href: "/briefs", label: "Brief", hint: "Dai la direzione agli agenti; imposta la strategia" },

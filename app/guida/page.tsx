@@ -83,6 +83,12 @@ export default function GuidePage() {
             </section>
 
             <section className={section}>
+                <h2 className={h2}>Proporre un post tuo</h2>
+                <p>In <a className="underline" href="/posts">Proponi un post</a> porti un post fatto con i tuoi strumenti, per esempio Canva o CapCut: immagine, carosello o reel, per Instagram e Facebook. Il server toglie i metadati, converte i file nel formato giusto e trascrive il parlato; il post entra nel calendario in bozza e un brief con il tuo nome chiede a Ernesto il controllo della casa. Se passa, arriva a JJ in Review; se no, trovi la risposta nei Brief.</p>
+                <p className="mt-2">Puoi ritirarlo finché il server non ha preparato i file; dopo, lo chiude JJ. Dalla Coda social e da qui puoi scaricare i file dei post.</p>
+            </section>
+
+            <section className={section}>
                 <h2 className={h2}>Caricare i media</h2>
                 <p><a className="underline" href="/carico">Carica media</a> accetta video e audio (MP4, MOV, M4V, WebM, MKV, AVI, M4A, MP3, WAV), anche direttamente dal telefono. I file grandi salgono a pezzi e ripartono se il segnale cade: premi <em>Riprendi</em>. Il worker del team prepara il girato per il montaggio. Puoi annullare solo i tuoi caricamenti.</p>
                 <p className="mt-2">Non caricare mai niente che mostri o renda riconoscibile un paziente.</p>

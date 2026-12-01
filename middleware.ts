@@ -16,6 +16,8 @@ import { allowedOrigins, crossSiteWrite, gate } from "./lib/auth/gate";
  *    worker and ernesto poll headlessly. Per path, not per method: POST
  *    /api/media/uploads is guarded by requireUploader() in the route.
  *  - /api/board/sync: the Mac bridge's service token, checked in the route.
+ *  - /api/social/submissions/sync: the same bridge, fetching a proposed
+ *    post's files; service token, checked in the route.
  *  - /api/review-dashboard/buffer-sweep: its own bearer, the VPS timer only.
  */
 export default auth((req) => {

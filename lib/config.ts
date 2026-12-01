@@ -52,7 +52,8 @@ export const notionConfig = {
         //    match ernesto's .env.example verbatim) ──────────────────────
         contentCalendar: lazyDb("NOTION_CONTENT_CALENDAR_DB"),
         topicPool: lazyDb("NOTION_TOPIC_POOL_DB"),
-        mediaAssets: lazyDb("NOTION_MEDIA_ASSETS_DB"),
+        // Not a secret, so the id is carried as a default, like Natascia's.
+        mediaAssets: (): string => process.env.NOTION_MEDIA_ASSETS_DB || "5a5dfd44-9735-4ad1-bddb-ff49c657a3c3",
         contentNeeds: lazyDb("NOTION_CONTENT_NEEDS_DB"),
         newsletterItems: lazyDb("NOTION_NEWSLETTER_ITEMS_DB"),
         publishQueue: lazyDb("NOTION_PUBLISH_QUEUE_DB"),

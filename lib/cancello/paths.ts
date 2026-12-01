@@ -8,6 +8,7 @@
  */
 import path from "node:path";
 import os from "node:os";
+import { mediaConfig } from "../config";
 
 /**
  * On the Mac the roots are JJ's own media trees. On the VPS the same assets
@@ -17,6 +18,17 @@ import os from "node:os";
  * defaults below make the VPS work with zero extra configuration.
  */
 const LINUX_MEDIA_ROOT = "/srv/ggomed-media";
+
+/**
+ * A finished post submitted from the Posts room is born on this server, and
+ * the Mac takes a copy (ernesto-agents-house operations/social-submission-pull.js).
+ * Notion records the Mac's path, as for every asset, so the house stages it
+ * like any other; here that path is read from where the file already is,
+ * without waiting for the media sync to bring it back.
+ */
+export const MAC_SUBMISSIONS_ROOT = "/Users/jj-macstudio/GGOMed/pipeline/submissions";
+export const submissionsRoot = () => path.join(mediaConfig.root, "submissions");
+const servesSubmissions = () => process.platform === "linux" || process.env.COCKPIT_SERVES_SUBMISSIONS === "1";
 
 export const SAFE_MEDIA_ROOTS = process.env.COCKPIT_MEDIA_ROOTS
     ? process.env.COCKPIT_MEDIA_ROOTS.split(":").filter(Boolean)
@@ -46,6 +58,9 @@ const MEDIA_REMAPS: [string, string][] = (
  * the recorded path, so they stay portable across both cockpits.
  */
 export function resolveLocalMediaPath(recorded: string): string {
+    if (servesSubmissions() && recorded.startsWith(`${MAC_SUBMISSIONS_ROOT}/`)) {
+        return submissionsRoot() + recorded.slice(MAC_SUBMISSIONS_ROOT.length);
+    }
     for (const [from, to] of MEDIA_REMAPS) {
         if (recorded === from || recorded.startsWith(from + "/")) {
             return to + recorded.slice(from.length);
@@ -72,7 +87,10 @@ export const IMAGE_MIME: Record<string, string> = {
 };
 
 /** True iff `candidate` resolves inside one of the safe roots. */
-export function isPathWithinRoots(candidate: string, roots: string[] = SAFE_MEDIA_ROOTS): boolean {
+export function isPathWithinRoots(
+    candidate: string,
+    roots: string[] = servesSubmissions() ? [...SAFE_MEDIA_ROOTS, submissionsRoot()] : SAFE_MEDIA_ROOTS,
+): boolean {
     const resolved = path.resolve(candidate);
     return roots.some((root) => {
         const r = path.resolve(root);
