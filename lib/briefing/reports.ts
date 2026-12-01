@@ -6,8 +6,8 @@ import { prepareNarrative } from "./service";
 import { dayFallback, FINISHED, runNeedsAttention, type ReportRun } from "./fallback";
 
 const DAYS_SHOWN = 7;
-/** A visit pays for today and yesterday at most; older days come from the cache or the boot warm-up. */
-const DAYS_STARTED_ON_VISIT = 2;
+/** Any read, the warm-up timer included, pays for the two newest days at most; older days come from the cache. */
+const DAYS_STARTED_PER_READ = 2;
 type RunRow = ReportRun;
 
 async function fetchRecentRuns(): Promise<RunRow[]> {
@@ -66,7 +66,7 @@ export async function getDailyReports({ start = true, wait = false } = {}) {
         byDay.set(key, [...(byDay.get(key) ?? []), row]);
     }
     const days = await Promise.all([...byDay.entries()].sort(([a], [b]) => b.localeCompare(a)).map(async ([date, runs], index) => {
-        const startThisDay = start && (wait || index < DAYS_STARTED_ON_VISIT);
+        const startThisDay = start && index < DAYS_STARTED_PER_READ;
         runs.sort((a, b) => (b.startedAt ?? "").localeCompare(a.startedAt ?? ""));
         // Keep failures and production droughts even when a job calls itself a heartbeat.
         const meaningful = runs.filter((r) => !(new Set(["clip-ingest", "media-gc", "media-sync"]).has(r.job ?? "") &&

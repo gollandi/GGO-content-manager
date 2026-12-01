@@ -18,7 +18,7 @@ beforeEach(() => {
     vi.stubEnv("COCKPIT_SERVICE_TOKEN", "read-only-fixture");
     requireAuth.mockResolvedValue({ authenticated: false, response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) });
     requireWriter.mockResolvedValue({ authenticated: false, response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) });
-    warm.mockResolvedValue({ ready: 8, unavailable: 0 });
+    warm.mockResolvedValue({ ready: 3, skipped: 5, unavailable: 0 });
     house.mockResolvedValue({ generatedAt: "fixture", errors: [], privateData: "must not escape" });
     load.mockResolvedValue({ generatedAt: "fixture", warnings: [], privateData: "must not escape" });
 });
