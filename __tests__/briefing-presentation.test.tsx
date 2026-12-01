@@ -9,6 +9,10 @@ import { usePreparedBrief } from "../lib/briefing/use-prepared-brief";
 const paragraphs = ["La produzione ha preparato una bozza che resta da valutare. Le fonti devono essere controllate prima del via libera.", "Una decisione è ancora aperta. La lettura del testo serve a stabilire se la proposta risponde al bisogno editoriale."];
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 describe("readable brief presentation", () => {
+    it("says when a reading is older than the data beside it", () => {
+        render(<NarrativeAccount narrative={{ paragraphs, status: "ready", generatedAt: "2026-12-01T12:00:00.000Z", olderSource: true }} />);
+        expect(screen.getByRole("status")).toHaveTextContent("Lettura preparata il 1 dicembre alle 12:00. Da allora i dati sono cambiati: l’elenco delle run è aggiornato.");
+    });
     it("does not present an account that was never requested as a temporary fault", () => {
         const { rerender } = render(<NarrativeAccount narrative={{ paragraphs, status: "basic", generatedAt: null }} />);
         expect(screen.getByRole("status")).toHaveTextContent("La lettura ragionata non è stata generata.");

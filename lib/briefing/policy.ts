@@ -19,4 +19,6 @@ export interface Narrative {
     status: "ready" | "pending" | "basic" | "unavailable";
     generatedAt: string | null;
     sourcePartial?: boolean;
+    /** The facts changed after this reading was prepared, and a new one is not due yet. */
+    olderSource?: boolean;
 }

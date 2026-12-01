@@ -67,4 +67,25 @@ describe("daily report model spend", () => {
         await getDailyReports({ start: false, wait: true });
         expect(started()).toEqual([]);
     });
+
+    const input = async (date: string) => {
+        prepareNarrative.mockClear();
+        await getDailyReports({ wait: true });
+        return prepareNarrative.mock.calls.map(([i]) => i).find((i) => i.key.endsWith(date));
+    };
+    it("refreshes the current day every four hours at most", async () => {
+        expect((await input("2026-12-01")).freshSince).toBe(Date.parse("2026-12-01T08:00:00Z"));
+    });
+    it("pays for a closed day once, from an hour after the London midnight that closed it", async () => {
+        expect(await input("2026-11-30")).toMatchObject({ start: true, freshSince: Date.parse("2026-12-01T01:00:00Z") });
+        vi.setSystemTime(new Date("2026-12-01T00:30:00Z"));
+        cached.mockResolvedValue([run("2026-11-30"), run("2026-11-29")]);
+        expect((await input("2026-11-30")).start).toBe(false);
+    });
+    it("follows London time in summer and across the clock change", async () => {
+        vi.setSystemTime(new Date("2026-07-02T12:00:00Z")); cached.mockResolvedValue([run("2026-07-02"), run("2026-07-01")]);
+        expect((await input("2026-07-01")).freshSince).toBe(Date.parse("2026-07-02T00:00:00Z"));
+        vi.setSystemTime(new Date("2026-10-26T12:00:00Z")); cached.mockResolvedValue([run("2026-10-26"), run("2026-10-25")]);
+        expect((await input("2026-10-25")).freshSince).toBe(Date.parse("2026-10-26T01:00:00Z"));
+    });
 });

@@ -126,3 +126,70 @@ describe("rejected answers are not paid for twice", () => {
         expect(sent).toContain('\\"status\\":\\"failed\\"');
     });
 });
+describe("a paced account is not paid for at every change of its source", () => {
+    const HOUR = 3_600_000;
+    const at = (source: string, freshSince: number) => ({ key: "day", source, fallback, wait: true, freshSince });
+    beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-01T12:00:00Z")); });
+
+    it("keeps the last reading, marked as older, until it is due again, across a restart", async () => {
+        expect(await prepareNarrative(at("one", Date.now() - 4 * HOUR))).toMatchObject({ status: "ready", paragraphs });
+        vi.setSystemTime(Date.now() + HOUR); await resetModule();
+        expect(await prepareNarrative(at("two", Date.now() - 4 * HOUR))).toMatchObject({ status: "ready", paragraphs, olderSource: true, generatedAt: "2026-12-01T12:00:00.000Z" });
+        expect(create).toHaveBeenCalledTimes(1);
+        vi.setSystemTime(Date.now() + 3 * HOUR + 1);
+        expect((await prepareNarrative(at("three", Date.now() - 4 * HOUR))).olderSource).toBeUndefined();
+        expect(create).toHaveBeenCalledTimes(2);
+    });
+    it("counts a rejected answer as paid, and keeps the earlier reading behind it", async () => {
+        await prepareNarrative(at("one", 0));
+        vi.setSystemTime(Date.now() + 5 * HOUR);
+        create.mockResolvedValue({ ...response(), stop_reason: "max_tokens" });
+        await prepareNarrative(at("two", Date.now() - 4 * HOUR));
+        vi.setSystemTime(Date.now() + HOUR); await resetModule();
+        expect(await prepareNarrative(at("three", Date.now() - 4 * HOUR))).toMatchObject({ status: "ready", paragraphs, olderSource: true });
+        expect(create).toHaveBeenCalledTimes(2);
+    });
+    it("reports a reading whose only answer was rejected as unavailable", async () => {
+        create.mockResolvedValue({ ...response(), stop_reason: "max_tokens" });
+        await prepareNarrative(at("one", 0));
+        vi.setSystemTime(Date.now() + HOUR);
+        expect(await prepareNarrative(at("two", Date.now() - 4 * HOUR))).toMatchObject({ status: "unavailable", paragraphs: fallback });
+        expect(create).toHaveBeenCalledTimes(1);
+    });
+    it("does not count a call that never got an answer, but waits half an hour to retry", async () => {
+        create.mockRejectedValueOnce(new Error("network"));
+        await prepareNarrative(at("one", Date.now() - 4 * HOUR));
+        vi.setSystemTime(Date.now() + 5 * 60_000);
+        expect((await prepareNarrative(at("two", Date.now() - 4 * HOUR))).status).toBe("unavailable");
+        expect(create).toHaveBeenCalledTimes(1);
+        vi.setSystemTime(Date.now() + 30 * 60_000);
+        expect((await prepareNarrative(at("three", Date.now() - 4 * HOUR))).status).toBe("ready");
+        expect(create).toHaveBeenCalledTimes(2);
+    });
+    it("shares one call between two sources of the same account", async () => {
+        let release!: (value: ReturnType<typeof response>) => void;
+        create.mockReturnValue(new Promise((resolve) => { release = resolve; }));
+        const first = prepareNarrative(at("one", 0)); const same = prepareNarrative(at("one", 0)); const second = prepareNarrative(at("two", 0));
+        release(response());
+        expect((await first).olderSource).toBeUndefined(); expect((await same).olderSource).toBeUndefined();
+        expect(await second).toMatchObject({ status: "ready", olderSource: true });
+        expect(create).toHaveBeenCalledTimes(1);
+    });
+    it("shows the last reading when told not to start", async () => {
+        await prepareNarrative(at("one", 0));
+        expect(await prepareNarrative({ ...at("two", 0), start: false })).toMatchObject({ status: "ready", olderSource: true });
+        expect(create).toHaveBeenCalledTimes(1);
+    });
+    it("leaves unpaced accounts as they were", async () => {
+        const input = { key: "morning", fallback, wait: true };
+        await prepareNarrative({ ...input, source: "one" }); await prepareNarrative({ ...input, source: "two" });
+        expect(create).toHaveBeenCalledTimes(2);
+        expect(readdirSync(path.join(dir, "briefings")).some((f) => f.endsWith(".latest.json"))).toBe(false);
+    });
+    it("drops records of days long gone", async () => {
+        await prepareNarrative(at("one", 0));
+        vi.setSystemTime(new Date(Date.now() + 15 * 24 * HOUR));
+        await prepareNarrative({ ...at("one", 0), key: "later" });
+        expect(readdirSync(path.join(dir, "briefings")).filter((f) => f.endsWith(".latest.json"))).toHaveLength(1);
+    });
+});
