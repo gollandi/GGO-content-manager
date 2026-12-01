@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from "vitest";
-import { capForSeal, needsNewDate, SEAL_CAP } from "../lib/house/families";
+import { capForSeal, isoWeek, needsNewDate, SEAL_CAP, weekIsOver } from "../lib/house/families";
 
 describe("capForSeal", () => {
     it("shows five, urgent desk and patches first, stale posts last", () => {
@@ -18,6 +18,28 @@ describe("capForSeal", () => {
         expect(SEAL_CAP).toBe(5);
         expect(shown.map((e) => e.id)).toEqual(["urgent", "patch", "soon", "later", "desk"]);
         expect(held.map((e) => e.id)).toEqual(["stale", "stale2"]);
+    });
+
+    it("lets a post due today pass a reminder whose week is over, and not one of this week", () => {
+        const now = new Date(2026, 11, 1, 17, 0);
+        const rows = (week: string) => [
+            { id: "reminder", family: "Desk", dueDays: null, priority: "Urgent", title: `Registrare video — promemoria settimanale ${week}` },
+            { id: "today", family: "Social", dueDays: 0, title: "A post" },
+        ];
+        expect(capForSeal(rows("2026-W43"), SEAL_CAP, now).shown.map((e) => e.id)).toEqual(["today", "reminder"]);
+        expect(capForSeal(rows("2026-W49"), SEAL_CAP, now).shown.map((e) => e.id)).toEqual(["reminder", "today"]);
+    });
+
+    it("reads the ISO week across the turn of the year", () => {
+        expect(isoWeek(new Date(2026, 11, 1))).toBe("2026-W49");
+        expect(isoWeek(new Date(2027, 0, 1))).toBe("2026-W53");
+        expect(isoWeek(new Date(2027, 0, 4))).toBe("2027-W01");
+        expect(weekIsOver("Registrare video — promemoria settimanale 2026-W53", new Date(2027, 0, 4))).toBe(true);
+        expect(weekIsOver("Registrare video — promemoria settimanale 2027-W01", new Date(2027, 0, 4))).toBe(false);
+        // Any other urgent row keeps its urgency, whatever week it names.
+        expect(weekIsOver("Sibilla FAIL — safety check 2026-W43", new Date(2027, 0, 4))).toBe(false);
+        expect(weekIsOver("A row with no week", new Date(2027, 0, 4))).toBe(false);
+        expect(weekIsOver(undefined)).toBe(false);
     });
 
     it("holds nothing when the register is already short", () => {
