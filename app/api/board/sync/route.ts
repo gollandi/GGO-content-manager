@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { BoardInputError, applySync, pendingEvents } from "../../../../lib/board/store";
+import { BoardInputError, applySync, pendingEvents, waitForPending } from "../../../../lib/board/store";
 
 /**
  * The Mac bridge's door (ernesto-agents-house, `operations/board-cockpit-bridge.js`).
  *
  * GET  → JJ's writes still waiting for the house writer.
+ * GET ?wait=<seconds> → held until a write is waiting, or the time is up.
+ *        Answers only how many: the Mac then comes for them as above, so a
+ *        message reaches the house at once with no way into the Mac.
  * POST → { acks, events }: the house's verdicts, then the whole board.
  *
  * Service token only: no browser session reaches this route.
@@ -12,6 +15,9 @@ import { BoardInputError, applySync, pendingEvents } from "../../../../lib/board
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/** Under the proxy's own sixty-second limit. */
+const WAIT_CAP_S = 25;
 
 const noStore = { "Cache-Control": "private, no-store" };
 
@@ -25,6 +31,18 @@ const denied = () => NextResponse.json({ error: "Service token required" }, { st
 
 export async function GET(req: NextRequest) {
     if (!serviceTokenOk(req)) return denied();
+    const wait = req.nextUrl.searchParams.get("wait");
+    if (wait !== null) {
+        const seconds = Number(wait);
+        if (!Number.isFinite(seconds) || seconds < 0) return NextResponse.json({ error: "wait must be seconds" }, { status: 400 });
+        try {
+            const count = await waitForPending(Math.min(seconds, WAIT_CAP_S) * 1000, req.signal);
+            return NextResponse.json({ waited: true, count }, { headers: noStore });
+        } catch (err) {
+            console.error("[board/sync]", err);
+            return NextResponse.json({ error: "Could not read the outbox" }, { status: 500 });
+        }
+    }
     try {
         const events = pendingEvents();
         return NextResponse.json({ count: events.length, events }, { headers: noStore });
