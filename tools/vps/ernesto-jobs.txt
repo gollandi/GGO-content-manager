@@ -32,9 +32,9 @@ weekly-schema-check|Sun *-*-* 22:47:00|cron/weekly-schema-check.js
 # That is a decision, not a detail:
 # social-approved-publish|*-*-* 06:40:00|cron/social-approved-publish.js
 #
-# Moves, but reel rows whose video URL is a file:// path on the Mac will
-# log an upload failure every run until rendering also lives here:
-# notion-to-sanity-sync|*-*-* 06:45:00|cron/notion-to-sanity-sync.js
+# notion-to-sanity-sync and approved-stage-watch do not belong in this list:
+# they have their own release, units and credentials (ernesto-agents-house
+# ops/runbooks/social-staging-vps.md).
 #
 # Need secrets/google-sa.json plus the GA4/Vercel/Meta/Beehiiv keys copied
 # to the server:

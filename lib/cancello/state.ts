@@ -90,6 +90,12 @@ export interface WebsiteArticle {
 }
 export interface CancelloState {
     wall: DeskRow[]; desk: DeskRow[]; calendar: CalendarRow[]; website: WebsiteArticle[];
+    /**
+     * Media of approved rows not staged yet. Not shown: the Mac's media sync
+     * ships it, so a row approved before its files crossed still reaches the
+     * server that stages it. Optional: an older stored snapshot has none.
+     */
+    awaitingStaging?: { rowId: string; media: MediaRef[] }[];
     generatedAt: string; cached: boolean; warnings: string[];
     readModel?: SnapshotFreshness;
 }
@@ -600,8 +606,7 @@ async function queryActiveCalendar(context: ReadContext): Promise<PageObjectResp
 }
 
 async function loadCalendarRows(rows: PageObjectResponse[], context: ReadContext): Promise<CalendarRow[]> {
-    const readable = rows.filter((row) =>
-        propText(row.properties, "Status") !== "Approved" || Boolean(propText(row.properties, "Sanity Sync")));
+    const readable = rows.filter((row) => !isAwaitingStaging(row));
     return mapLimit(readable, NOTION_CONCURRENCY, async (row) => {
         const status = propText(row.properties, "Status");
         return {
@@ -657,6 +662,18 @@ async function loadCalendarRows(rows: PageObjectResponse[], context: ReadContext
             sanitySync: propText(row.properties, "Sanity Sync") || "",
         };
     });
+}
+
+/** An approved row nothing has staged: no longer on the register, still waiting for its files. */
+export function isAwaitingStaging(row: { properties: Props }): boolean {
+    return propText(row.properties, "Status") === "Approved" && !propText(row.properties, "Sanity Sync");
+}
+
+async function loadAwaitingStaging(rows: PageObjectResponse[], context: ReadContext) {
+    return mapLimit(rows.filter(isAwaitingStaging), NOTION_CONCURRENCY, async (row) => ({
+        rowId: row.id,
+        media: (await resolvePostMedia(row.properties, context)).media,
+    }));
 }
 
 async function loadWebsiteReview(warnings: string[], context: ReadContext): Promise<WebsiteArticle[]> {
@@ -862,10 +879,11 @@ async function buildCancelloState(refresh: boolean): Promise<CancelloState> {
         body: (row) => readBody(row.id, row.last_edited_time, () => pageBodyText(row.id)),
     };
     const warnings: string[] = [];
-    const [[desk, calendar], website] = await Promise.all([
+    const [[desk, calendar, awaitingStaging], website] = await Promise.all([
         queryActiveCalendar(context).then((rows) => Promise.all([
             loadDeskRows(context),
             loadCalendarRows(rows, context),
+            loadAwaitingStaging(rows, context),
         ])),
         loadWebsiteReview(warnings, context),
     ]);
@@ -881,6 +899,7 @@ async function buildCancelloState(refresh: boolean): Promise<CancelloState> {
         desk,
         calendar: selectedCalendar.rows,
         website,
+        awaitingStaging,
         generatedAt: new Date().toISOString(),
         warnings,
     };
