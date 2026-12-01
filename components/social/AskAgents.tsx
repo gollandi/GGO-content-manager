@@ -15,6 +15,9 @@ import { Sheet } from "../Ui";
  * moves a status and never publishes.
  */
 
+/** Who a post is usually about; the others are one tap away. */
+const SOCIAL = ["ernesto", "samantha", "ginevra", "greta", "titti", "natascia"];
+
 interface State { handle: string; recipients: string[]; board: { threads: BoardThreadView[] } }
 
 export default function AskAgents({ post }: { post: PostRef }) {
@@ -60,6 +63,12 @@ export default function AskAgents({ post }: { post: PostRef }) {
     const agents = (state?.recipients ?? []).filter((r) => r !== "jj");
     const runners = [...new Set(to.flatMap((r) => (Object.hasOwn(RUN_BY, r) && !to.includes(RUN_BY[r]) ? [RUN_BY[r]] : [])))];
 
+    const choice = (r: string) => (
+        <label key={r} className="choice">
+            <input type="checkbox" checked={to.includes(r)} onChange={(e) => setTo(e.target.checked ? [...to, r] : to.filter((x) => x !== r))} /> {WHO[r] ?? r}
+        </label>
+    );
+
     return (
         <section aria-label="Gli agenti su questo post">
             {about.length > 0 && (
@@ -91,20 +100,20 @@ export default function AskAgents({ post }: { post: PostRef }) {
             {open && state && (
                 <Sheet title="Chiedi agli agenti" lead={<p className="text-soft">{post.title}</p>} onClose={() => { if (!busy) setOpen(false); }}>
                     {refusal && <p className="notice mb-4" role="alert">{refusal}</p>}
-                    <fieldset>
-                        <legend className="label mb-2">A chi</legend>
-                        <div className="flex flex-wrap gap-2">
-                            {agents.map((r) => (
-                                <label key={r} className="choice">
-                                    <input type="checkbox" checked={to.includes(r)} onChange={(e) => setTo(e.target.checked ? [...to, r] : to.filter((x) => x !== r))} /> {WHO[r] ?? r}
-                                </label>
-                            ))}
-                        </div>
-                    </fieldset>
-                    {runners.length > 0 && <p className="hint mt-2">Passa anche da {runners.map(personName).join(" e ")}.</p>}
-                    <label className="label mt-5">Che cosa vuoi sapere, o che cosa va fatto
+                    <label className="label">Che cosa vuoi sapere, o che cosa va fatto
                         <textarea className="field mt-1.5 font-normal" rows={5} maxLength={3000} value={text} onChange={(e) => setText(e.target.value)} /></label>
                     <p className="hint mt-1.5">Il post è già indicato. Mai dati di pazienti. Da qui non si pubblica e non si sposta niente.</p>
+                    <fieldset className="mt-5">
+                        <legend className="label mb-2">A chi</legend>
+                        <div className="flex flex-wrap gap-2">{agents.filter((r) => SOCIAL.includes(r)).map(choice)}</div>
+                        {agents.some((r) => !SOCIAL.includes(r)) && (
+                            <details className="mt-1">
+                                <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Altri agenti</summary>
+                                <div className="flex flex-wrap gap-2">{agents.filter((r) => !SOCIAL.includes(r)).map(choice)}</div>
+                            </details>
+                        )}
+                    </fieldset>
+                    {runners.length > 0 && <p className="hint mt-2">Passa anche da {runners.map(personName).join(" e ")}.</p>}
                     <div className="mt-5 grid gap-2">
                         <button type="button" className="act-primary min-h-14" disabled={busy || !text.trim() || to.length === 0} onClick={() => void send()}>{busy ? "Un momento…" : "Manda"}</button>
                         <button type="button" className="act-text" disabled={busy} onClick={() => setOpen(false)}>Annulla</button>
