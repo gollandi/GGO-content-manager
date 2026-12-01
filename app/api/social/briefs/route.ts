@@ -19,7 +19,7 @@ const noStore = { "Cache-Control": "private, no-store" };
 async function who(): Promise<{ error: NextResponse } | { handle: string }> {
     const auth = await requireAuth();
     if (!auth.authenticated) return { error: auth.response };
-    if (auth.role !== "social") return { error: NextResponse.json({ error: "Briefs are for collaborators; JJ writes from La Bacheca." }, { status: 403 }) };
+    if (auth.role !== "social") return { error: NextResponse.json({ error: "I Brief sono dei collaboratori: tu scrivi dalla Bacheca." }, { status: 403 }) };
     if (!auth.houseHandle) {
         return { error: NextResponse.json({ error: "I brief non sono ancora attivi per te: JJ ti assegna un nome sulla bacheca della casa, in Impostazioni." }, { status: 409 }) };
     }
