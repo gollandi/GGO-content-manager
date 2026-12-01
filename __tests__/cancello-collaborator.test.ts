@@ -39,7 +39,7 @@ const writtenNotes = () => {
 };
 
 beforeEach(() => {
-    retrieve.mockReset(); update.mockReset(); create.mockReset(); sendRow.mockReset(); getRow.mockReset();
+    retrieve.mockReset(); update.mockReset(); create.mockReset(); sendRow.mockReset(); getRow.mockReset(); settlePost.mockReset();
     update.mockResolvedValue({});
     sendRow.mockResolvedValue({ outcome: "awaiting-staging", posts: [] });
     recordSendOrder.mockReset(); withdrawSendOrder.mockReset();
@@ -214,12 +214,38 @@ describe("JJ's acts are attributed and keep the history", () => {
         expect(staging()).toBeUndefined();
 
         for (const decision of ["modify", "reject", "done"] as const) {
-            for (const buffer of [{ status: "sending", lastError: "x" }, { status: "scheduled", postId: "b1" }]) {
-                stagedAs([{ _id: `drafts.${IG}`, status: "approved", buffer }, { _id: `drafts.${FB}`, status: "draft" }]);
+            for (const gone of [
+                { _id: `drafts.${IG}`, status: "approved", buffer: { status: "sending", lastError: "x" } },
+                { _id: `drafts.${IG}`, status: "approved", buffer: { status: "scheduled", postId: "b1" } },
+                { _id: IG, status: "published" },
+            ]) {
+                stagedAs([gone, { _id: `drafts.${FB}`, status: "draft" }]);
                 await applyCancelloDecision({ rowId: "r", target: "calendar", decision, comment: "x" }, OWNER);
                 expect(staging()).toBeUndefined();
             }
         }
+    });
+
+    it("stages a platform added in the rework of a row whose earlier posts are all out", async () => {
+        stagedAs([{ _id: IG, status: "published" }], "Review", [IG]);
+        getRow.mockResolvedValue({ orderedBy: null, sanityIds: [IG], platforms: ["Instagram", "Facebook"] });
+        await approve();
+        expect(staging()).toEqual({ rich_text: [] });
+    });
+
+    it("a settle that closes the row withdraws its order, says so, and stands even when its note cannot be saved", async () => {
+        stagedAs([]);
+        settlePost.mockResolvedValue({ send: { outcome: "handed-off", calendarStatus: "Scheduled", posts: [] } });
+        const act = { rowId: "r", target: "calendar" as const, decision: "settle" as const, sanityId: IG, verdict: "sent" as const };
+        expect((await applyCancelloDecision(act, OWNER)).status).toBe("Scheduled");
+        expect(writtenNotes()).toMatch(/Instagram: è su Buffer$/);
+        expect(withdrawSendOrder).toHaveBeenCalledWith("r");
+
+        update.mockRejectedValue(new Error("Notion down"));
+        expect((await applyCancelloDecision(act, OWNER)).noteSkipped).toMatch(/Notion down/);
+
+        settlePost.mockRejectedValue(new Error("non è in attesa"));
+        await expect(applyCancelloDecision(act, OWNER)).rejects.toThrow(/non è in attesa/);
     });
 
     it("clears the staging of a row none of whose posts has left", async () => {

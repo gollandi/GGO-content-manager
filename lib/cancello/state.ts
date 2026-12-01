@@ -15,7 +15,7 @@ import path from "node:path";
 import { notion } from "../notion/client";
 import { notionConfig } from "../config";
 import { ggomedRawClient } from "../sanity/clients";
-import { heldMessage, isHeld, platformLabel, type PostRecord } from "./post-state";
+import { heldMessage, isHeld, platformLabel, recordIds, withOtherFormats, type PostRecord } from "./post-state";
 import { selectCalendarRowsForGate } from "../notion/story-policy";
 import { createBodyCache } from "./body-cache";
 import { createPageCache, type PageCacheReader } from "./page-cache";
@@ -345,18 +345,18 @@ const stagedIds = (sanitySync: string): string[] =>
 /** The row's posts that wait for JJ to look on Buffer. */
 export function heldPosts(sanitySync: string, docs: PostRecord[]): HeldPost[] {
     const byId = new Map(docs.map((d) => [d._id, d]));
-    return stagedIds(sanitySync)
+    return withOtherFormats(stagedIds(sanitySync))
         .filter((id) => isHeld(byId.get(`drafts.${id}`), byId.get(id)))
         .map((id) => ({ sanityId: id, platform: platformLabel(id), message: heldMessage(id), reason: (byId.get(`drafts.${id}`) ?? byId.get(id))?.buffer?.lastError ?? null }));
 }
 
-async function readHeld(sanitySync: string): Promise<Pick<CalendarRow, "held" | "heldUnreadable">> {
+export async function readHeld(sanitySync: string): Promise<Pick<CalendarRow, "held" | "heldUnreadable">> {
     const ids = stagedIds(sanitySync);
     if (ids.length === 0) return {};
     try {
         const docs = await ggomedRawClient.fetch<PostRecord[]>(
             `*[_id in $ids]{ _id, status, buffer{postId, status, lastError, lastAttemptedAt} }`,
-            { ids: ids.flatMap((id) => [`drafts.${id}`, id]) });
+            { ids: recordIds(ids) });
         const held = heldPosts(sanitySync, docs);
         return held.length > 0 ? { held } : {};
     } catch {

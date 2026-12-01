@@ -254,9 +254,29 @@ describe("Buffer hand-off", () => {
             expect(asked).toContain("drafts.social-row-1-instagram-carousel");
             expect(asked).toContain("social-row-1-instagram-carousel");
             expect(result.posts.map((p) => p.outcome)).toEqual(["stuck", "sent"]);
+            expect(result.posts[0].detail).toMatch("postId" in buffer ? /togli Instagram/ : /Controlla su Buffer/);
             expect(calls.site.map((c) => c.id)).toEqual(["social-row-1-facebook-post"]);
             expect(calls.rowStatus).toEqual([]);
         }
+    });
+
+    it("treats two formats the row itself lists as two posts", async () => {
+        const facts = row({ sanityIds: ["social-row-1-instagram-post", "social-row-1-instagram-story"] });
+        const { deps, calls } = harness(facts, [
+            { _id: facts.sanityIds[0], _rev: "p", status: "published" }, draft(facts.sanityIds[1]),
+        ]);
+        expect((await sendRow("row-1", deps)).outcome).toBe("handed-off");
+        expect(calls.site.map((c) => c.id)).toEqual([facts.sanityIds[1]]);
+    });
+
+    it("reads a sent post's delivery state from its published document, not from a draft made again over it", async () => {
+        const facts = row({ sanityIds: ["social-row-1-instagram-post"] });
+        const { deps, calls } = harness(facts, [
+            draft(facts.sanityIds[0]), { _id: facts.sanityIds[0], _rev: "p", status: "published", buffer: { status: "published", postId: "b" } },
+        ]);
+        await sendRow("row-1", deps);
+        expect(calls.site).toEqual([]);
+        expect(calls.rowStatus).toEqual(["Published"]);
     });
 
     it("a format sister that never left does not stop the send", async () => {
@@ -405,7 +425,7 @@ describe("helpers", () => {
 
 describe("JJ settles a post whose send had no certain answer", () => {
     const ID = "social-row-1-instagram-carousel";
-    const held = (over = {}) => draft(ID, { status: "approved", buffer: { status: "sending", lastError: "timeout", lastAttemptedAt: NOW.toISOString(), ...over } });
+    const held = (over = {}) => draft(ID, { status: "approved", buffer: { status: "sending", lastError: "timeout", lastAttemptedAt: "2026-09-26T11:00:00Z", ...over } });
     function settling(docs: SocialDoc[], facts = row({ sanityIds: [ID] })) {
         const h = harness(facts, docs);
         const locks: { id: string; rev: string; set: Record<string, unknown> }[] = [];
@@ -430,11 +450,14 @@ describe("JJ settles a post whose send had no certain answer", () => {
     });
 
     it("refuses while a send may still be running, then accepts it as interrupted", async () => {
-        const at = (minutes: number) => ({ lastError: null, lastAttemptedAt: new Date(NOW.getTime() - minutes * 60_000).toISOString() });
-        const fresh = settling([held(at(1))]);
-        await expect(settlePost("row-1", ID, "not-sent", fresh.deps)).rejects.toThrow(/in corso/);
-        expect(fresh.locks).toEqual([]);
-        for (const old of [at(6), { lastError: null, lastAttemptedAt: null }]) {
+        const at = (minutes: number, lastError: string | null = null) => ({ lastError, lastAttemptedAt: new Date(NOW.getTime() - minutes * 60_000).toISOString() });
+        // A call the cockpit gave up on may still be running on the site.
+        for (const over of [at(1), at(1, "timeout")]) {
+            const fresh = settling([held(over)]);
+            await expect(settlePost("row-1", ID, "not-sent", fresh.deps)).rejects.toThrow(/in corso/);
+            expect(fresh.locks).toEqual([]);
+        }
+        for (const old of [at(6), at(6, "timeout"), { lastError: null, lastAttemptedAt: null }]) {
             const { deps, locks } = settling([held(old)]);
             await settlePost("row-1", ID, "not-sent", deps);
             expect(locks).toHaveLength(1);
@@ -455,6 +478,12 @@ describe("JJ settles a post whose send had no certain answer", () => {
             expect(locks).toEqual([]);
             expect(calls.publish).toEqual([]);
         }
+    });
+
+    it("settles a post of the row still held under the format it had before a rework", async () => {
+        const { deps, locks } = settling([held()], row({ sanityIds: ["social-row-1-instagram-post"] }));
+        await settlePost("row-1", ID, "not-sent", deps);
+        expect(locks[0].id).toBe(`drafts.${ID}`);
     });
 
     it("says so when Studio could not be updated, and the next pass publishes without sending", async () => {

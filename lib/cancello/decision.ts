@@ -25,7 +25,7 @@ import { notionConfig } from "../config";
 import { findPatchForAsset } from "./patches";
 import { runHouseScript } from "./house";
 import { liveDeps, sendRow, settlePost, type SettleVerdict } from "./buffer-send";
-import { platformLabel, restagePlan, type RestagePlan } from "./post-state";
+import { platformLabel, recordIds, restagePlan, type RestagePlan } from "./post-state";
 import { recordSendOrder, withdrawSendOrder } from "./send-orders";
 import { invalidateCancelloCache } from "./state";
 import { appendNote, formatNote, type NoteKind } from "./notes";
@@ -206,7 +206,7 @@ async function planRestage(rowId: string): Promise<RestagePlan> {
     if (status !== "Review" && status !== "Draft") return { kind: "none" };
     const facts = await liveDeps.getRow(rowId);
     if (!facts?.sanityIds?.length) return { kind: "all" };
-    return restagePlan(facts.sanityIds, await liveDeps.fetchDocs(facts.sanityIds.flatMap((id) => [`drafts.${id}`, id])));
+    return restagePlan(facts.sanityIds, await liveDeps.fetchDocs(recordIds(facts.sanityIds)), facts.platforms);
 }
 
 export async function applyCancelloDecision(input: DecisionInput, actor: Actor): Promise<DecisionResult> {

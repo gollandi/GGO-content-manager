@@ -64,6 +64,15 @@ export function otherFormatIds(id: string): string[] {
     return match ? FORMATS.filter((f) => f !== match[3]).map((f) => `${match[1]}-${f}`) : [];
 }
 
+/** Every document id a row's posts may have: both versions, every format. */
+export function recordIds(ids: string[]): string[] {
+    return withOtherFormats(ids).flatMap((id) => [`drafts.${id}`, id]);
+}
+
+export function withOtherFormats(ids: string[]): string[] {
+    return [...new Set(ids.flatMap((id) => [id, ...otherFormatIds(id)]))];
+}
+
 export function heldMessage(id: string): string {
     return `${platformLabel(id)}: la consegna non ha avuto una risposta certa, Buffer potrebbe avere già il post. `
         + "Controlla su Buffer e segna in questa riga se c'è o non c'è.";
@@ -77,17 +86,31 @@ export type RestagePlan =
 
 /**
  * Whether a row's staging may be cleared so the house stages it afresh.
+ * `docs` are the records under `recordIds(ids)`; `platforms` the row's own,
+ * so one added by a rework is staged even when every earlier post is out.
  * A post that has left must keep a record that stops a second send. The
- * published document is one the house never rewrites; a draft is not, so a
- * row is restaged around a sent post only once that post is published.
+ * published document is one staging never writes; a draft is not, so a row
+ * is restaged around a sent post only once that post is published.
  */
-export function restagePlan(ids: string[], docs: PostRecord[]): RestagePlan {
+export function restagePlan(ids: string[], docs: PostRecord[], platforms: string[] = []): RestagePlan {
     const byId = new Map(docs.map((d) => [d._id, d]));
-    const held = ids.find((id) => isHeld(byId.get(`drafts.${id}`), byId.get(id)));
+    const held = withOtherFormats(ids).find((id) => isHeld(byId.get(`drafts.${id}`), byId.get(id)));
     if (held) return { kind: "blocked", reason: heldMessage(held) };
+    const twinStillSending = ids.find((id) => byId.get(id)?.buffer?.status === "sending"
+        && !alreadySent(byId.get(id)) && !alreadySent(byId.get(`drafts.${id}`)));
+    if (twinStillSending) {
+        return {
+            kind: "blocked",
+            reason: `${platformLabel(twinStillSending)}: il documento pubblicato in Studio risulta ancora in consegna. `
+                + "Pubblica in Studio la sua bozza, poi approva: così riceve la versione corretta.",
+        };
+    }
     const left = ids.filter((id) => alreadySent(byId.get(`drafts.${id}`)) || alreadySent(byId.get(id)));
     if (left.length === 0) return { kind: "all" };
-    if (left.length === ids.length) return { kind: "none" };
+    const staged = ids.map((id) => POST_ID.exec(id)?.[2]);
+    const added = !staged.includes(undefined)
+        && platforms.some((p) => p.toLowerCase() in PLATFORM_LABEL && !staged.includes(p.toLowerCase()));
+    if (left.length === ids.length && !added) return { kind: "none" };
     const draftOnly = left.find((id) => !alreadySent(byId.get(id)));
     if (draftOnly) {
         return {

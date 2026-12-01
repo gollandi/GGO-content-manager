@@ -1,7 +1,11 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+const { fetch } = vi.hoisted(() => ({ fetch: vi.fn() }));
+vi.mock("../lib/sanity/clients", () => ({ ggomedRawClient: { fetch } }));
+
 import { isHeld, isRefusal, otherFormatIds, platformLabel, restagePlan } from "../lib/cancello/post-state";
-import { heldPosts } from "../lib/cancello/state";
+import { heldPosts, readHeld } from "../lib/cancello/state";
 
 const ID = "social-2f0e-11-instagram-carousel";
 const draft = (buffer: object | null, status = "approved") => ({ _id: `drafts.${ID}`, status, buffer });
@@ -34,6 +38,36 @@ describe("post state", () => {
         const other = "social-2f0e-11-facebook-carousel";
         const plan = restagePlan([other, ID], [{ _id: other, status: "published" }, draft({ status: "sending" })]);
         expect(plan).toEqual({ kind: "blocked", reason: expect.stringMatching(/^Instagram/) });
+    });
+
+    it("a twin still marked as being sent blocks the plan even after its draft was settled as not sent", () => {
+        const plan = restagePlan([ID], [draft({ status: "failed" }), twin({ status: "sending" })]);
+        expect(plan).toEqual({ kind: "blocked", reason: expect.stringMatching(/Pubblica in Studio/) });
+    });
+
+    it("a post held under another format blocks the plan and is listed", () => {
+        const now = "social-2f0e-11-instagram-post";
+        expect(restagePlan([now], [draft({ status: "sending" })]).kind).toBe("blocked");
+        expect(heldPosts(now, [draft({ status: "sending" })])).toHaveLength(1);
+    });
+
+    it("with every post out, restages only for a platform that has none, and never guesses at foreign ids", () => {
+        expect(restagePlan([ID], [twin(null, "published")], ["Instagram", "YouTube"]).kind).toBe("none");
+        expect(restagePlan([ID], [twin(null, "published")], ["Instagram", "LinkedIn"]).kind).toBe("unsent");
+        expect(restagePlan([ID], [draft({ postId: "b", status: "queued" })], ["Facebook"]).kind).toBe("blocked");
+        expect(restagePlan(["social-abc"], [{ _id: "social-abc", status: "published" }], ["Facebook"]).kind).toBe("none");
+    });
+
+    it("says the delivery state is unreadable rather than clean when Sanity fails", async () => {
+        fetch.mockRejectedValueOnce(new Error("down"));
+        expect(await readHeld(ID)).toEqual({ heldUnreadable: true });
+        fetch.mockResolvedValueOnce([draft({ status: "sending" })]);
+        expect((await readHeld(ID)).held).toHaveLength(1);
+        fetch.mockResolvedValueOnce([]);
+        expect(await readHeld(ID)).toEqual({});
+        fetch.mockClear();
+        expect(await readHeld("")).toEqual({});
+        expect(fetch).not.toHaveBeenCalled();
     });
 
     it("lists what JJ must check, with the answer that came back", () => {
