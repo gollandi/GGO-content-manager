@@ -26,7 +26,7 @@ import { latestMark, type CollaboratorMark } from "../../lib/cancello/notes";
  * acts pinned under the thumb. One hand, between clinics.
  */
 
-type Decision = "approve" | "modify" | "reject" | "done" | "delete" | "send" | "comment" | "ready" | "request";
+type Decision = "approve" | "modify" | "reject" | "done" | "delete" | "send" | "settle" | "comment" | "ready" | "request";
 type Target = "desk" | "calendar" | "website";
 
 interface VideoRef { url: string; name?: string; path?: string; ageDays?: number }
@@ -47,6 +47,9 @@ interface CalendarRow {
         storyLinkUrl: string | null; images: MediaRef[]; video: MediaRef | null }[];
     mediaUnavailable?: number;
     mediaIgnored?: number;
+    /** Posts handed to Buffer with no certain answer, waiting for JJ's check. */
+    held?: { sanityId: string; platform: string; message: string; reason: string | null }[];
+    heldUnreadable?: boolean;
 }
 interface WebsiteArticle {
     rowId: string; title: string; status: string | null; category: string | null; reviewDue: string | null;
@@ -104,7 +107,7 @@ function describeHandOff(send: HandOff | undefined): string {
         return (send.calendarStatus === "Published" ? "Uscito su Buffer" : "In coda su Buffer") + studio + " — topic chiuso";
     }
     const problems = send.posts.filter((p) => p.outcome !== "sent" && p.outcome !== "already-sent");
-    return `Consegna incompleta: ${problems.map((p) => `${p.sanityId.replace(/^social-[0-9a-f-]+-/, "")} ${p.outcome}${p.detail ? ` (${p.detail})` : ""}`).join("; ")}`;
+    return `Consegna incompleta: ${problems.map((p) => p.outcome === "stuck" && p.detail ? p.detail : `${p.sanityId.replace(/^social-[0-9a-f-]+-/, "")} ${p.outcome}${p.detail ? ` (${p.detail})` : ""}`).join("; ")}`;
 }
 
 function daysUntil(due: string | null): number | null {
@@ -416,7 +419,7 @@ export default function ReviewPage() {
         entry: Entry,
         decision: Decision,
         comment: string,
-        opts: { date?: string } = {}
+        opts: { date?: string; sanityId?: string; verdict?: "sent" | "not-sent" } = {}
     ) {
         if ((decision === "modify" || decision === "comment" || decision === "request") && !comment.trim()) {
             setError(isSocial ? "Scrivi cosa va cambiato: la nota resta sul post." : entry.target === "website"
@@ -431,6 +434,11 @@ export default function ReviewPage() {
                 : "Eliminare questa proposta dal database senza indicare un motivo?"
         )) return;
 
+        if (decision === "settle" && !window.confirm(opts.verdict === "sent"
+            ? "Confermi che il post è su Buffer? Non verrà più inviato."
+            : "Confermi che su Buffer il post non c'è? Potrà essere inviato di nuovo."
+        )) return;
+
         setBusyKey(entry.key);
         setError(null);
         try {
@@ -440,6 +448,7 @@ export default function ReviewPage() {
                 body: JSON.stringify({
                     rowId: entry.rowId, decision, comment, target: entry.target,
                     ...(opts.date ? { date: opts.date } : {}),
+                    ...(decision === "settle" ? { sanityId: opts.sanityId, verdict: opts.verdict } : {}),
                 }),
             });
             const result = await res.json();
@@ -459,7 +468,17 @@ export default function ReviewPage() {
                 await load();
                 return;
             }
-            recordAct(entry.key, decision);
+            if (decision === "settle") {
+                setToast(result.detail ?? (result.send?.outcome === "handed-off" ? describeHandOff(result.send)
+                    : opts.verdict === "sent" ? "Segnato come uscito" : "Segnato come non uscito — si può inviare di nuovo"));
+                setTimeout(() => setToast(null), 6000);
+                await load();
+                return;
+            }
+            // A hand-off that did not complete is not "Consegnato": the row
+            // keeps its buttons, and the message says what is missing.
+            const incomplete = decision === "send" && result.send?.outcome !== "handed-off";
+            if (!incomplete) recordAct(entry.key, decision);
             if (decision === "approve") {
                 setJustSealed(entry.key);
                 setTimeout(() => setJustSealed(null), 1200);
@@ -477,7 +496,7 @@ export default function ReviewPage() {
                     : "Rifiutato"
             );
             setToast(message + skipped);
-            setTimeout(() => setToast(null), decision === "send" ? 6000 : 2600);
+            setTimeout(() => setToast(null), result.send?.outcome === "partial" ? 12000 : decision === "send" ? 6000 : 2600);
             setModifyOpen(false);
             // The document stays open: the point of the act is seeing the wax land.
             // No forced full re-read: the act already fenced the server's
@@ -672,6 +691,32 @@ export default function ReviewPage() {
                     pinned at the foot and always in view — one level, no travel.
                     Once an act lands, the record replaces the buttons. */}
                 <div className="border-t border-paper-edge bg-paper-shade px-5 py-3">
+                    {!isSocial && c?.heldUnreadable && (
+                        <p className="mb-2.5 text-[12px] text-stamp" role="alert">
+                            Non riesco a leggere da Sanity lo stato della consegna: un post potrebbe essere già su Buffer.
+                        </p>
+                    )}
+                    {!isSocial && c?.held?.map((post) => (
+                        <div key={post.sanityId} className="mb-2.5 border border-stamp px-3 py-2.5 text-[12px] text-paper-foreground" role="alert">
+                            <p>{post.message}</p>
+                            {post.reason && <p className="mt-1 text-paper-foreground-soft">Risposta ricevuta: {post.reason}</p>}
+                            <div className="mt-2 flex flex-wrap gap-2">
+                                {([["sent", "È su Buffer"], ["not-sent", "Non è su Buffer"]] as const).map(([verdict, label]) => (
+                                    <button
+                                        key={verdict}
+                                        disabled={busy}
+                                        onClick={() => void decide(entry, "settle", "", { sanityId: post.sanityId, verdict })}
+                                        className="act-void flex-1 min-w-[7rem]"
+                                        type="button"
+                                        style={{ color: "var(--paper-fg)", borderColor: "var(--paper-edge)" }}
+                                        aria-label={`${post.platform}: ${label}`}
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    ))}
                     {w?.patchState === "awaiting-publish" ? (
                         <p className="font-condensed text-[12px] font-bold uppercase tracking-[0.14em] text-engraving-ink">
                             La bozza è già in Sanity ({w.draftId ?? "drafts"}) — l&apos;unico atto che resta è pubblicarla in Studio.

@@ -15,6 +15,7 @@ import path from "node:path";
 import { notion } from "../notion/client";
 import { notionConfig } from "../config";
 import { ggomedRawClient } from "../sanity/clients";
+import { heldMessage, isHeld, platformLabel, type PostRecord } from "./post-state";
 import { selectCalendarRowsForGate } from "../notion/story-policy";
 import { createBodyCache } from "./body-cache";
 import { createPageCache, type PageCacheReader } from "./page-cache";
@@ -65,7 +66,13 @@ export interface CalendarRow {
     mediaIgnored?: number;
     /** An approved row whose staged posts could not be read: the preview is the calendar's version. */
     stagedUnreadable?: boolean;
+    /** Posts handed to Buffer with no certain answer: JJ says whether they are there (post-state.ts). */
+    held?: HeldPost[];
+    /** The delivery state of the staged posts could not be read: a held post may be missing here. */
+    heldUnreadable?: boolean;
 }
+
+export interface HeldPost { sanityId: string; platform: string; message: string; reason: string | null }
 
 /** One staged socialPost, as the publish route will read it. */
 export interface StagedPost {
@@ -330,6 +337,31 @@ export async function stagedRowMedia(sanitySync: string): Promise<MediaRef[]> {
 export function preferDrafts<T extends { _id: string }>(docs: T[], ids: string[]): T[] {
     const byId = new Map(docs.map((d) => [d._id, d]));
     return ids.map((id) => byId.get(`drafts.${id}`) ?? byId.get(id)).filter((d): d is T => Boolean(d));
+}
+
+const stagedIds = (sanitySync: string): string[] =>
+    sanitySync.split(",").map((s) => s.trim().replace(/^drafts\./, "")).filter(Boolean);
+
+/** The row's posts that wait for JJ to look on Buffer. */
+export function heldPosts(sanitySync: string, docs: PostRecord[]): HeldPost[] {
+    const byId = new Map(docs.map((d) => [d._id, d]));
+    return stagedIds(sanitySync)
+        .filter((id) => isHeld(byId.get(`drafts.${id}`), byId.get(id)))
+        .map((id) => ({ sanityId: id, platform: platformLabel(id), message: heldMessage(id), reason: (byId.get(`drafts.${id}`) ?? byId.get(id))?.buffer?.lastError ?? null }));
+}
+
+async function readHeld(sanitySync: string): Promise<Pick<CalendarRow, "held" | "heldUnreadable">> {
+    const ids = stagedIds(sanitySync);
+    if (ids.length === 0) return {};
+    try {
+        const docs = await ggomedRawClient.fetch<PostRecord[]>(
+            `*[_id in $ids]{ _id, status, buffer{postId, status, lastError, lastAttemptedAt} }`,
+            { ids: ids.flatMap((id) => [`drafts.${id}`, id]) });
+        const held = heldPosts(sanitySync, docs);
+        return held.length > 0 ? { held } : {};
+    } catch {
+        return { heldUnreadable: true };
+    }
 }
 
 /** The staged posts of an approved row, exactly as the publish route will read them. */
@@ -655,6 +687,7 @@ async function loadCalendarRows(rows: PageObjectResponse[], context: ReadContext
             url: row.url,
             orderedBy: propText(row.properties, "Ordered By"),
             sanitySync: propText(row.properties, "Sanity Sync") || "",
+            ...(status === "Review" || status === "Approved" ? await readHeld(propText(row.properties, "Sanity Sync") || "") : {}),
         };
     });
 }

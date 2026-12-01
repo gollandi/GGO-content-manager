@@ -12,7 +12,7 @@ vi.mock("../lib/sanity/write-client", () => ({
 vi.mock("../lib/sanity/social-publish", () => ({ publishSocialPost: vi.fn() }));
 
 import {
-    alreadySent, calendarFactsFromPage, pickIntent, rowChangedState, sendRow, sweepOrderedRows,
+    alreadySent, calendarFactsFromPage, pickIntent, rowChangedState, sendRow, settlePost, sweepOrderedRows,
     type CalendarRowFacts, type SendDeps, type SiteResult, type SocialDoc,
 } from "../lib/cancello/buffer-send";
 
@@ -183,6 +183,88 @@ describe("Buffer hand-off", () => {
         expect(calls.rowStatus).toEqual([]);
     });
 
+    it.each([
+        { status: 0, message: "The operation was aborted due to timeout" },
+        { status: 408, message: "HTTP 408" },
+        { status: 502, message: "HTTP 502" },
+        { status: 504, message: "HTTP 504" },
+        { status: 200, message: "HTTP 200" },
+    ])("holds a post whose send has no certain answer (HTTP $status) instead of calling it failed", async ({ status, message }) => {
+        const facts = row({ sanityIds: ["social-row-1-instagram-carousel"] });
+        const { deps, calls } = harness(facts, [draft(facts.sanityIds[0])], () => ({ kind: "error", status, message }));
+
+        const result = await sendRow("row-1", deps);
+
+        expect(result.outcome).toBe("partial");
+        expect(result.posts[0].outcome).toBe("stuck");
+        expect(result.posts[0].detail).toMatch(/Controlla su Buffer/);
+        expect(rowChangedState(result)).toBe(true);
+        // The lock stays; only the reason is recorded.
+        expect(calls.writeBack).toEqual([{ id: "drafts.social-row-1-instagram-carousel", set: expect.objectContaining({ "buffer.lastError": message }) }]);
+        expect(calls.writeBack[0].set).not.toHaveProperty("buffer.status");
+        expect(calls.rowStatus).toEqual([]);
+    });
+
+    it.each([400, 401, 404, 429])("keeps calling a refusal (HTTP %i) failed", async (status) => {
+        const facts = row({ sanityIds: ["social-row-1-instagram-carousel"] });
+        const { deps, calls } = harness(facts, [draft(facts.sanityIds[0])], () => ({ kind: "error", status, message: "no" }));
+
+        expect((await sendRow("row-1", deps)).posts[0].outcome).toBe("failed");
+        expect(calls.writeBack[0].set["buffer.status"]).toBe("failed");
+    });
+
+    it("never sends a held post again, on the sweep or on JJ's click, and still sends its sister", async () => {
+        const facts = row();
+        const docs = [
+            draft(facts.sanityIds[0], { buffer: { status: "sending", lastError: "timeout" } }),
+            draft(facts.sanityIds[1]),
+        ];
+        for (const retryFailed of [true, false]) {
+            const { deps, calls } = harness(facts, docs);
+            const result = await sendRow("row-1", deps, { retryFailed });
+            expect(result.posts.map((p) => p.outcome)).toEqual(["stuck", "sent"]);
+            expect(calls.site.map((c) => c.id)).toEqual([facts.sanityIds[1]]);
+            expect(calls.rowStatus).toEqual([]);
+        }
+    });
+
+    it("holds a post published by hand in Studio while its send was in doubt", async () => {
+        const facts = row({ sanityIds: ["social-row-1-instagram-carousel"] });
+        const twin = { _id: facts.sanityIds[0], _rev: "p", status: "approved", buffer: { status: "sending" } };
+        for (const docs of [[twin], [twin, draft(facts.sanityIds[0])]]) {
+            const { deps, calls } = harness(facts, docs);
+            expect((await sendRow("row-1", deps)).posts[0].outcome).toBe("stuck");
+            expect(calls.site).toEqual([]);
+        }
+    });
+
+    it("never sends a platform twice when a rework changed the format and so the post's id", async () => {
+        const facts = row({ sanityIds: ["social-row-1-instagram-post", "social-row-1-facebook-post"] });
+        for (const buffer of [{ postId: "b1", status: "scheduled" }, { status: "sending" }]) {
+            const { deps, calls } = harness(facts, [
+                ...facts.sanityIds.map((id) => draft(id)),
+                { _id: "drafts.social-row-1-instagram-carousel", _rev: "s", status: "approved", buffer },
+            ]);
+            const asked: string[] = [];
+            const fetch = deps.fetchDocs;
+            deps.fetchDocs = async (ids) => { asked.push(...ids); return fetch(ids); };
+
+            const result = await sendRow("row-1", deps);
+
+            expect(asked).toContain("drafts.social-row-1-instagram-carousel");
+            expect(asked).toContain("social-row-1-instagram-carousel");
+            expect(result.posts.map((p) => p.outcome)).toEqual(["stuck", "sent"]);
+            expect(calls.site.map((c) => c.id)).toEqual(["social-row-1-facebook-post"]);
+            expect(calls.rowStatus).toEqual([]);
+        }
+    });
+
+    it("a format sister that never left does not stop the send", async () => {
+        const facts = row({ sanityIds: ["social-row-1-instagram-post"] });
+        const { deps } = harness(facts, [draft(facts.sanityIds[0]), draft("social-row-1-instagram-carousel", { buffer: { status: "failed" } })]);
+        expect((await sendRow("row-1", deps)).outcome).toBe("handed-off");
+    });
+
     it("waits for staging instead of sending nothing and calling it done", async () => {
         const { deps, calls } = harness(row({ sanityIds: [] }), []);
 
@@ -318,5 +400,89 @@ describe("helpers", () => {
         expect(facts.sanityIds).toEqual(["social-a-instagram-story", "social-b-facebook-post"]);
         expect(facts.orderedBy).toBe("JJ");
         expect(facts.topicIds).toEqual(["t1"]);
+    });
+});
+
+describe("JJ settles a post whose send had no certain answer", () => {
+    const ID = "social-row-1-instagram-carousel";
+    const held = (over = {}) => draft(ID, { status: "approved", buffer: { status: "sending", lastError: "timeout", lastAttemptedAt: NOW.toISOString(), ...over } });
+    function settling(docs: SocialDoc[], facts = row({ sanityIds: [ID] })) {
+        const h = harness(facts, docs);
+        const locks: { id: string; rev: string; set: Record<string, unknown> }[] = [];
+        h.deps.lock = async (id, rev, set) => { locks.push({ id, rev, set }); return {}; };
+        return { ...h, locks };
+    }
+
+    it("'sent' records the post as out, publishes it in Studio and never calls the site", async () => {
+        const { deps, calls, locks } = settling([held()]);
+        await settlePost("row-1", ID, "sent", deps);
+        expect(locks).toEqual([{ id: `drafts.${ID}`, rev: `rev-${ID}`, set: { status: "published", "buffer.status": "queued" } }]);
+        expect(calls.publish).toEqual([ID]);
+        expect(calls.site).toEqual([]);
+    });
+
+    it("'not-sent' frees the post for a retry and sends nothing", async () => {
+        const { deps, calls, locks } = settling([held()]);
+        await settlePost("row-1", ID, "not-sent", deps);
+        expect(locks[0].set).toEqual({ "buffer.status": "failed" });
+        expect(calls.publish).toEqual([]);
+        expect(calls.site).toEqual([]);
+    });
+
+    it("refuses while a send may still be running, then accepts it as interrupted", async () => {
+        const at = (minutes: number) => ({ lastError: null, lastAttemptedAt: new Date(NOW.getTime() - minutes * 60_000).toISOString() });
+        const fresh = settling([held(at(1))]);
+        await expect(settlePost("row-1", ID, "not-sent", fresh.deps)).rejects.toThrow(/in corso/);
+        expect(fresh.locks).toEqual([]);
+        for (const old of [at(6), { lastError: null, lastAttemptedAt: null }]) {
+            const { deps, locks } = settling([held(old)]);
+            await settlePost("row-1", ID, "not-sent", deps);
+            expect(locks).toHaveLength(1);
+        }
+    });
+
+    it("refuses a post that is not held, is not the row's, carries a Buffer id, or has no draft", async () => {
+        const cases: [SocialDoc[], string][] = [
+            [[draft(ID)], ID],
+            [[draft(ID, { buffer: { status: "failed" } })], ID],
+            [[held({ postId: "b1" })], ID],
+            [[held()], "social-other-instagram-post"],
+            [[{ _id: ID, _rev: "p", status: "approved", buffer: { status: "sending" } }], ID],
+        ];
+        for (const [docs, id] of cases) {
+            const { deps, locks, calls } = settling(docs);
+            await expect(settlePost("row-1", id, "not-sent", deps)).rejects.toThrow();
+            expect(locks).toEqual([]);
+            expect(calls.publish).toEqual([]);
+        }
+    });
+
+    it("says so when Studio could not be updated, and the next pass publishes without sending", async () => {
+        const { deps } = settling([held()]);
+        deps.publish = async () => { throw new Error("Sanity down"); };
+        expect((await settlePost("row-1", ID, "sent", deps)).detail).toMatch(/Studio/);
+
+        const facts = row({ sanityIds: [ID] });
+        const next = harness(facts, [draft(ID, { status: "published", buffer: { status: "queued" } })]);
+        const result = await sendRow("row-1", next.deps);
+        expect(next.calls.publish).toEqual([ID]);
+        expect(next.calls.site).toEqual([]);
+        expect(result.outcome).toBe("handed-off");
+    });
+
+    it("closes the row once everything is out, and leaves it alone while a post is not", async () => {
+        const done = settling([held()]);
+        let published = false;
+        done.deps.publish = async () => { published = true; return {}; };
+        const before = done.deps.fetchDocs;
+        done.deps.fetchDocs = async (ids) => published ? [{ _id: ID, _rev: "p", status: "published", buffer: { status: "queued" } }] : before(ids);
+        expect((await settlePost("row-1", ID, "sent", done.deps)).send?.outcome).toBe("handed-off");
+        expect(done.calls.rowStatus).toEqual(["Scheduled"]);
+
+        const two = row();
+        const open = settling([held(), draft(two.sanityIds[1])], two);
+        expect((await settlePost("row-1", ID, "sent", open.deps)).send).toBeUndefined();
+        expect(open.calls.site).toEqual([]);
+        expect(open.calls.rowStatus).toEqual([]);
     });
 });

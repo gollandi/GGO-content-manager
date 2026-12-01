@@ -33,7 +33,11 @@
  *     an optimistic revision check, so two concurrent sends cannot both pass;
  *  3. a post found in `sending` is never retried automatically — a crash
  *     between the call and the write-back would otherwise send it twice —
- *     and is reported for a human look instead.
+ *     and is reported for a human look instead; a call that ended with no
+ *     certain answer (no reply, 5xx) keeps the lock for the same reason, and
+ *     only JJ's answer lifts it (settlePost);
+ *  4. a platform that has this row's post under another format is not sent
+ *     the new one.
  *
  * The cockpit writes drafts.*, and publishes a socialPost document only after
  * Buffer has accepted it on JJ's approval (sanity/social-publish.ts).
@@ -43,6 +47,7 @@ import { notionConfig, sanityGgomedWriteConfig } from "../config";
 import { multiSelect, prop, relationIds, richText, select } from "../notion/extract";
 import { fetchByIds, patchDraft, patchDraftIfRevision } from "../sanity/write-client";
 import { publishSocialPost } from "../sanity/social-publish";
+import { alreadySent, heldMessage, isHeld, isRefusal, otherFormatIds, platformLabel } from "./post-state";
 import { sendOrderIds, sendOrderKey, withdrawSendOrder } from "./send-orders";
 
 type Props = Parameters<typeof prop>[0];
@@ -67,6 +72,7 @@ export interface SocialDoc {
         postId?: string | null;
         status?: string | null;
         lastError?: string | null;
+        lastAttemptedAt?: string | null;
     } | null;
 }
 
@@ -145,12 +151,7 @@ export function pickIntent(scheduledFor: string | null | undefined, now: Date): 
     return "queue";
 }
 
-/** Published, or handed to Buffer by any path (Studio, a previous run). */
-export function alreadySent(doc: SocialDoc | undefined): boolean {
-    if (!doc) return false;
-    if (doc.status === "published") return true;
-    return Boolean(doc.buffer?.postId) && doc.buffer?.status !== "failed";
-}
+export { alreadySent };
 
 export function isOrderedByJJ(row: Pick<CalendarRowFacts, "orderedBy">): boolean {
     return row.orderedBy === "JJ";
@@ -180,7 +181,11 @@ export async function sendRow(
     if (row.status !== "Approved") return { ...base, outcome: "not-approved", posts: [] };
     if (row.sanityIds.length === 0) return { ...base, outcome: "awaiting-staging", posts: [] };
 
-    const docs = await deps.fetchDocs(row.sanityIds.flatMap((id) => [`drafts.${id}`, id]));
+    // A rework that changes the content type gives a platform's post a new id,
+    // which knows nothing of the one already out: read those too.
+    const otherFormats = (id: string) => otherFormatIds(id).filter((other) => !row.sanityIds.includes(other));
+    const docs = await deps.fetchDocs(
+        row.sanityIds.flatMap((id) => [id, ...otherFormats(id)]).flatMap((id) => [`drafts.${id}`, id]));
     const byId = new Map(docs.map((d) => [d._id, d]));
     const posts: PostResult[] = [];
     let rowUsedImmediate = false;
@@ -192,7 +197,7 @@ export async function sendRow(
             // Buffer has it, but an earlier Studio publish failed: the draft
             // still carries status "published" with no published twin. Publish
             // it now, so the planner catches up without a second send.
-            if (draft && !published && draft.status === "published" && draft.buffer?.postId) {
+            if (draft && !published && draft.status === "published" && (draft.buffer?.postId || draft.buffer?.status === "queued")) {
                 try {
                     await deps.publish(id);
                     posts.push({ sanityId: id, outcome: "already-sent", bufferStatus: draft.buffer?.status ?? undefined, detail: "published in Studio now" });
@@ -209,15 +214,24 @@ export async function sendRow(
             });
             continue;
         }
+        if (isHeld(draft, published)) {
+            posts.push({ sanityId: id, outcome: "stuck", detail: heldMessage(id) });
+            continue;
+        }
         if (!draft) {
             posts.push({ sanityId: id, outcome: "missing", detail: "no staged draft for this id" });
             continue;
         }
-        if (draft.buffer?.status === "sending") {
+        const gone = otherFormats(id).find((other) => {
+            const [d, p] = [byId.get(`drafts.${other}`), byId.get(other)];
+            return alreadySent(d) || alreadySent(p) || isHeld(d, p);
+        });
+        if (gone) {
             posts.push({
                 sanityId: id,
                 outcome: "stuck",
-                detail: "left in 'sending' by an interrupted hand-off — check Buffer before resetting",
+                detail: `${platformLabel(id)} ha già ricevuto questo post in un altro formato (${gone.slice(gone.lastIndexOf("-") + 1)}): `
+                    + `non lo mando due volte. Rimanda la riga e togli ${platformLabel(id)} dalle piattaforme.`,
             });
             continue;
         }
@@ -279,6 +293,14 @@ export async function sendRow(
             // The site already holds a Buffer id for this post: sent by another
             // path between our read and our call. Leave the lock for a human.
             posts.push({ sanityId: id, outcome: "stuck", intent, detail: "site answered 409 already-sent" });
+        } else if (!isRefusal(result.status)) {
+            // Nothing certain came back: Buffer may have the post. Keep the
+            // lock, record why, and let JJ say what he finds there.
+            await deps.writeBack(draft._id, {
+                "buffer.lastError": result.message.slice(0, 500),
+                "buffer.lastAttemptedAt": attemptedAt,
+            });
+            posts.push({ sanityId: id, outcome: "stuck", intent, detail: heldMessage(id) });
         } else {
             await deps.writeBack(draft._id, {
                 "buffer.status": "failed",
@@ -305,6 +327,53 @@ export async function sendRow(
         topicsClosed.push(topicId);
     }
     return { ...base, outcome: "handed-off", posts, calendarStatus, topicsClosed };
+}
+
+/* ── A held post, settled by JJ ──────────────────────────────────────── */
+
+export type SettleVerdict = "sent" | "not-sent";
+
+export interface SettleResult {
+    /** What did not complete, for JJ. */
+    detail?: string;
+    /** The row's closing pass, when every post of it is out. */
+    send?: RowResult;
+}
+
+/** Longer than the site call may take: a younger lock may still be in use. */
+const SEND_IN_FLIGHT_MS = 5 * 60_000;
+
+/**
+ * JJ looked on Buffer and says whether a held post is there. Never calls the
+ * site: "not-sent" only lets a later act of his send it again.
+ */
+export async function settlePost(
+    rowId: string, sanityId: string, verdict: SettleVerdict, deps: SendDeps,
+): Promise<SettleResult> {
+    const row = await deps.getRow(rowId);
+    if (!row.sanityIds.includes(sanityId)) throw new Error(`${sanityId} non è un post di questa riga`);
+    const read = async () => new Map((await deps.fetchDocs(row.sanityIds.flatMap((id) => [`drafts.${id}`, id]))).map((d) => [d._id, d]));
+    let byId = await read();
+    const draft = byId.get(`drafts.${sanityId}`);
+    if (!isHeld(draft, byId.get(sanityId))) throw new Error(`${platformLabel(sanityId)} non è in attesa di verifica: ricarica la pagina`);
+    if (!draft) throw new Error(`${platformLabel(sanityId)} è stato pubblicato a mano in Studio: modificalo lì, così esiste una bozza, poi riprova`);
+    const { lastError, lastAttemptedAt } = draft.buffer ?? {};
+    if (!lastError && lastAttemptedAt && deps.now().getTime() - new Date(lastAttemptedAt).getTime() < SEND_IN_FLIGHT_MS) {
+        throw new Error(`${platformLabel(sanityId)}: la consegna può essere ancora in corso, riprova tra qualche minuto`);
+    }
+    if (verdict === "not-sent") {
+        await deps.lock(draft._id, draft._rev, { "buffer.status": "failed" });
+        return {};
+    }
+    await deps.lock(draft._id, draft._rev, { status: "published", "buffer.status": "queued" });
+    try {
+        await deps.publish(sanityId);
+    } catch (err) {
+        return { detail: `segnato come uscito, ma Studio non è aggiornato: ${err instanceof Error ? err.message : String(err)}` };
+    }
+    byId = await read();
+    const allOut = row.sanityIds.every((id) => alreadySent(byId.get(`drafts.${id}`)) || alreadySent(byId.get(id)));
+    return allOut ? { send: await sendRow(rowId, deps, { budget: { immediate: 0 }, retryFailed: false }) } : {};
 }
 
 /* ── Live dependencies ───────────────────────────────────────────────── */
@@ -370,7 +439,7 @@ export const liveDeps: SendDeps = {
         return calendarFactsFromPage(page);
     },
     fetchDocs: (ids) =>
-        fetchByIds<SocialDoc>(ids, "{_id, _rev, status, scheduledFor, buffer{postId, status, lastError}}"),
+        fetchByIds<SocialDoc>(ids, "{_id, _rev, status, scheduledFor, buffer{postId, status, lastError, lastAttemptedAt}}"),
     lock: (id, rev, set) => patchDraftIfRevision(id, rev, set, ["buffer.lastError"]),
     writeBack: (id, set) => patchDraft(id, set),
     postToSite,
