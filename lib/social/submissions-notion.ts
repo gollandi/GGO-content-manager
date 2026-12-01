@@ -158,11 +158,19 @@ function sweep(): Promise<{ open: number; settled: number }> {
 
 export interface Progress { status: string | null; notes: string }
 const PROGRESS_KEY = "social:submission-progress";
-const SHOWN = 30;
+/** How many posts one person's list shows, and so how many rows are read for each. */
+export const SHOWN = 30;
 
 /** The calendar row of each recent submission: its status and what people said on it. */
 async function readProgress(): Promise<Record<string, Progress | null>> {
-    const rows = (await listSubmissions()).filter((s) => s.rowId).slice(0, SHOWN);
+    // Counted per person, so one person's new posts never hide another's.
+    const seen = new Map<string, number>();
+    const rows = (await listSubmissions()).filter((s) => {
+        const who = s.operator.toLowerCase();
+        const n = (seen.get(who) ?? 0) + 1;
+        seen.set(who, n);
+        return n <= SHOWN && s.rowId;
+    });
     const out: Record<string, Progress | null> = {};
     for (const s of rows) {
         try {

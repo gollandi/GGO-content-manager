@@ -18,6 +18,21 @@ export default function GuidePage() {
             </header>
 
             <section className={section}>
+                <h2 className={h2}>Novità</h2>
+                {/* Newest first. Every change the social media manager can see adds an entry here. */}
+                <dl className="space-y-3">
+                    <div>
+                        <dt className="font-semibold">1 dicembre 2026 — Proponi un post</dt>
+                        <dd>Il tuo lavoro finito, fatto con Canva, CapCut o altro, si carica da <a className="underline" href="/posts">Proponi un post</a>: immagine, carosello o reel, per Instagram e Facebook. Il server prepara i file, la casa fa il suo controllo e poi decide JJ. Da lì segui a che punto è ogni post e riscarichi i file. TikTok e le storie non passano da qui.</dd>
+                    </div>
+                    <div>
+                        <dt className="font-semibold">1 dicembre 2026 — Scarica</dt>
+                        <dd>Le immagini e i video dei post si scaricano dall&apos;anteprima, anche nella <a className="underline" href="/review">Coda social</a>.</dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section className={section}>
                 <h2 className={h2}>Guida al brand e ai social</h2>
                 <p>Lo standard GGO Med per il lavoro social, approvato da JJ: le quattro regole che non si piegano, la voce, come nominare JJ, loghi e colori, formati e dimensioni, schemi per le didascalie, i canali e la checklist da seguire prima di programmare.</p>
                 <p className="mt-2"><a className="underline" href="/api/social/library/social-media-guide" target="_blank" rel="noopener">Apri la guida interattiva</a> (scelta del formato, colori che si copiano con un clic, una schermata per le didascalie, una checklist che ricorda le tue spunte) oppure <a className="underline" href="/api/social/library/social-media-guide.pdf">scarica il PDF</a>.</p>

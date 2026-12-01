@@ -144,6 +144,8 @@ export default function PostsPage() {
 
     async function send() {
         setMessage(null);
+        // Busy before the first chunk: a second click would propose the post twice.
+        setProgress("Preparo i file…");
         try {
             const done = [...picks];
             for (const [i, p] of done.entries()) {
