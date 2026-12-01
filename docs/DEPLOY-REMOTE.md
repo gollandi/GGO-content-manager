@@ -254,6 +254,16 @@ ssh -i ~/.ssh/ionos_ggo_xl root@85.215.37.39 \
 
 Cross-check the 🤖 Agents Activity Log in Notion: one row per run, not two.
 
+## Social staging — prepared, not activated
+
+Turning an approved post into Sanity drafts can move here from the Mac:
+units, release script, switch and rollback live in ernesto-agents-house,
+`ops/runbooks/social-staging-vps.md` (`ops/vps/`). It is a release of its own
+in `/srv/ggo-staging`, not `/srv/ggo-ernesto`, with its own credentials in
+`/etc/ggo-staging.env`. It reads `/srv/ggomed-media` and
+`/srv/ggo-media/submissions`; `awaitingStaging` in the Cancello state makes the
+Mac's media sync ship an approved row's files even after it leaves the register.
+
 ## Il Guardiano — the model spend guard
 
 Every Anthropic call the cockpit makes goes through `lib/llm/guard.ts`. The

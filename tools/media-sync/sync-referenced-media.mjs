@@ -23,6 +23,7 @@ import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { readState } from "./read-state.mjs";
+import { referencedPaths } from "./referenced-paths.mjs";
 
 const HOME = os.homedir();
 const COCKPIT = process.env.COCKPIT_LOCAL_URL || "http://127.0.0.1:3010";
@@ -46,31 +47,7 @@ try {
     process.exit(1);
 }
 
-const pathParam = (url) => {
-    const m = /[?&]path=([^&]+)/.exec(url || "");
-    if (!m) return null;
-    try { return decodeURIComponent(m[1]); } catch { return null; }
-};
-
-const referenced = new Set();
-for (const row of [...(state.wall ?? []), ...(state.desk ?? [])]) {
-    for (const v of row.videos ?? []) {
-        if (v.path) referenced.add(v.path);
-        else if (v.url) { const p = pathParam(v.url); if (p) referenced.add(p); }
-    }
-    // Stills, and the calendar row's own media, that a desk proposal points
-    // at: the gate reads them as `media`, so the VPS needs them too.
-    for (const m of row.media ?? []) {
-        const p = pathParam(m.url);
-        if (p) referenced.add(p);
-    }
-}
-for (const row of state.calendar ?? []) {
-    for (const m of row.media ?? []) {
-        const p = pathParam(m.url);
-        if (p) referenced.add(p);
-    }
-}
+const referenced = referencedPaths(state);
 
 // rsync -R with the /./ pivot keeps the tree under DEST aligned with the
 // remap: /Users/jj-macstudio/./GGOMed/x → DEST/GGOMed/x.

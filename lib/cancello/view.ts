@@ -12,6 +12,8 @@ export function viewFor(state: CancelloState, role: Role | null): CancelloState 
     const show = visibleCancelloSections(role);
     return {
         ...state,
+        // For the media sync (service token) only.
+        awaitingStaging: undefined,
         wall: show.wall ? state.wall : [],
         desk: show.desk ? state.desk : [],
         calendar: show.calendar ? state.calendar : [],
