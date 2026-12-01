@@ -47,7 +47,8 @@ export interface PostRef {
     ref: string;
 }
 
-const mark = (ref: string) => `Riferimento: ${ref}`;
+// Closed by a full stop, so one reference is never the beginning of another.
+const mark = (ref: string) => `Riferimento: ${ref}.`;
 
 /** The board message: what was asked, then which post, so an agent can find it. */
 export function askAboutPost(post: PostRef, text: string): { title: string; body: string } {
@@ -69,4 +70,15 @@ export function spokenPart(body: string, ref: string): string {
     const at = body.indexOf("\n\nSul post «");
     const cut = at >= 0 && body.includes(mark(ref)) ? body.slice(0, at) : body;
     return cut.replace(/^Post: [^\n]*\n\n/, "").trim();
+}
+
+/** Their own questions about this post that the house's writer turned away. */
+export function refusedAbout(rejected: { event: { body: string }; reason: string | null }[], ref: string): string[] {
+    return rejected.filter((r) => r.event.body.includes(mark(ref))).map((r) => r.reason ?? "motivo non indicato");
+}
+
+/** How the house finds a calendar row: a proposed post by its own marker, the same everywhere; any other by its id. */
+export function refOf(row: { rowId: string; notes?: string | null }): string {
+    const m = /^\[(submission:[^\]]+)\]/m.exec(row.notes ?? "");
+    return m ? m[1] : row.rowId;
 }

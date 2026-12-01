@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { BoardThreadView } from "../../lib/board/types";
 import { routeRecipients, RUN_BY } from "../../lib/social/briefs";
-import { askAboutPost, personName, spokenPart, threadsAbout, WHO, type PostRef } from "../../lib/social/agents";
+import { askAboutPost, personName, refusedAbout, spokenPart, threadsAbout, WHO, type PostRef } from "../../lib/social/agents";
 import { eventWhen } from "../../lib/cancello/history";
 import { Sheet } from "../Ui";
 
@@ -18,7 +18,7 @@ import { Sheet } from "../Ui";
 /** Who a post is usually about; the others are one tap away. */
 const SOCIAL = ["ernesto", "samantha", "ginevra", "greta", "titti", "natascia"];
 
-interface State { handle: string; recipients: string[]; board: { threads: BoardThreadView[] } }
+interface State { handle: string; recipients: string[]; board: { threads: BoardThreadView[]; rejected?: { event: { body: string }; reason: string | null }[] } }
 
 export default function AskAgents({ post }: { post: PostRef }) {
     const [state, setState] = useState<State | null>(null);
@@ -60,6 +60,7 @@ export default function AskAgents({ post }: { post: PostRef }) {
     }
 
     const about = state ? threadsAbout(state.board.threads, post.ref) : [];
+    const refused = state ? refusedAbout(state.board.rejected ?? [], post.ref) : [];
     const agents = (state?.recipients ?? []).filter((r) => r !== "jj");
     const runners = [...new Set(to.flatMap((r) => (Object.hasOwn(RUN_BY, r) && !to.includes(RUN_BY[r]) ? [RUN_BY[r]] : [])))];
 
@@ -77,12 +78,12 @@ export default function AskAgents({ post }: { post: PostRef }) {
                     <ul className="space-y-3">
                         {about.slice(0, 3).map((t) => {
                             const asked = t.events.find((e) => e.from === state?.handle);
-                            const answer = [...t.events].reverse().find((e) => e.kind === "message" && e.from !== state?.handle);
+                            const answer = [...t.events].reverse().find((e) => e.from !== state?.handle && e.body.trim());
                             return (
                                 <li key={t.threadId} className="bg-stone px-4 py-3">
                                     {asked && <p className="whitespace-pre-wrap break-words"><strong>Tu:</strong> {spokenPart(asked.body, post.ref)}</p>}
                                     {answer ? (
-                                        <p className="mt-2 whitespace-pre-wrap break-words"><strong>{personName(answer.from)}:</strong> {answer.body}<span className="block text-soft">{eventWhen(answer.date)}</span></p>
+                                        <p className="mt-2 whitespace-pre-wrap break-words"><strong>{personName(answer.from)}{answer.tags?.includes("quick-reply") ? ", risposta rapida" : ""}:</strong> {answer.body}<span className="block text-soft">{eventWhen(answer.date)}</span></p>
                                     ) : (
                                         <p className="mt-1 text-soft">{t.closed ? "Chiusa senza risposta" : t.pending ? "La casa lo prende fra poco" : "Ancora nessuna risposta"}</p>
                                     )}
@@ -93,6 +94,7 @@ export default function AskAgents({ post }: { post: PostRef }) {
                     <Link href="/briefs" className="act-text -ml-2">Rispondi o chiudi in Brief</Link>
                 </div>
             )}
+            {refused.map((reason, i) => <p key={i} className="notice mb-3" role="alert">La casa non ha accettato una tua domanda: {reason}</p>)}
             {sent && <p className="notice notice-ok mb-3" role="status">Mandato. {sent === "ernesto" ? "Di solito Ernesto risponde in pochi minuti; il lavoro vero si fa al suo turno." : "La risposta arriva al turno dell'agente."} La leggi qui e in Brief.</p>}
             {problem ? <p className="text-soft" role="status">{problem}</p> : (
                 <button type="button" className="act-quiet" disabled={!state} aria-haspopup="dialog" onClick={() => { setRefusal(""); setOpen(true); }}>Chiedi agli agenti</button>

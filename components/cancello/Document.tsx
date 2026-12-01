@@ -7,6 +7,7 @@ import { PostStage, PostText, whatItIs } from "./PostPreview";
 import { reachesPublic, where, noteTo } from "./GateSheets";
 import { Icon } from "../Ui";
 import AskAgents from "../social/AskAgents";
+import { refOf } from "../../lib/social/agents";
 import { composePosts } from "../../lib/cancello/post-preview";
 import { readHistory, eventWhen } from "../../lib/cancello/history";
 import { dayLabel } from "../../lib/social/submission-state";
@@ -249,7 +250,7 @@ export function DocumentSide({ entry, isSocial, act, busy, problem, plannedDate,
                 )}
 
                 {isSocial && c && (
-                    <AskAgents key={c.rowId} post={{ title: entry.title, line: [c.platforms, dayLabel(c.date)].filter(Boolean).join(", "), ref: c.rowId }} />
+                    <AskAgents key={c.rowId} post={{ title: entry.title, line: [c.platforms, dayLabel(c.date)].filter(Boolean).join(", "), ref: refOf(c) }} />
                 )}
 
                 {isSocial && !act && (

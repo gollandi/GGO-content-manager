@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import AskAgents from "../components/social/AskAgents";
 import { authorOf, noteTo } from "../components/cancello/GateSheets";
-import { askAboutPost, spokenPart, threadsAbout, threadTitle } from "../lib/social/agents";
+import { askAboutPost, spokenPart, refOf, threadsAbout, threadTitle } from "../lib/social/agents";
 import { toCompose } from "../lib/social/briefs";
 import { briefFor, rowMarker } from "../lib/social/submissions";
 import { formatNote } from "../lib/cancello/notes";
@@ -28,9 +28,11 @@ const reply = (body: unknown, ok = true, status = 200) => ({ ok, status, json: a
 describe("a question about a post", () => {
     it("travels with the post it is about, and is found again by it", () => {
         const t = thread();
-        expect(t.events[0].body).toContain("Riferimento: row-1");
+        expect(t.events[0].body).toContain("Riferimento: row-1.");
         expect(threadsAbout([t], "row-1")).toEqual([t]);
         expect(threadsAbout([t], "row-2")).toEqual([]);
+        expect(threadsAbout([t], "row")).toEqual([]);
+        expect(threadsAbout([thread()].map((x) => ({ ...x, events: x.events.map((e) => ({ ...e, body: e.body.replace("row-1", "row-12") })) })), "row-1")).toEqual([]);
         expect(spokenPart(t.events[0].body, "row-1")).toBe("Cambiamo la prima riga?");
         expect(threadTitle(t)).toBe("Post: Varicocele");
         expect(threadTitle(thread({ tags: [] }))).not.toContain("202612");
@@ -70,6 +72,21 @@ describe("a question about a post", () => {
         expect(screen.queryByText(/Riferimento/)).toBeNull();
     });
 
+    it("reads an answer given while closing, a quick reply as such, and a refusal", async () => {
+        const t = thread({ closed: true, closedBy: "ernesto" });
+        t.events.push({ ...t.events[0], id: "q", from: "ernesto", body: "Ci penso alle 13.", tags: ["quick-reply"], date: "2026-12-01T10:05:00Z" });
+        const board = { threads: [t], rejected: [{ event: { body: askAboutPost(post, "x").body }, reason: "lingua non riconosciuta" }] };
+        vi.stubGlobal("fetch", vi.fn(async () => reply({ handle: "diletta", recipients: RECIPIENTS, board })));
+        render(<AskAgents post={post} />);
+        expect(await screen.findByText("Ernesto, risposta rapida:")).toBeTruthy();
+        expect(screen.getByRole("alert").textContent).toContain("lingua non riconosciuta");
+        cleanup();
+        t.events.push({ ...t.events[0], id: "z", kind: "close", from: "ernesto", body: "Fatto: riga accorciata.", date: "2026-12-01T13:00:00Z" });
+        render(<AskAgents post={post} />);
+        expect(await screen.findByText(/Fatto: riga accorciata/)).toBeTruthy();
+        expect(screen.queryByText("Chiusa senza risposta")).toBeNull();
+    });
+
     it("says why when the house is not reachable", async () => {
         vi.stubGlobal("fetch", vi.fn(async () => reply({ error: "I brief non sono ancora attivi per te." }, false, 409)));
         render(<AskAgents post={post} />);
@@ -89,6 +106,11 @@ describe("a question about a post", () => {
         expect(screen.getByRole("alert").textContent).toBe("Troppi messaggi oggi.");
         expect((screen.getByLabelText(/Che cosa vuoi sapere/) as HTMLTextAreaElement).value).toBe("Testo");
     });
+});
+
+it("finds a proposed post by one reference on every page", () => {
+    expect(refOf({ rowId: "r9", notes: `${rowMarker("abc")}\nx` })).toBe("submission:abc");
+    expect(refOf({ rowId: "r9", notes: "[page-story:z]" })).toBe("r9");
 });
 
 describe("a post sent back belongs to who proposed it", () => {
