@@ -23,19 +23,19 @@ export class SnapshotInvalidatedError extends Error {
 }
 
 export function snapshotsEnabled(): boolean { return Boolean(process.env.COCKPIT_SNAPSHOT_DIR); }
-function directory(): string {
+export function privateDirectory(): string {
     const dir = process.env.COCKPIT_SNAPSHOT_DIR;
     if (!dir || !path.isAbsolute(dir)) throw new Error("COCKPIT_SNAPSHOT_DIR must be an absolute private path");
     mkdirSync(dir, { recursive: true, mode: 0o700 });
     return dir;
 }
-function digest(value: string): string { return createHash("sha256").update(value).digest("hex"); }
-function source(): string {
+export function digest(value: string): string { return createHash("sha256").update(value).digest("hex"); }
+export function snapshotSource(): string {
     return digest(JSON.stringify({ cwd: process.cwd(), environment: Object.entries(process.env)
         .filter(([key]) => /^(NOTION_|SANITY_|NEXT_PUBLIC_SANITY_|REVIEW_DASHBOARD_|COCKPIT_|ERNESTO_)/.test(key))
         .sort(([a], [b]) => a.localeCompare(b)) }));
 }
-function atomicWrite(file: string, text: string): void {
+export function atomicWrite(file: string, text: string): void {
     const tmp = `${file}.${randomUUID()}.tmp`;
     try {
         writeFileSync(tmp, text, { mode: 0o600, flag: "wx" });
@@ -53,7 +53,7 @@ function generation(dir: string): string {
 /** Synchronous fencing: once a mutation returns, old disk/in-flight data is unusable. */
 export function invalidateSnapshots(): void {
     if (!snapshotsEnabled()) return;
-    const dir = directory();
+    const dir = privateDirectory();
     atomicWrite(path.join(dir, "generation"), randomUUID());
     for (const key of ["cancello", "house"]) registry.failedAt.delete(path.join(dir, `${key}.json`));
 }
@@ -63,10 +63,10 @@ export async function snapshot<T extends { generatedAt: string }>(
     fetcher: () => Promise<T>,
     options: { ttlMs: number; revalidate?: boolean; force?: boolean; valid: (value: T) => boolean },
 ): Promise<T & { readModel: SnapshotFreshness }> {
-    const dir = directory();
+    const dir = privateDirectory();
     const file = path.join(dir, `${key}.json`);
     const revision = generation(dir);
-    const identity = source();
+    const identity = snapshotSource();
     let entry: Envelope<T> | undefined;
     try {
         const candidate = JSON.parse(readFileSync(file, "utf8")) as Envelope<T>;

@@ -19,6 +19,7 @@ import { ggomedRawClient } from "../sanity/clients";
 import { heldMessage, isHeld, platformLabel, recordIds, withOtherFormats, type PostRecord } from "./post-state";
 import { selectCalendarRowsForGate } from "../notion/story-policy";
 import { createBodyCache } from "./body-cache";
+import { forgetCrawl, readCrawl, writeCrawl } from "./crawl-store";
 import { createPageCache, type PageCacheReader } from "./page-cache";
 import {
     extractVideoPaths, isPathWithinRoots, resolveLocalMediaPath, IMAGE_EXTS, VIDEO_EXTS,
@@ -212,8 +213,48 @@ type ReadContext = {
     body: (row: PageObjectResponse) => Promise<string>;
 };
 
-const bodyCache = createBodyCache();
-const pageCache = createPageCache();
+// Next bundles this module once per route: one server process must still have
+// one memory, or a bundle that a full re-read did not clear would write its old
+// pages back over the file the others restart from.
+type CrawlCaches = {
+    bodies: ReturnType<typeof createBodyCache>; pages: ReturnType<typeof createPageCache>;
+    recalled: boolean; keptAt: number; keptChanges: string;
+};
+const processWide = globalThis as typeof globalThis & { __ggoCancelloCrawlV1?: CrawlCaches };
+const caches = processWide.__ggoCancelloCrawlV1 ??= {
+    bodies: createBodyCache(), pages: createPageCache(), recalled: false, keptAt: 0, keptChanges: "",
+};
+const bodyCache = caches.bodies;
+const pageCache = caches.pages;
+/** With nothing new read, the file is still renewed this often: it carries when each database was last checked. */
+const KEEP_EVERY_MS = 30 * 60_000;
+const changesNow = () => `${bodyCache.changes()}/${pageCache.changes()}`;
+
+/** Once per process: what the last one read. A full re-read wants none of it. */
+function recallCrawl(refresh: boolean): void {
+    if (refresh) { forgetCrawl(); caches.keptAt = 0; }
+    if (caches.recalled) return;
+    caches.recalled = true;
+    const kept = refresh ? null : readCrawl();
+    if (!kept) return;
+    try {
+        bodyCache.restore(kept.bodies);
+        pageCache.restore(kept.pages);
+    } catch {
+        // All or nothing: half a memory is read as none.
+        bodyCache.clear();
+        pageCache.clear();
+        console.error("[cancello] the last crawl was not in the shape expected; reading afresh");
+    }
+}
+
+function keepCrawl(): void {
+    const changes = changesNow();
+    if (changes === caches.keptChanges && Date.now() - caches.keptAt < KEEP_EVERY_MS) return;
+    writeCrawl({ pages: pageCache.dump(), bodies: bodyCache.dump() });
+    caches.keptChanges = changes;
+    caches.keptAt = Date.now();
+}
 
 const notShared = () => Object.assign(new Error("object_not_found (remembered)"), { status: 404 });
 
@@ -817,6 +858,8 @@ export function resetCancelloCaches(): void {
     invalidateCancelloCache();
     bodyCache.clear();
     pageCache.clear();
+    forgetCrawl();
+    caches.keptAt = 0;
 }
 
 export async function loadCancelloState({ refresh = false, revalidate = false } = {}): Promise<CancelloState> {
@@ -900,6 +943,16 @@ export function loadCancelloStateWithin(
 }
 
 async function buildCancelloState(refresh: boolean): Promise<CancelloState> {
+    recallCrawl(refresh);
+    try {
+        return await crawlCancelloState(refresh);
+    } finally {
+        // Kept even when the crawl fails: what it did read shortens the next.
+        keepCrawl();
+    }
+}
+
+async function crawlCancelloState(refresh: boolean): Promise<CancelloState> {
     const readBody = bodyCache.reader(refresh);
     if (refresh) pageCache.clear();
     // Bound to this crawl before the check, so an explicit full re-read

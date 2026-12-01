@@ -44,14 +44,31 @@ export function createPageCache({
     /** Per source database: when its pages were last confirmed current. */
     const checkedAt = new Map<string, number>();
     let generation = 0;
+    let changes = 0;
 
     const put = (key: string, entry: Entry) => {
         entries.delete(key);
         entries.set(key, entry);
+        changes += 1;
         while (entries.size > maxEntries) entries.delete(entries.keys().next().value!);
     };
 
     return {
+        dump() { return { entries: [...entries], checkedAt: [...checkedAt] }; },
+        /** Grows with every page kept: equal means there is nothing new to keep. */
+        changes: () => changes,
+        /** Take back what `dump` gave, before the first check: `validate` then
+         *  asks for everything edited since each database was last confirmed. */
+        restore(kept: unknown) {
+            const from = kept as { entries?: [string, Entry][]; checkedAt?: [string, number][] } | null;
+            if (!Array.isArray(from?.entries) || !Array.isArray(from.checkedAt)) return;
+            for (const [key, entry] of from.entries) {
+                // Pages Notion did not share are asked for again: sharing one and
+                // restarting is what a person does about it.
+                if (!("missingUntil" in entry) && entry.fetchedAt <= now() && parentOf(entry.page)) entries.set(key, entry);
+            }
+            for (const [db, at] of from.checkedAt) if (at <= now()) checkedAt.set(db, at);
+        },
         /** Forget everything (an explicit full re-read). */
         clear() {
             generation += 1;

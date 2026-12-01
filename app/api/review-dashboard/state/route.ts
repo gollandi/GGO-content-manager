@@ -39,18 +39,27 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: "Not available for your role" }, { status: 403 });
     }
 
+    let phase: "house" | "cancello" | "briefings" | null = null;
     try {
         // Same read-only service capability; no decision, approval or publish code.
         // The systemd timer uses this process, sharing its body cache and limiter.
         if (req.nextUrl.searchParams.get("warm") === "1") {
             const started = Date.now();
-            const house = await getHouseState({ revalidate: true });
-            const cancello = await loadCancelloState();
-            const briefings = await warmBriefings();
+            const phases: Record<string, number> = {};
+            const timed = async <T>(name: NonNullable<typeof phase>, work: () => Promise<T>): Promise<T> => {
+                phase = name;
+                const from = Date.now();
+                const value = await work();
+                phases[name] = Date.now() - from;
+                return value;
+            };
+            const house = await timed("house", () => getHouseState({ revalidate: true }));
+            const cancello = await timed("cancello", () => loadCancelloState());
+            const briefings = await timed("briefings", () => warmBriefings());
             // Proposed posts move along on this timer, on their own feet: the
             // warming neither waits for Notion nor fails with it.
             void settleSubmissions().catch((err) => console.error("[social/submissions]", err instanceof Error ? err.message : err));
-            return NextResponse.json({ ok: true, briefings, elapsedMs: Date.now() - started,
+            return NextResponse.json({ ok: true, briefings, phases, elapsedMs: Date.now() - started,
                 cancelloGeneratedAt: cancello.generatedAt, houseGeneratedAt: house.generatedAt,
                 warnings: cancello.warnings.length, errors: house.errors.length },
                 { headers: { "Cache-Control": "private, no-store" } });
@@ -73,7 +82,7 @@ export async function GET(req: NextRequest) {
         }
         return NextResponse.json(
             { error: err instanceof Error ? err.message : String(err) },
-            { status: 500 }
+            { status: 500, headers: phase ? { "X-Warm-Phase": phase } : undefined }
         );
     }
 }

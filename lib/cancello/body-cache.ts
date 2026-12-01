@@ -9,7 +9,18 @@ const SETTLE_MS = 2 * 60_000;
 export function createBodyCache({ maxEntries = 512, ttlMs = 30 * 60_000 } = {}) {
     const entries = new Map<string, { revision: string; text: string; at: number }>();
     let generation = 0;
+    let changes = 0;
     return {
+        dump() { return [...entries]; },
+        /** Grows with every body kept: equal means there is nothing new to keep. */
+        changes: () => changes,
+        /** Take back what `dump` gave. Each body is still checked against its row's revision. */
+        restore(kept: unknown) {
+            if (!Array.isArray(kept)) return;
+            for (const [id, e] of kept) {
+                if (typeof id === "string" && typeof e?.revision === "string" && typeof e.text === "string" && e.at <= Date.now()) entries.set(id, e);
+            }
+        },
         clear() {
             generation += 1;
             entries.clear();
@@ -36,6 +47,7 @@ export function createBodyCache({ maxEntries = 512, ttlMs = 30 * 60_000 } = {}) 
                 if (settled && before === generation && text.length <= 20_000) {
                     entries.delete(id);
                     entries.set(id, { revision, text, at: Date.now() });
+                    changes += 1;
                     while (entries.size > maxEntries) entries.delete(entries.keys().next().value!);
                 }
                 return text;
