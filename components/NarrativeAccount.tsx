@@ -10,6 +10,7 @@ export function NarrativeAccount({ narrative }: { narrative: Narrative }) {
         {narrative.sourcePartial && <p className="mt-3 leading-relaxed text-soft">La fonte è molto lunga: questa lettura approfondisce un estratto. Il quadro essenziale considera l’intera fonte; per le singole decisioni consulta il testo originale.</p>}
         {narrative.status !== "ready" && <p role="status" className="mt-3 leading-relaxed text-soft">
             {narrative.status === "pending" ? "Questo è il quadro essenziale. La lettura ragionata è in preparazione e apparirà qui appena pronta."
+                : narrative.status === "basic" ? "Quadro essenziale ricavato dai dati disponibili. La lettura ragionata non è stata generata."
                 : "Quadro essenziale ricavato dai dati disponibili. La lettura ragionata non è al momento disponibile."}
         </p>}
     </div>;

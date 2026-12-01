@@ -47,7 +47,7 @@ describe("daily report model spend", () => {
 
     afterEach(() => vi.useRealTimers());
 
-    it("starts at most the two newest daily narratives during a blocking warm-up", async () => {
+    it("starts at most the two newest daily narratives during the warm-up", async () => {
         await getDailyReports({ wait: true });
 
         expect(prepareNarrative).toHaveBeenCalledTimes(4);
@@ -57,5 +57,14 @@ describe("daily report model spend", () => {
             { key: "Giornale di bordo: 2026-11-29", start: false, wait: true },
             { key: "Giornale di bordo: 2026-11-28", start: false, wait: true },
         ]);
+    });
+
+    it("keeps the same limit on a visit and pays for nothing when told not to start", async () => {
+        const started = () => prepareNarrative.mock.calls.filter(([input]) => input.start).map(([input]) => input.key);
+        await getDailyReports();
+        expect(started()).toEqual(["Giornale di bordo: 2026-12-01", "Giornale di bordo: 2026-11-30"]);
+        prepareNarrative.mockClear();
+        await getDailyReports({ start: false, wait: true });
+        expect(started()).toEqual([]);
     });
 });

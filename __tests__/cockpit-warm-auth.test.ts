@@ -34,7 +34,7 @@ it("a read-only bearer prepares both projections and returns only operational me
     const response = await GET(new NextRequest("http://localhost/api/review-dashboard/state?warm=1", { headers: { Authorization: "Bearer read-only-fixture" } }));
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
-    expect(await response.json()).toMatchObject({ ok: true, errors: 0, warnings: 0 });
+    expect(await response.json()).toMatchObject({ ok: true, errors: 0, warnings: 0, briefings: { ready: 3, skipped: 5, unavailable: 0 } });
     expect(house).toHaveBeenCalledWith({ revalidate: true });
     expect(load).toHaveBeenCalledOnce(); expect(decide).not.toHaveBeenCalled();
 });
