@@ -17,6 +17,11 @@ it("counts days left unpaid on purpose as skipped, not as unavailable", async ()
     expect(await warmBriefings()).toEqual({ ready: 4, skipped: 2, unavailable: 0 });
 });
 
+it("counts an earlier reading whose refresh failed as unavailable", async () => {
+    reports.mockResolvedValue({ days: [{ narrative: { status: "ready", olderSource: true, refreshFailed: true } }, { narrative: { status: "ready", olderSource: true } }] });
+    expect(await warmBriefings()).toEqual({ ready: 2, skipped: 0, unavailable: 1 });
+});
+
 it("still counts failed narratives and a failed read as unavailable", async () => {
     reports.mockResolvedValue({ days: ["unavailable", "basic"].map(day) });
     expect(await warmBriefings()).toEqual({ ready: 1, skipped: 1, unavailable: 1 });
