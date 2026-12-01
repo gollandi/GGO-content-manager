@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { BoardThreadView } from "../../lib/board/types";
-import { RUN_BY } from "../../lib/social/briefs";
+import { routeRecipients, RUN_BY } from "../../lib/social/briefs";
 import { askAboutPost, personName, spokenPart, threadsAbout, WHO, type PostRef } from "../../lib/social/agents";
 import { eventWhen } from "../../lib/cancello/history";
 import { Sheet } from "../Ui";
@@ -25,7 +25,7 @@ export default function AskAgents({ post }: { post: PostRef }) {
     const [text, setText] = useState("");
     const [busy, setBusy] = useState(false);
     const [refusal, setRefusal] = useState("");
-    const [sent, setSent] = useState(false);
+    const [sent, setSent] = useState<"ernesto" | "others" | null>(null);
 
     const load = useCallback(async () => {
         try {
@@ -51,7 +51,7 @@ export default function AskAgents({ post }: { post: PostRef }) {
             });
             const json = await res.json().catch(() => ({}));
             if (!res.ok) { setRefusal(json.error || "Non inviato. Riprova."); return; }
-            setText(""); setOpen(false); setSent(true);
+            setText(""); setOpen(false); setSent(routeRecipients(to, "brief", state?.recipients ?? []).includes("ernesto") ? "ernesto" : "others");
             await load();
         } catch { setRefusal("La connessione è caduta: non so se è partito. Guarda in Brief prima di riprovare."); } finally { setBusy(false); }
     }
@@ -84,7 +84,7 @@ export default function AskAgents({ post }: { post: PostRef }) {
                     <Link href="/briefs" className="act-text -ml-2">Rispondi o chiudi in Brief</Link>
                 </div>
             )}
-            {sent && <p className="notice notice-ok mb-3" role="status">Mandato. Ernesto di solito risponde presto; il lavoro vero si fa al turno dell&apos;agente. Le risposte arrivano qui e in Brief.</p>}
+            {sent && <p className="notice notice-ok mb-3" role="status">Mandato. {sent === "ernesto" ? "Di solito Ernesto risponde in pochi minuti; il lavoro vero si fa al suo turno." : "La risposta arriva al turno dell'agente."} La leggi qui e in Brief.</p>}
             {problem ? <p className="text-soft" role="status">{problem}</p> : (
                 <button type="button" className="act-quiet" disabled={!state} aria-haspopup="dialog" onClick={() => { setRefusal(""); setOpen(true); }}>Chiedi agli agenti</button>
             )}

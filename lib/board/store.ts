@@ -228,6 +228,17 @@ export function pendingEvents(): BoardEvent[] {
         .map((entry) => entry.event);
 }
 
+/** How many writes are waiting, as soon as there are any, or 0 when the time is up. */
+export async function waitForPending(ms: number, signal?: AbortSignal, stepMs = 1000): Promise<number> {
+    const until = Date.now() + ms;
+    for (;;) {
+        const count = pendingEvents().length;
+        const left = until - Date.now();
+        if (count > 0 || left <= 0 || signal?.aborted) return count;
+        await new Promise((resolve) => setTimeout(resolve, Math.min(stepMs, left)));
+    }
+}
+
 export interface SyncAck {
     id: string;
     status: "accepted" | "rejected";

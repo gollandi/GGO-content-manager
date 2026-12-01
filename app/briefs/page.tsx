@@ -41,6 +41,7 @@ function Thread({ t, handle, recipients, act, busy }: {
                     <li key={e.id} className={`max-w-[62ch] px-5 py-3.5 ${e.from === handle ? "field-stone" : "field-mint ml-8 max-sm:ml-4"}`}>
                         <p className="text-soft">
                             <strong className="text-ink">{e.from === handle ? "Tu" : personName(e.from)}</strong>, {new Date(e.date).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                            {e.tags?.includes("quick-reply") ? ", risposta rapida" : ""}
                             {e.kind === "close" ? ", ha chiuso la conversazione" : ""}{e.pending ? ", non ancora consegnato" : ""}
                         </p>
                         <p className="whitespace-pre-wrap break-words">{e.body}</p>
@@ -144,7 +145,7 @@ export default function BriefsPage() {
                             <label className="label">Che cosa vuoi
                                 <textarea aria-label="Brief" value={body} onChange={(e) => setBody(e.target.value)} rows={kind === "strategy" ? 10 : 5}
                                     className="field mt-1.5 font-normal" placeholder="Cosa, per chi, entro quando e perché." /></label>
-                            {routed.includes("ernesto") && <p className="text-soft">Ernesto ti ascolta subito dopo JJ: legge il brief al turno delle 07:15, 13:00 o 18:00, ti risponde qui e lo tiene presente finché non chiudi la conversazione.</p>}
+                            {routed.includes("ernesto") && <p className="text-soft">Ernesto ti ascolta subito dopo JJ. Di solito ti arriva una risposta rapida in pochi minuti; poi Ernesto riprende il brief al turno delle 07:15, 13:00 o 18:00 e lo tiene presente finché non chiudi la conversazione.</p>}
                             {routed.includes("ambrogio") && <p className="text-soft">Ambrogio legge la bacheca una volta a settimana, il lunedì: se è urgente, scrivi a JJ.</p>}
                             <button type="button" className="act-primary min-h-14 px-8" disabled={busy || !title.trim() || !body.trim()}
                                 onClick={async () => { if (await act({ mode: "open", kind, title, to, body })) { setTitle(""); setBody(""); } }}>
