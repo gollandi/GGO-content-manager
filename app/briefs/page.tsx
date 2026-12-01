@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHead } from "../../components/Ui";
 import type { BoardThreadView, BoardView } from "../../lib/board/types";
-import { STRATEGY_OUTLINE, type BriefKind } from "../../lib/social/briefs";
+import { STRATEGY_OUTLINE, routeRecipients, type BriefKind } from "../../lib/social/briefs";
 
 /**
  * Briefs — the social media manager speaks to the house: a brief to the
  * agents, or a social strategy Ernesto plans inside. Messages go on the house
  * board under her own name; the agents read them at their next slot (Ernesto
- * at 07:15, 13:00 and 18:00) and answer here. Nothing said here publishes
+ * at 07:15, 13:00 and 18:00) and answer here. Ernesto owes her a hearing
+ * second only to JJ's (JJ, 2026-12-01): the house enforces it. Nothing said here publishes
  * anything: every post still waits for JJ's approval.
  */
 
@@ -20,6 +21,11 @@ const WHO: Record<string, string> = {
     greta: "Greta, montaggio",
     titti: "Titti, girato grezzo",
     natascia: "Natascia, i numeri",
+    edmondo: "Edmondo, il sito",
+    berenice: "Berenice, ricerca e argomenti",
+    daria: "Daria, pagine del sito",
+    emily: "Emily, newsletter",
+    ambrogio: "Ambrogio, se qualcosa non funziona (il lunedì)",
     jj: "JJ",
 };
 
@@ -121,6 +127,8 @@ export default function BriefsPage() {
         else if (body === STRATEGY_OUTLINE) setBody("");
     };
 
+    // Who will really read it: the runner of an agent with no slot is added on send.
+    const routed = to.length > 0 && state ? routeRecipients(to, kind, state.recipients) : [];
     const threads = state?.board.threads ?? [];
     const open = threads.filter((t) => !t.closed);
     const closed = threads.filter((t) => t.closed);
@@ -158,6 +166,8 @@ export default function BriefsPage() {
                             <label className="label">Che cosa vuoi
                                 <textarea aria-label="Brief" value={body} onChange={(e) => setBody(e.target.value)} rows={kind === "strategy" ? 10 : 5}
                                     className="field mt-1.5 font-normal" placeholder="Cosa, per chi, entro quando e perché." /></label>
+                            {routed.includes("ernesto") && <p className="text-soft">Ernesto ti ascolta subito dopo JJ: legge il brief al turno delle 07:15, 13:00 o 18:00, ti risponde qui e lo tiene presente finché non chiudi la conversazione.</p>}
+                            {routed.includes("ambrogio") && <p className="text-soft">Ambrogio legge la bacheca una volta a settimana, il lunedì: se è urgente, scrivi a JJ.</p>}
                             <button type="button" className="act-primary min-h-14 px-8" disabled={busy || !title.trim() || !body.trim()}
                                 onClick={async () => { if (await act({ mode: "open", kind, title, to, body })) { setTitle(""); setBody(""); } }}>
                                 {kind === "strategy" ? "Invia la strategia" : "Invia il brief"}

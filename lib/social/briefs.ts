@@ -7,8 +7,11 @@ import type { ComposeInput } from "../board/store";
 
 export type BriefKind = "brief" | "strategy";
 
-/** Specialists with no slot of their own: Ernesto runs them, so he must read the brief too. */
-export const RUN_BY_ERNESTO = ["samantha", "greta", "titti"] as const;
+/** Agents with no slot of their own, and who runs them: that one must read the brief too. */
+export const RUN_BY: Readonly<Record<string, string>> = {
+    samantha: "ernesto", greta: "ernesto", titti: "ernesto", berenice: "ernesto", emily: "ernesto",
+    daria: "edmondo",
+};
 
 export interface BriefRequest {
     mode: "open" | "reply" | "close";
@@ -27,16 +30,16 @@ export function slugify(title: string): string {
 }
 
 /**
- * Recipients as the house will see them: routed through Ernesto where
- * needed; a strategy always to Ernesto, and to JJ, so a standing order over
+ * Recipients as the house will see them: routed through whoever runs them
+ * where needed; a strategy always to Ernesto, and to JJ, so a standing order over
  * the house's social plan never governs without reaching his inbox.
  */
 export function routeRecipients(to: string[], kind: BriefKind, allowed: readonly string[]): string[] {
     const list = [...new Set(to.map((r) => String(r).trim().toLowerCase()).filter(Boolean))];
     for (const r of list) if (!allowed.includes(r)) throw new BriefError(`Non puoi scrivere a "${r}".`);
-    if (kind === "strategy" || list.some((r) => (RUN_BY_ERNESTO as readonly string[]).includes(r))) {
-        if (!list.includes("ernesto")) list.unshift("ernesto");
-    }
+    const runners = new Set(list.flatMap((r) => (Object.hasOwn(RUN_BY, r) ? [RUN_BY[r]] : [])));
+    if (kind === "strategy") runners.add("ernesto");
+    for (const runner of runners) if (!list.includes(runner)) list.unshift(runner);
     if (kind === "strategy" && !list.includes("jj")) list.push("jj");
     if (list.length === 0) throw new BriefError("Scegli almeno un destinatario.");
     return list;
