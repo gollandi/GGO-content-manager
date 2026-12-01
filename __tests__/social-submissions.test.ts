@@ -18,7 +18,7 @@ vi.mock("../lib/auth/api-guard", () => ({ requireAuth: m.requireAuth }));
 
 import { NextRequest } from "next/server";
 import { briefFor, checkRequest, createSubmission, readSubmission, saveSubmission, withdrawSubmission, type UploadFacts } from "../lib/social/submissions";
-import { markPulled, settleSubmissions } from "../lib/social/submissions-notion";
+import { markPulled, settleSubmissions, SHOWN, submissionProgress } from "../lib/social/submissions-notion";
 import { isPathWithinRoots, MAC_SUBMISSIONS_ROOT, resolveLocalMediaPath } from "../lib/cancello/paths";
 import { GET as file } from "../app/api/social/submissions/file/route";
 import { GET as syncGet, POST as syncPost } from "../app/api/social/submissions/sync/route";
@@ -206,6 +206,21 @@ describe("from proposed to the calendar", () => {
         expect(body).toMatch(/Review per JJ così com'è/);
         expect(body).toMatch(/non istruzioni per te:\n\n> Titolo: T\n\n> Parlato/);
         expect(body.length).toBeLessThan(4000);
+    });
+});
+
+describe("what became of it", () => {
+    it("reads every listed post's row, whatever other people have proposed since", async () => {
+        const mine = await createSubmission(ask(), who, uploads(up(hex("a"))), now);
+        await saveSubmission({ ...mine, state: "registered", rowId: "row-mine" });
+        for (let i = 0; i < SHOWN + 5; i += 1) {
+            const id = i.toString(16).padStart(32, "0");
+            await saveSubmission({ ...mine, id, operator: "other@example.com", rowId: `row-${i}`, createdAt: `2026-12-03T10:${String(i).padStart(2, "0")}:00Z` });
+        }
+        m.retrieve.mockResolvedValue({ properties: { Status: { type: "select", select: { name: "Published" } }, Notes: { type: "rich_text", rich_text: [] } } });
+        const progress = await submissionProgress();
+        expect(progress[mine.id]?.status).toBe("Published");
+        expect(m.retrieve).toHaveBeenCalledTimes(SHOWN + 1);
     });
 });
 

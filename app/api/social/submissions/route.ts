@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "../../../../lib/auth/api-guard";
 import { readManifest } from "../../../../lib/media/inbox";
 import { createSubmission, listSubmissions, SubmissionError, withdrawSubmission, type Submission, type SubmissionRequest } from "../../../../lib/social/submissions";
-import { settleSubmissions, submissionProgress, type Progress } from "../../../../lib/social/submissions-notion";
+import { SHOWN, settleSubmissions, submissionProgress, type Progress } from "../../../../lib/social/submissions-notion";
 
 /**
  * Finished posts, proposed by the social media manager.
@@ -36,7 +36,7 @@ export async function GET() {
         const progress = await submissionProgress();
         // A page left open moves the work along; the timer does it otherwise.
         if (all.some((s) => s.state === "processing")) void settleSubmissions().catch((err) => console.error("[social/submissions]", (err as Error).message));
-        return NextResponse.json({ submissions: all.slice(0, 50).map((s) => shown(s, progress[s.id])) }, { headers: noStore });
+        return NextResponse.json({ submissions: all.slice(0, SHOWN).map((s) => shown(s, progress[s.id])) }, { headers: noStore });
     } catch (err) {
         console.error("[social/submissions]", (err as Error).message);
         return NextResponse.json({ error: "Non riesco a leggere i tuoi post" }, { status: 502 });
