@@ -43,7 +43,7 @@ export default function ArticleActions({
             });
             const result = (await response.json()) as { error?: string };
             if (!response.ok) throw new Error(result.error ?? "Richiesta non registrata");
-            setDone("Ordine sul Desk — Edmondo lo raccoglie al prossimo giro.");
+            setDone("Ordine sul Desk. Edmondo lo prende al prossimo giro.");
             setText("");
             setOpen(false);
         } catch (err) {
@@ -55,47 +55,48 @@ export default function ArticleActions({
 
     return (
         <div className="min-w-[9rem]">
-            <div className="flex items-center justify-end gap-3 whitespace-nowrap">
+            <div className="flex flex-wrap items-center justify-end gap-x-3">
                 {patchReady && (
                     <Link
                         href="/review"
-                        className="font-condensed text-[10px] font-bold uppercase tracking-[0.12em] text-seal hover:underline"
+                        className="act-text font-bold"
                     >
-                        Patch pronta → Cancello
+                        Patch pronta: vai a Il Cancello
                     </Link>
                 )}
                 <button
                     type="button"
                     onClick={() => { setOpen((v) => !v); setDone(null); }}
-                    className="font-condensed text-[10px] font-bold uppercase tracking-[0.12em] text-engraving-ink hover:text-seal"
+                    className="act-text"
                 >
-                    {open ? "Chiudi" : "Richiedi update"}
+                    {open ? "Chiudi" : "Richiedi un aggiornamento"}
                 </button>
             </div>
 
             {open && (
-                <form onSubmit={send} className="mt-2 border border-paper-edge bg-paper-shade p-2 text-left">
+                <form onSubmit={send} className="field-stone mt-2 p-3 text-left">
+                    <label htmlFor={`update-${pathname ?? title}`} className="label">Cosa va aggiornato in questa pagina</label>
                     <textarea
+                        id={`update-${pathname ?? title}`}
                         value={text}
                         onChange={(event) => setText(event.target.value)}
                         required
                         rows={3}
                         autoFocus
-                        placeholder="Cosa va aggiornato in questa pagina…"
-                        className="w-full resize-y border border-paper-edge bg-paper px-2.5 py-2 text-[13px] font-normal text-paper-foreground outline-none placeholder:text-paper-foreground-soft focus:border-engraving-ink"
+                        className="field mt-1.5 resize-y"
                     />
-                    <div className="mt-1.5 flex items-center justify-end gap-2">
+                    <div className="mt-2 flex items-center justify-end gap-2">
                         <button
                             type="submit"
                             disabled={sending || !text.trim()}
-                            className="act-seal px-3 py-1.5 text-[11px]"
+                            className="act-primary"
                         >
                             {sending ? "Registro…" : "Invia a Edmondo"}
                         </button>
                     </div>
                 </form>
             )}
-            {done && <p className="mt-1.5 text-right text-[11px] text-paper-foreground-soft">{done}</p>}
+            {done && <p className="mt-1.5 text-right text-soft">{done}</p>}
         </div>
     );
 }

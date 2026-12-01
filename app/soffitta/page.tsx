@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { RoomCrest } from "../../components/Registro";
+import { PageHead } from "../../components/Ui";
 import MarkdownBlock from "../../components/MarkdownBlock";
 
 /**
- * La Soffitta — il loop di self-improvement del cockpit.
- * PROPOSTE, MAI AUTO-MODIFICHE: la sintesi legge i journal del sistema
- * (verdetti critici, tue correzioni, impact outcomes, errori, costi) e
- * produce un report + una riga Ernesto Desk in Pending. Decidi tu lì;
- * le patch si applicano solo su tua istruzione esplicita.
+ * La Soffitta — the cockpit's self-improvement loop.
+ * PROPOSALS, NEVER SELF-EDITS: the synthesis reads the system's journals
+ * (critics' verdicts, JJ's corrections, impact outcomes, errors, costs) and
+ * produces a report plus a Pending Ernesto Desk row. JJ decides there;
+ * patches are applied only on his explicit instruction.
  */
 
 interface Retro { file: string; content: string }
@@ -47,8 +47,8 @@ export default function SoffittaPage() {
             const result = await res.json();
             setNotice(
                 result.deskRowId
-                    ? "Retrospettiva completata — proposta archiviata anche sull'Ernesto Desk (Pending, decidi tu lì)."
-                    : "Retrospettiva completata — report salvato (riga Desk non creata, controlla i log)."
+                    ? "Retrospettiva completata. Proposta archiviata anche sull'Ernesto Desk, in attesa: decidi tu lì."
+                    : "Retrospettiva completata. Report salvato, ma la riga sul Desk non è stata creata: controlla i log."
             );
             await load();
             setOpen(null);
@@ -88,8 +88,8 @@ export default function SoffittaPage() {
                     if (ev.done) {
                         setNotice(
                             ev.done.testsPassed
-                                ? `Officina completa: ${ev.done.applied} edit in ${ev.done.branch} — ${ev.done.prUrl ? `PR pronta: ${ev.done.prUrl}` : "apri la PR dal branch"}. Il merge è tuo.`
-                                : "Officina: test falliti nel branch — niente pushato, dettagli nel report."
+                                ? `Officina completa: ${ev.done.applied} modifiche in ${ev.done.branch}. ${ev.done.prUrl ? `PR pronta: ${ev.done.prUrl}` : "Apri la PR dal branch"}. Il merge è tuo.`
+                                : "Officina: i test sono falliti nel branch. Non ho pubblicato niente, i dettagli sono nel report."
                         );
                     }
                 }
@@ -103,58 +103,54 @@ export default function SoffittaPage() {
     }
 
     return (
-        <>
-            <div className="room-soffitta p-8 max-lg:p-4 max-w-4xl">
-                <header className="mb-6 border-b border-plate-rule pb-4">
-                    <h1 className="document-title mt-1.5 flex items-center gap-3 text-[30px] text-plate-foreground-strong max-sm:text-[24px]"><RoomCrest room="soffitta" size={26} className="opacity-80" />La Soffitta</h1>
-                    <p className="mt-2 max-w-[38rem] text-[13px] leading-relaxed text-plate-foreground-soft">
-                        Il sistema guarda i propri journal (verdetti dei critici, le tue correzioni,
-                        impact outcomes, errori, costi) e propone come migliorarsi. Solo proposte:
-                        finiscono sull&apos;Ernesto Desk in Pending — nessuna patch si applica da sola.
-                    </p>
-                </header>
-
-                <div className="flex items-center gap-3 mb-3 flex-wrap">
+        <div className="pb-12">
+            <PageHead
+                title="La Soffitta"
+                lead="Il sistema guarda i propri journal (verdetti dei critici, le tue correzioni, esiti d'impatto, errori, costi) e propone come migliorarsi. Solo proposte: finiscono sull'Ernesto Desk in attesa, nessuna patch si applica da sola."
+            />
+            <div className="max-w-4xl px-10 max-sm:px-5">
+                <div className="mb-4 flex flex-wrap items-center gap-3">
                     <button
                         onClick={() => void runOfficina()}
                         disabled={running}
-                        className="px-6 py-2.5 act-seal text-sm font-semibold disabled:opacity-50"
-                        title="Analizza → propone → discute → applica in branch → testa → PR. Tu approvi solo il merge."
+                        className="act-primary"
+                        title="Analizza, propone, discute, applica in un branch, testa, apre la PR. Tu approvi solo il merge."
                     >
-                        {running ? "Lavoro…" : "⚙︎ Officina (fino alla PR)"}
+                        {running ? "Lavoro…" : "Officina (fino alla PR)"}
                     </button>
                     <button
                         onClick={() => void run()}
                         disabled={running}
-                        className="px-5 py-2.5  border border-border-default text-sm font-medium disabled:opacity-50"
+                        className="act-outline"
                         title="Solo analisi e proposte, nessun branch"
                     >
                         Solo retrospettiva
                     </button>
                 </div>
-                {notice && <div className="mb-3 text-xs text-engraving-ink whitespace-pre-wrap">{notice}</div>}
+                {notice && <div className="notice notice-ok mb-4 whitespace-pre-wrap" role="status">{notice}</div>}
                 {workLog.length > 0 && (
-                    <div className="mb-6 p-4  bg-surface-muted/60 border border-border-soft font-mono text-[12px] space-y-1">
+                    <div className="field-stone mb-6 space-y-1 p-4 font-mono text-[0.875rem]">
                         {workLog.map((l, i) => <p key={i}>{l}</p>)}
                     </div>
                 )}
-                {error && <div className="mb-4 p-4  border border-seal px-4 py-3 text-[13px] text-seal-bright">{error}</div>}
+                {error && <div className="notice mb-4" role="alert">{error}</div>}
 
                 {retros.length === 0 ? (
-                    <p className="text-sm text-paper-foreground-soft">Nessuna retrospettiva ancora — servono un po&apos; di run in archivio perché ci sia qualcosa da imparare.</p>
+                    <p className="text-soft">Nessuna retrospettiva ancora: servono un po&apos; di run in archivio perché ci sia qualcosa da imparare.</p>
                 ) : (
-                    <div className="space-y-3">
+                    <div>
                         {retros.map((r) => (
-                            <section key={r.file} className="paper border border-paper-edge text-paper-foreground">
+                            <section key={r.file} className="border-t border-line">
                                 <button
                                     onClick={() => setOpen(open === r.file ? null : r.file)}
-                                    className="w-full text-left px-5 py-3 text-sm font-bold flex justify-between items-center"
+                                    aria-expanded={open === r.file}
+                                    className="flex min-h-12 w-full items-center justify-between text-left font-bold"
                                 >
                                     {r.file.replace(/^retro-|\.md$/g, "")}
-                                    <span className="text-paper-foreground-soft">{open === r.file ? "▾" : "▸"}</span>
+                                    <span className="font-semibold text-soft">{open === r.file ? "Chiudi" : "Apri"}</span>
                                 </button>
                                 {open === r.file && (
-                                    <div className="px-5 pb-5 text-sm max-h-[520px] overflow-y-auto border-t border-border-soft pt-4">
+                                    <div className="max-h-[520px] overflow-y-auto pb-5 pt-1">
                                         <MarkdownBlock content={r.content} />
                                     </div>
                                 )}
@@ -163,6 +159,6 @@ export default function SoffittaPage() {
                     </div>
                 )}
             </div>
-        </>
+        </div>
     );
 }

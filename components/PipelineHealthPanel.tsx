@@ -63,41 +63,41 @@ export default function PipelineHealthPanel() {
   }, [load]);
   return (
     <section
-      className="relative border-b border-plate-rule px-8 py-6 max-sm:px-4"
+      className="border-b border-line px-10 py-6 max-sm:px-5"
       aria-labelledby="pipeline-health-title"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="pipeline-health-title" className="column-label">
-          Dati del sito · Sanity → Notion
+        <h2 id="pipeline-health-title" className="text-[1.25rem] font-bold">
+          Dati del sito: da Sanity a Notion
         </h2>
         <button type="button" className="act-quiet" disabled={busy} onClick={() => void load()}>
           {busy ? "Verifico…" : "Aggiorna stato"}
         </button>
       </div>
-      <p className="mt-2 text-[12px] text-plate-foreground-soft">
-        Esito delle sincronizzazioni e dei controlli sui dati. Le approvazioni editoriali restano al
-        Cancello.
+      <p className="mt-2 text-soft">
+        Esito delle sincronizzazioni e dei controlli sui dati. Le approvazioni editoriali restano a
+        Il Cancello.
       </p>
       <div aria-live="polite">
         {error && (
-          <p className="mt-3 text-[13px]">
+          <p className="notice mt-3">
             Stato non disponibile. Riprova o controlla l’accesso a GitHub.
           </p>
         )}
-        {!data && !error && <p className="mt-3 text-[13px]">Leggo le ultime esecuzioni…</p>}
+        {!data && !error && <p className="mt-3 text-soft">Leggo le ultime esecuzioni…</p>}
         {data && (
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             {data.workflows.map((workflow) => (
               <article
                 key={workflow.mode}
-                className="paper border border-paper-edge p-4 text-paper-foreground"
+                className="field-stone p-4"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 className="font-semibold text-[14px]">{workflow.name}</h3>
-                  <strong className="text-[12px]">{labels[workflow.state]}</strong>
+                  <h3 className="font-bold">{workflow.name}</h3>
+                  <strong className={workflow.state === "failed" || workflow.state === "warning" ? "text-alarm" : workflow.state === "healthy" ? "text-leaf" : ""}>{labels[workflow.state]}</strong>
                 </div>
-                <p className="mt-2 text-[12px]">{workflow.message}</p>
-                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-[12px]">
+                <p className="mt-2">{workflow.message}</p>
+                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1">
                   <dt>Ultimo avvio (Londra)</dt>
                   <dd>{workflow.lastRunAt ? when(workflow.lastRunAt) : "Non disponibile"}</dd>
                   <dt>Fine esecuzione</dt>
@@ -116,19 +116,19 @@ export default function PipelineHealthPanel() {
                   <dd>{metric(workflow.report?.qa?.highSeverity)}</dd>
                 </dl>
                 {workflow.stale && (
-                  <p className="mt-2 text-[12px] font-semibold">
+                  <p className="mt-2 font-semibold text-alarm">
                     Nessuna esecuzione completa avviata negli ultimi 8 giorni.
                   </p>
                 )}
                 {workflow.workflowState && workflow.workflowState !== "active" && (
-                  <p className="mt-2 text-[12px] font-semibold">
+                  <p className="mt-2 font-semibold text-alarm">
                     Workflow disattivato: controlla la pianificazione.
                   </p>
                 )}
                 {workflow.report?.steps.some(
                   (step) => step.status === "failed" || step.status === "skipped"
                 ) && (
-                  <p className="mt-3 text-[12px]">
+                  <p className="mt-3">
                     {workflow.report.steps
                       .filter((step) => step.status === "failed" || step.status === "skipped")
                       .map(
@@ -140,7 +140,7 @@ export default function PipelineHealthPanel() {
                 )}
                 {workflow.runUrl && (
                   <a
-                    className="mt-3 inline-block text-[12px] font-semibold underline"
+                    className="act-text mt-2"
                     href={workflow.runUrl}
                     target="_blank"
                     rel="noreferrer"
@@ -153,7 +153,7 @@ export default function PipelineHealthPanel() {
           </div>
         )}
         {data && (
-          <p className="mt-3 text-[11px] text-plate-foreground-soft">
+          <p className="mt-3 text-soft">
             Stato letto {when(data.checkedAt)} · Le quantità indicano operazioni sui record, non
             pagine uniche né approvazioni.
           </p>

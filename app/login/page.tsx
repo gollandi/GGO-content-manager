@@ -3,7 +3,6 @@
 import { signIn } from "next-auth/react";
 import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Plate } from "../../components/Plate";
 
 export default function LoginPage() {
   return (
@@ -13,11 +12,20 @@ export default function LoginPage() {
   );
 }
 
+/** The bare sign-in ground: white, one column, no ornament. */
+function Ground({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="flex min-h-screen items-center justify-center px-5 py-10">
+      <div className="w-full max-w-[26rem]">{children}</div>
+    </main>
+  );
+}
+
 function LoginFallback() {
   return (
-    <Plate>
-      <p className="column-label text-center">Opening the register…</p>
-    </Plate>
+    <Ground>
+      <p className="text-center text-soft" role="status">Apro l&apos;accesso…</p>
+    </Ground>
   );
 }
 
@@ -42,73 +50,60 @@ function LoginForm() {
     });
 
     if (result?.error) {
-      setError("Invalid email or password");
+      setError("Email o password non valide");
       setLoading(false);
     } else if (result?.url) {
       window.location.href = result.url;
     }
   };
 
-  const field =
-    "w-full border border-paper-edge bg-transparent px-3 py-2.5 text-sm text-paper-foreground outline-none transition-colors placeholder:text-paper-foreground-soft focus:border-engraving-ink";
-
   return (
-    <Plate>
-      {/* The register's title page: a document, signed into. */}
-      <div className="paper border border-paper-edge">
-        <div className="border-b-[3px] border-double border-paper-edge px-8 pb-5 pt-7 text-center">
-          <p className="column-label column-label-paper">Registro delle decisioni</p>
-          <h1 className="document-title mt-2 text-[26px] text-paper-foreground">GGO Med</h1>
+    <Ground>
+      <h1 className="document-title text-[2.5rem]">GGO Med</h1>
+      <form onSubmit={handleCredentials} className="mt-8 space-y-5">
+        <div>
+          <label className="label" htmlFor="login-email">
+            Email
+          </label>
+          <input
+            id="login-email"
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className="field mt-1.5"
+          />
         </div>
 
-        <div className="px-8 py-7">
-          <form onSubmit={handleCredentials}>
-            <label className="column-label column-label-paper mb-1.5 block" htmlFor="login-email">
-              Email
-            </label>
-            <input
-              id="login-email"
-              type="email"
-              autoComplete="username"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className={field}
-            />
-
-            <label
-              className="column-label column-label-paper mb-1.5 mt-4 block"
-              htmlFor="login-password"
-            >
-              Password
-            </label>
-            <input
-              id="login-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className={field}
-            />
-
-            {error && (
-              <p role="alert" className="mt-3 border border-seal px-3 py-2 text-[13px] text-seal">
-                {error}
-              </p>
-            )}
-
-            <button type="submit" disabled={loading} className="act-seal mt-6 w-full">
-              {loading ? "Signing in…" : "Sign in"}
-            </button>
-          </form>
+        <div>
+          <label className="label" htmlFor="login-password">
+            Password
+          </label>
+          <input
+            id="login-password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            className="field mt-1.5"
+          />
         </div>
 
-        <div className="perforation-x" />
-        <p className="px-8 py-3 text-center text-[11px] text-paper-foreground-soft">
-          Every act in this register is attributable.
-        </p>
-      </div>
-    </Plate>
+        {error && (
+          <p role="alert" className="notice">
+            {error}
+          </p>
+        )}
+
+        <button type="submit" disabled={loading} className="act-primary w-full">
+          {loading ? "Accedo…" : "Accedi"}
+        </button>
+      </form>
+      <p className="mt-6 text-soft">
+        Ogni azione in questo registro è attribuibile.
+      </p>
+    </Ground>
   );
 }

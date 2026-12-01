@@ -36,7 +36,7 @@
   right: -6px;
   background: var(--danger);
   color: var(--paper);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
   min-width: 20px;
   height: 20px;
@@ -81,8 +81,6 @@
   font-size: 13px;
   font-weight: 700;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   margin-top: 8px;
 }
 
@@ -180,7 +178,7 @@
 }
 
 .rowMeta {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-subtle);
 }
@@ -189,10 +187,8 @@
   display: inline-flex;
   padding: 6px 14px;
   border-radius: 0;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 /* Specific Outcome Styles */
@@ -217,7 +213,7 @@
   border-radius: 0;
   background: var(--blue-soft);
   color: var(--primary);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   border: 1px solid var(--primary-light);
 }

@@ -190,7 +190,7 @@ export default function AnnualReviewPage() {
 
         <section className="page-section">
           {error && (
-            <div className=" border border-seal  px-4 py-3 mb-4 text-sm text-seal-bright">
+            <div className="border border-seal px-4 py-3 mb-4 text-[15px] text-seal-bright">
               Error loading annual review log: {error}
             </div>
           )}
@@ -467,7 +467,7 @@ const labelStyle: React.CSSProperties = {
   fontWeight: 700,
   marginBottom: "6px",
   color: "var(--text, #111)",
-  textTransform: "uppercase",
+  textTransform: "",
   letterSpacing: "0.03em",
 };
 

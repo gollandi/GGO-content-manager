@@ -21,7 +21,7 @@ export default function AssetSheet({ media, videos }: { media?: MediaRef[]; vide
     const stills = images.filter((m) => m.kind === "image");
     if (reels.length === 0 && stills.length === 0) {
         return (
-            <p className="mt-4 border border-dashed border-paper-edge px-4 py-6 text-center font-condensed text-[11px] uppercase tracking-[0.14em] text-paper-foreground-soft">
+            <p className="mt-4 bg-stone px-4 py-6 text-center text-soft">
                 Nessun asset allegato a questo atto
             </p>
         );
@@ -30,7 +30,7 @@ export default function AssetSheet({ media, videos }: { media?: MediaRef[]; vide
     return (
         <div className="mt-4 flex flex-col gap-4">
             {stills.map((m, index) => (
-                <figure key={`${m.url}-${index}`} className="border border-paper-edge bg-paper-shade p-2">
+                <figure key={`${m.url}-${index}`} className="bg-neutral p-3">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                         src={proxyUrl(m.url)}
@@ -41,14 +41,14 @@ export default function AssetSheet({ media, videos }: { media?: MediaRef[]; vide
                     />
                     <figcaption className="mt-1.5 flex items-center justify-between px-1">
                         <span className="column-label column-label-paper">Allegato {index + 1}</span>
-                        <span className="font-condensed text-[10px] uppercase tracking-[0.12em] text-paper-foreground-soft">
+                        <span className="text-[14px] text-paper-foreground-soft">
                             tocca per ingrandire
                         </span>
                     </figcaption>
                 </figure>
             ))}
             {reels.map((v, index) => (
-                <figure key={`${v.url}-${index}`} className="border border-paper-edge bg-plate p-2">
+                <figure key={`${v.url}-${index}`} className="bg-neutral p-3">
                     <video
                         controls
                         preload="metadata"
@@ -67,7 +67,7 @@ export default function AssetSheet({ media, videos }: { media?: MediaRef[]; vide
                 <button
                     type="button"
                     aria-label="Chiudi ingrandimento"
-                    className="fixed inset-0 z-[70] flex cursor-zoom-out items-center justify-center bg-plate-deep/95 p-4"
+                    className="fixed inset-0 z-[70] flex cursor-zoom-out items-center justify-center bg-[#1c1c1c] p-4"
                     onClick={() => setZoomed(null)}
                 >
                     {/* eslint-disable-next-line @next/next/no-img-element */}

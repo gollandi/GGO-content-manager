@@ -93,7 +93,7 @@ export default function YoutubePage() {
 
         <section className="page-section">
           {error && (
-            <div className="mb-6 p-4  border border-seal px-4 py-3 text-[13px] text-seal-bright">
+            <div className="mb-6 p-4 border border-seal px-4 py-3 text-[15px] text-seal-bright">
               {error}
             </div>
           )}
@@ -109,7 +109,7 @@ export default function YoutubePage() {
                 <div className={`w-10 h-10  flex items-center justify-center mb-4 ${stat.tone}`}>
                   <Icons.IconYoutube className="w-5 h-5" />
                 </div>
-                <div className="tabular font-serif text-[26px] font-bold text-plate-foreground-strong">{loading ? "..." : stat.value}</div>
+                <div className="tabular text-[26px] font-bold text-plate-foreground-strong">{loading ? "..." : stat.value}</div>
                 <div className="column-label">{stat.label}</div>
               </div>
             ))}
@@ -125,9 +125,9 @@ export default function YoutubePage() {
           </div>
 
           <div className="paper border border-paper-edge overflow-x-auto text-paper-foreground">
-            <table className="w-full text-sm">
+            <table className="w-full text-[15px]">
               <thead>
-                <tr className="border-b-[3px] border-double border-paper-edge text-left">
+                <tr className="border-b border-paper-edge text-left">
                   <th className="column-label column-label-paper px-4 py-3 font-bold">Asset</th>
                   <th className="column-label column-label-paper px-4 py-3 font-bold">Status</th>
                   <th className="column-label column-label-paper px-4 py-3 font-bold">Pathway</th>
@@ -147,7 +147,7 @@ export default function YoutubePage() {
                     <tr key={item.id} className="border-b border-paper-edge hover:bg-[var(--engraving-wash)]">
                       <td className="px-4 py-3">
                         <div className="font-medium">{item.title}</div>
-                        <div className="text-xs text-paper-foreground-soft">{item.youtubeId ? `YouTube ID: ${normaliseYoutubeId(item.youtubeId)}` : "No YouTube ID stored"}</div>
+                        <div className="text-[14px] text-paper-foreground-soft">{item.youtubeId ? `YouTube ID: ${normaliseYoutubeId(item.youtubeId)}` : "No YouTube ID stored"}</div>
                       </td>
                       <td className="px-4 py-3">
                         <StatusBadge tone={getStatusTone(item.status)} label={item.status} />
@@ -167,12 +167,12 @@ export default function YoutubePage() {
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-2">
                           {youtubeUrl && (
-                            <a className="btn-pill text-xs" href={youtubeUrl} target="_blank" rel="noopener">
+                            <a className="btn-pill text-[14px]" href={youtubeUrl} target="_blank" rel="noopener">
                               Watch
                             </a>
                           )}
                           {item.liveUrl && (
-                            <a className="btn-pill text-xs" href={item.liveUrl} target="_blank" rel="noopener">
+                            <a className="btn-pill text-[14px]" href={item.liveUrl} target="_blank" rel="noopener">
                               Page
                             </a>
                           )}

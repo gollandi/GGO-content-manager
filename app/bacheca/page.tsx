@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Document, RegisterHeading, RoomCrest } from "../../components/Registro";
+import { PageHead } from "../../components/Ui";
 import type { BoardThreadView, BoardView, OutboxEntry } from "../../lib/board/types";
 
 /**
@@ -41,7 +41,7 @@ function slugify(title: string): string {
 
 const formatDate = (iso: string | null) =>
     iso
-        ? new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
+        ? new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })
         : "—";
 
 const recipientsOf = (to: string | string[] | undefined) => (Array.isArray(to) ? to : to ? [to] : []);
@@ -54,13 +54,13 @@ async function send(payload: Record<string, unknown>): Promise<void> {
     });
     if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(data.error || `The Cockpit answered ${res.status}`);
+        throw new Error(data.error || `Il Cockpit ha risposto ${res.status}`);
     }
 }
 
-const fieldClass = "w-full border border-paper-edge bg-paper-shade px-3 py-2.5 text-sm disabled:opacity-50";
-const buttonClass =
-    "border border-paper-edge px-4 py-2 font-condensed text-[11px] font-bold uppercase tracking-[0.14em] text-paper-foreground transition-colors hover:border-stamp hover:text-stamp disabled:opacity-40";
+/** Handles are data; only the shown name is made readable. */
+const HANDLE_LABEL: Record<string, string> = { house: "La casa", jj: "JJ" };
+const handleLabel = (name: string) => HANDLE_LABEL[name] ?? name.charAt(0).toUpperCase() + name.slice(1);
 
 function RecipientPicker({
     roster,
@@ -75,7 +75,7 @@ function RecipientPicker({
 }) {
     const options = ["house", ...roster.filter((name) => name !== "jj"), "jj"];
     return (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Recipients">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Destinatari">
             {options.map((name) => {
                 const on = value.includes(name);
                 return (
@@ -85,11 +85,9 @@ function RecipientPicker({
                         disabled={disabled}
                         aria-pressed={on}
                         onClick={() => onChange(on ? value.filter((v) => v !== name) : [...value, name])}
-                        className={`border px-2 py-1 font-condensed text-[11px] uppercase tracking-[0.1em] ${
-                            on ? "border-stamp bg-stamp text-paper" : "border-paper-edge text-paper-foreground-soft"
-                        }`}
+                        className={on ? "act-primary" : "act-quiet"}
                     >
-                        {name}
+                        {handleLabel(name)}
                     </button>
                 );
             })}
@@ -99,7 +97,7 @@ function RecipientPicker({
 
 function LangPicker({ value, onChange, disabled }: { value: Lang; onChange: (l: Lang) => void; disabled: boolean }) {
     return (
-        <div className="flex gap-1.5" role="radiogroup" aria-label="Language">
+        <div className="flex gap-2" role="radiogroup" aria-label="Lingua">
             {(["it", "en"] as const).map((lang) => (
                 <button
                     key={lang}
@@ -108,11 +106,9 @@ function LangPicker({ value, onChange, disabled }: { value: Lang; onChange: (l: 
                     aria-checked={value === lang}
                     disabled={disabled}
                     onClick={() => onChange(lang)}
-                    className={`border px-3 py-1 font-condensed text-[11px] uppercase tracking-[0.1em] ${
-                        value === lang ? "border-stamp bg-stamp text-paper" : "border-paper-edge text-paper-foreground-soft"
-                    }`}
+                    className={value === lang ? "act-primary" : "act-quiet"}
                 >
-                    {lang === "it" ? "Italiano" : "English"}
+                    {lang === "it" ? "Italiano" : "Inglese"}
                 </button>
             ))}
         </div>
@@ -157,51 +153,57 @@ function Composer({ roster, existing, onDone }: { roster: readonly string[]; exi
     const ready = threadId.length >= 3 && !clash && to.length > 0 && body.trim().length > 0;
 
     return (
-        <Document className="p-5 max-sm:p-4">
-            <label className="column-label mb-2 block text-paper-foreground-soft" htmlFor="board-title">
-                Thread
-            </label>
-            <input id="board-title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={busy} className={fieldClass} placeholder="What it is about" />
-            <p className="serial mt-1 text-xs text-paper-foreground-soft">
-                {threadId ? threadId : "the thread id is made from the title"}
-                {clash && " — already on the board, reply to it instead"}
-            </p>
-
-            <p className="column-label mb-2 mt-4 text-paper-foreground-soft">To</p>
-            <RecipientPicker roster={roster} value={to} onChange={setTo} disabled={busy} />
-
-            <div className="mt-4 grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+        <div className="field-rose p-5 max-sm:p-4">
+            <div className="max-w-2xl space-y-5">
                 <div>
-                    <p className="column-label mb-2 text-paper-foreground-soft">Language</p>
-                    <LangPicker value={lang} onChange={setLang} disabled={busy} />
-                </div>
-                <div>
-                    <label className="column-label mb-2 block text-paper-foreground-soft" htmlFor="board-tags">
-                        Tags (optional)
+                    <label className="label" htmlFor="board-title">
+                        Conversazione
                     </label>
-                    <input id="board-tags" value={tags} onChange={(e) => setTags(e.target.value)} disabled={busy} className={fieldClass} placeholder="comma, separated" />
+                    <input id="board-title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={busy} className="field mt-1.5" placeholder="Di che cosa si tratta" />
+                    <p className="mt-1">
+                        {threadId ? threadId : "l'id nasce dal titolo"}
+                        {clash && ": c'è già in bacheca, rispondi lì"}
+                    </p>
                 </div>
-            </div>
 
-            <label className="column-label mb-2 mt-4 block text-paper-foreground-soft" htmlFor="board-body">
-                Message
-            </label>
-            <textarea id="board-body" value={body} onChange={(e) => setBody(e.target.value)} disabled={busy} rows={5} className={fieldClass} />
+                <div>
+                    <p className="label mb-2">A chi</p>
+                    <RecipientPicker roster={roster} value={to} onChange={setTo} disabled={busy} />
+                </div>
 
-            {error && <p className="mt-3 text-sm text-seal" role="alert">{error}</p>}
-            <div className="mt-4 flex justify-end">
+                <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
+                    <div>
+                        <p className="label mb-2">Lingua</p>
+                        <LangPicker value={lang} onChange={setLang} disabled={busy} />
+                    </div>
+                    <div>
+                        <label className="label" htmlFor="board-tags">
+                            Tag (facoltativi)
+                        </label>
+                        <input id="board-tags" value={tags} onChange={(e) => setTags(e.target.value)} disabled={busy} className="field mt-1.5" placeholder="separati da virgole" />
+                    </div>
+                </div>
+
+                <div>
+                    <label className="label" htmlFor="board-body">
+                        Messaggio
+                    </label>
+                    <textarea id="board-body" value={body} onChange={(e) => setBody(e.target.value)} disabled={busy} rows={5} className="field mt-1.5" />
+                </div>
+
+                {error && <p className="notice" role="alert">{error}</p>}
                 <button
                     type="button"
-                    className={buttonClass}
+                    className="act-primary"
                     disabled={busy || !ready}
                     onClick={() =>
                         void submit({ mode: "open", threadId, to, lang, body, tags: tags.split(",").map((t) => t.trim()).filter(Boolean) })
                     }
                 >
-                    {busy ? "Pinning…" : "Pin to the board"}
+                    {busy ? "Appendo…" : "Appendi in bacheca"}
                 </button>
             </div>
-        </Document>
+        </div>
     );
 }
 
@@ -217,20 +219,19 @@ function ThreadActions({ thread, roster, onDone }: { thread: BoardThreadView; ro
     });
     const ready = body.trim().length > 0 && (mode === "close" || to.length > 0);
 
+    const bodyId = `reply-${thread.threadId}`;
     return (
-        <div className="mt-4 border-t border-paper-edge pt-4">
-            <div className="mb-3 flex gap-4">
+        <div className="mt-5 border-t border-line pt-4">
+            <div className="mb-3 flex gap-2">
                 {(["reply", "close"] as const).map((m) => (
                     <button
                         key={m}
                         type="button"
                         onClick={() => setMode(m)}
                         aria-pressed={mode === m}
-                        className={`font-condensed text-[11px] uppercase tracking-[0.14em] underline-offset-4 ${
-                            mode === m ? "text-paper-foreground underline" : "text-paper-foreground-soft"
-                        }`}
+                        className={mode === m ? "act-outline" : "act-text"}
                     >
-                        {m === "reply" ? "Reply" : "Close the thread"}
+                        {m === "reply" ? "Rispondi" : "Chiudi la conversazione"}
                     </button>
                 ))}
             </div>
@@ -242,20 +243,23 @@ function ThreadActions({ thread, roster, onDone }: { thread: BoardThreadView; ro
             <div className="mb-3">
                 <LangPicker value={lang} onChange={setLang} disabled={busy} />
             </div>
+            <label htmlFor={bodyId} className="label mb-1.5">
+                {mode === "reply" ? "Rispondi" : "Perché la chiudi"}
+            </label>
             <textarea
+                id={bodyId}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
                 disabled={busy}
                 rows={3}
-                aria-label={mode === "reply" ? "Reply" : "Reason for closing"}
-                placeholder={mode === "reply" ? "Your reply" : "Why it is closed"}
-                className={fieldClass}
+                placeholder={mode === "reply" ? "La tua risposta" : "Il motivo"}
+                className="field"
             />
-            {error && <p className="mt-2 text-sm text-seal" role="alert">{error}</p>}
+            {error && <p className="notice mt-2" role="alert">{error}</p>}
             <div className="mt-3 flex justify-end">
                 <button
                     type="button"
-                    className={buttonClass}
+                    className="act-primary"
                     disabled={busy || !ready}
                     onClick={() =>
                         void submit(
@@ -265,7 +269,7 @@ function ThreadActions({ thread, roster, onDone }: { thread: BoardThreadView; ro
                         )
                     }
                 >
-                    {busy ? "Sending…" : mode === "reply" ? "Reply as JJ" : "Close as JJ"}
+                    {busy ? "Invio…" : mode === "reply" ? "Rispondi come JJ" : "Chiudi come JJ"}
                 </button>
             </div>
         </div>
@@ -275,51 +279,46 @@ function ThreadActions({ thread, roster, onDone }: { thread: BoardThreadView; ro
 function Thread({ thread, roster, onDone }: { thread: BoardThreadView; roster: readonly string[]; onDone: () => void }) {
     const [open, setOpen] = useState(false);
     return (
-        <li>
-            <Document className="p-4">
-                <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="block w-full text-left">
-                    <div className="flex items-baseline justify-between gap-3">
-                        <p className="document-title min-w-0 break-words text-[17px] leading-tight text-paper-foreground">{thread.threadId}</p>
-                        <span
-                            className={`shrink-0 border px-1.5 py-0.5 font-condensed text-[10px] uppercase tracking-[0.12em] ${
-                                thread.closed ? "border-paper-edge text-paper-foreground-soft" : "border-stamp text-stamp"
-                            }`}
-                        >
-                            {thread.closed ? `closed · ${thread.closedBy}` : "open"}
-                        </span>
-                    </div>
-                    <p className="mt-1 text-xs text-paper-foreground-soft">
-                        {thread.opener} → {thread.recipients.join(", ")} · {thread.events.length} ·{" "}
-                        <span className="serial">{formatDate(thread.lastDate)}</span>
-                        {thread.pending && <span className="ml-2 text-stamp">awaiting the Mac</span>}
-                    </p>
-                    {thread.tags.length > 0 && <p className="serial mt-1 text-xs text-paper-foreground-soft">#{thread.tags.join(" #")}</p>}
-                </button>
+        <li className="border-t border-line py-5">
+            <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="block min-h-11 w-full text-left">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <p className="min-w-0 break-words text-[1.25rem] font-bold leading-tight">{thread.threadId}</p>
+                    <span className={`shrink-0 font-semibold ${thread.closed ? "text-soft" : ""}`}>
+                        {thread.closed ? `chiusa da ${handleLabel(thread.closedBy ?? "")}` : "aperta"}
+                    </span>
+                </div>
+                <p className="mt-1 text-soft">
+                    {handleLabel(thread.opener ?? "")} → {thread.recipients.map(handleLabel).join(", ")} · {thread.events.length} messaggi ·{" "}
+                    <span>{formatDate(thread.lastDate)}</span>
+                    {thread.pending && <span className="ml-2 font-semibold text-ink">in attesa del Mac</span>}
+                </p>
+                {thread.tags.length > 0 && <p className="mt-1 text-soft">#{thread.tags.join(" #")}</p>}
+            </button>
 
-                {open && (
-                    <>
-                        <ol className="mt-4 space-y-4">
-                            {thread.events.map((event) => (
-                                <li
-                                    key={event.id}
-                                    className={`border-l-2 pl-3 ${event.from === "jj" ? "border-stamp" : "border-paper-edge"} ${event.pending ? "opacity-70" : ""}`}
-                                >
-                                    <p className="column-label column-label-paper">
-                                        {event.kind === "close" ? `${event.from} closed the thread` : `${event.from} → ${recipientsOf(event.to).join(", ")}`}
-                                        {" · "}
-                                        <span className="serial">{formatDate(event.date)}</span>
-                                        {" · "}
-                                        {event.lang}
-                                        {event.pending && " · pending"}
-                                    </p>
-                                    <p className="mt-1 whitespace-pre-wrap text-[14px] leading-relaxed text-paper-foreground">{event.body}</p>
-                                </li>
-                            ))}
-                        </ol>
-                        {!thread.closed && <ThreadActions thread={thread} roster={roster} onDone={onDone} />}
-                    </>
-                )}
-            </Document>
+            {open && (
+                <>
+                    <ol className="mt-4 space-y-3">
+                        {thread.events.map((event) => (
+                            <li
+                                key={event.id}
+                                className={`max-w-[62ch] px-5 py-3.5 ${event.from === "jj" ? "field-mint" : "field-stone"}`}
+                            >
+                                <p className="text-soft">
+                                    <strong className="text-ink">{handleLabel(event.from)}</strong>
+                                    {event.kind === "close" ? ", ha chiuso la conversazione" : ` → ${recipientsOf(event.to).map(handleLabel).join(", ")}`}
+                                    {" · "}
+                                    {formatDate(event.date)}
+                                    {" · "}
+                                    {event.lang === "it" ? "italiano" : event.lang === "en" ? "inglese" : event.lang}
+                                    {event.pending && " · in attesa"}
+                                </p>
+                                <p className="mt-1 whitespace-pre-wrap leading-relaxed">{event.body}</p>
+                            </li>
+                        ))}
+                    </ol>
+                    {!thread.closed && <ThreadActions thread={thread} roster={roster} onDone={onDone} />}
+                </>
+            )}
         </li>
     );
 }
@@ -328,17 +327,15 @@ function Refused({ entries }: { entries: OutboxEntry[] }) {
     if (entries.length === 0) return null;
     return (
         <section className="mb-9">
-            <RegisterHeading label="Refused by the house" count={entries.length} />
-            <ul className="space-y-2">
+            <h2 className="mb-3 text-[1.25rem] font-bold">Rifiutati dalla casa ({entries.length})</h2>
+            <ul className="space-y-3">
                 {entries.map((entry) => (
-                    <li key={entry.event.id}>
-                        <Document className="border-seal p-3">
-                            <p className="column-label column-label-paper">
-                                {entry.event.kind} · {entry.event.threadId} · <span className="serial">{formatDate(entry.event.date)}</span>
-                            </p>
-                            <p className="mt-1 text-sm text-seal">{entry.reason}</p>
-                            <p className="mt-1 whitespace-pre-wrap text-sm text-paper-foreground-soft">{entry.event.body}</p>
-                        </Document>
+                    <li key={entry.event.id} className="notice">
+                        <p className="font-bold">
+                            {entry.event.kind} · {entry.event.threadId} · {formatDate(entry.event.date)}
+                        </p>
+                        <p className="mt-1">{entry.reason}</p>
+                        <p className="mt-1 whitespace-pre-wrap font-normal text-ink">{entry.event.body}</p>
                     </li>
                 ))}
             </ul>
@@ -358,7 +355,7 @@ export default function BachecaPage() {
         try {
             const res = await fetch("/api/board", { cache: "no-store" });
             const data = (await res.json()) as BoardView & { error?: string };
-            if (!res.ok) throw new Error(data.error || `The Cockpit answered ${res.status}`);
+            if (!res.ok) throw new Error(data.error || `Il Cockpit ha risposto ${res.status}`);
             setBoard(data);
             setLoadError(null);
         } catch (err) {
@@ -388,97 +385,98 @@ export default function BachecaPage() {
     const stale = board && (!board.syncedAt || Date.now() - Date.parse(board.syncedAt) > STALE_AFTER_MS);
 
     return (
-        <div className="mx-auto w-full max-w-3xl px-6 py-8 max-sm:px-4 max-sm:py-6">
-            <header className="mb-7 border-b border-plate-rule pb-4">
-                <p className="column-label flex items-center gap-2">
-                    <RoomCrest room="bacheca" size={16} inked />
-                    La Bacheca
-                </p>
-                <h1 className="document-title mt-1.5 text-[30px] text-plate-foreground-strong max-sm:text-[24px]">La Bacheca</h1>
-                <p className="mt-2 max-w-xl text-sm leading-relaxed text-plate-foreground-soft">
-                    The house board: every thread, open and closed. You write as JJ, in Italian or English. Your
-                    messages reach the agents when the Mac next collects them; the board itself lives in
-                    ernesto-agents-house.
-                </p>
-                <p className={`serial mt-2 text-xs ${stale ? "text-stamp" : "text-plate-foreground-soft"}`}>
+        <div className="pb-12">
+            <PageHead
+                title="La Bacheca"
+                lead="La bacheca della casa: ogni conversazione, aperta o chiusa. Scrivi come JJ, in italiano o in inglese. I tuoi messaggi arrivano agli agenti quando il Mac li raccoglie; la bacheca vive in ernesto-agents-house."
+            />
+            <div className="max-w-3xl px-10 max-sm:px-5">
+                <p className={`mb-6 ${stale ? "font-semibold text-alarm" : "text-soft"}`}>
                     {board
                         ? board.syncedAt
-                            ? `Board received from the Mac ${formatDate(board.syncedAt)}${stale ? " — the Mac has not synced for over two hours" : ""}`
-                            : "The Mac has not sent the board yet"
-                        : "Loading…"}
+                            ? `Bacheca ricevuta dal Mac ${formatDate(board.syncedAt)}${stale ? ": il Mac non si sincronizza da più di due ore" : ""}`
+                            : "Il Mac non ha ancora inviato la bacheca"
+                        : "Carico…"}
                 </p>
-            </header>
 
-            {loadError && (
-                <p className="mb-6 text-sm text-seal" role="alert">
-                    Could not read the board: {loadError}
-                </p>
-            )}
+                {loadError && (
+                    <p className="notice mb-6" role="alert">
+                        Non riesco a leggere la bacheca: {loadError}
+                    </p>
+                )}
 
-            {board && (
-                <>
-                    <Refused entries={board.rejected} />
+                {board && (
+                    <>
+                        <Refused entries={board.rejected} />
 
-                    <section className="mb-9">
-                        <RegisterHeading
-                            label="New thread"
-                            action={
-                                <button type="button" onClick={() => setComposing((v) => !v)} className="font-condensed text-[11px] uppercase tracking-[0.14em] text-plate-foreground underline-offset-4 hover:underline">
-                                    {composing ? "Put it away" : "Write"}
+                        <section className="mb-9">
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                                <h2 className="text-[1.25rem] font-bold">Nuova conversazione</h2>
+                                <button type="button" onClick={() => setComposing((v) => !v)} className={composing ? "act-text" : "act-outline"}>
+                                    {composing ? "Chiudi" : "Scrivi"}
                                 </button>
-                            }
-                        />
-                        {composing && (
-                            <Composer
-                                roster={board.roster}
-                                existing={existing}
-                                onDone={() => {
-                                    setComposing(false);
-                                    void load();
-                                }}
-                            />
-                        )}
-                    </section>
+                            </div>
+                            {composing && (
+                                <Composer
+                                    roster={board.roster}
+                                    existing={existing}
+                                    onDone={() => {
+                                        setComposing(false);
+                                        void load();
+                                    }}
+                                />
+                            )}
+                        </section>
 
-                    <section>
-                        <RegisterHeading label="Threads" count={threads.length} />
-                        <div className="mb-4 grid grid-cols-3 gap-2 max-sm:grid-cols-1">
-                            <select value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="Agent" className={fieldClass}>
-                                <option value="">Every agent</option>
-                                {["house", ...board.roster].map((name) => (
-                                    <option key={name} value={name}>
-                                        {name}
-                                    </option>
-                                ))}
-                            </select>
-                            <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Status" className={fieldClass}>
-                                <option value="all">Open and closed</option>
-                                <option value="open">Open</option>
-                                <option value="closed">Closed</option>
-                            </select>
-                            <select value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Tag" className={fieldClass}>
-                                <option value="">Every tag</option>
-                                {allTags.map((t) => (
-                                    <option key={t} value={t}>
-                                        #{t}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        {threads.length === 0 ? (
-                            <p className="py-6 text-center font-condensed text-[11px] uppercase tracking-[0.14em] text-plate-foreground-soft">
-                                {board.threads.length === 0 ? "The board is empty" : "No thread matches these filters"}
-                            </p>
-                        ) : (
-                            <ul className="space-y-3">
-                                {threads.map((thread) => (
-                                    <Thread key={thread.threadId} thread={thread} roster={board.roster} onDone={() => void load()} />
-                                ))}
-                            </ul>
-                        )}
-                    </section>
-                </>
-            )}
+                        <section>
+                            <h2 className="mb-3 text-[1.25rem] font-bold">Conversazioni ({threads.length})</h2>
+                            <div className="mb-4 grid grid-cols-3 gap-3 max-sm:grid-cols-1">
+                                <div>
+                                    <label htmlFor="board-agent" className="label">Agente</label>
+                                    <select id="board-agent" value={agent} onChange={(e) => setAgent(e.target.value)} className="field mt-1.5">
+                                        <option value="">Tutti gli agenti</option>
+                                        {["house", ...board.roster].map((name) => (
+                                            <option key={name} value={name}>
+                                                {handleLabel(name)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label htmlFor="board-status" className="label">Stato</label>
+                                    <select id="board-status" value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className="field mt-1.5">
+                                        <option value="all">Aperte e chiuse</option>
+                                        <option value="open">Aperte</option>
+                                        <option value="closed">Chiuse</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label htmlFor="board-tag" className="label">Tag</label>
+                                    <select id="board-tag" value={tag} onChange={(e) => setTag(e.target.value)} className="field mt-1.5">
+                                        <option value="">Tutti i tag</option>
+                                        {allTags.map((t) => (
+                                            <option key={t} value={t}>
+                                                #{t}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+                            {threads.length === 0 ? (
+                                <p className="py-6 text-soft">
+                                    {board.threads.length === 0 ? "La bacheca è vuota" : "Nessuna conversazione con questi filtri"}
+                                </p>
+                            ) : (
+                                <ul>
+                                    {threads.map((thread) => (
+                                        <Thread key={thread.threadId} thread={thread} roster={board.roster} onDone={() => void load()} />
+                                    ))}
+                                </ul>
+                            )}
+                        </section>
+                    </>
+                )}
+            </div>
         </div>
     );
 }

@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import StatusBadge from "./StatusBadge";
+import { Sheet } from "./Ui";
 
 
 interface ActivityRow {
@@ -50,11 +50,11 @@ interface DeskItem {
 
 const DESK_TYPE_LABEL: Record<string, string> = {
   question: "Domanda",
-  "budget-request": "Richiesta budget",
+  "budget-request": "Richiesta di budget",
   recommendation: "Proposta",
   "plan-proposal": "Piano",
   "clip-script": "Script clip",
-  "long-video-proposal": "Long video",
+  "long-video-proposal": "Video lungo",
   "publish-approval": "Da pubblicare",
 };
 
@@ -77,15 +77,29 @@ const AGENTS = [
   "Ettore - maintenance",
 ];
 
+// The option values go to the API untouched; only the words shown are Italian.
+const AGENT_LABEL: Record<string, string> = {
+  "Ernesto - orchestration": "Ernesto, regia",
+  "Samantha - social": "Samantha, social",
+  "Edmondo - website": "Edmondo, sito",
+  "Greta - video": "Greta, video",
+  "Natascia - analytics": "Natascia, numeri",
+  "Berenice - research": "Berenice, ricerca",
+  "Emily - newsletter": "Emily, newsletter",
+  "Ettore - maintenance": "Ettore, manutenzione",
+};
+
 const DIRECTIVE_TYPES = [
-  ["recommendation", "Recommendation"],
-  ["question", "Question"],
-  ["clip-script", "Clip script"],
-  ["long-video-proposal", "Long video"],
-  ["publish-approval", "Publish approval"],
-  ["budget-request", "Budget request"],
-  ["plan-proposal", "Plan proposal"],
+  ["recommendation", "Proposta"],
+  ["question", "Domanda"],
+  ["clip-script", "Script clip"],
+  ["long-video-proposal", "Video lungo"],
+  ["publish-approval", "Approvazione per pubblicare"],
+  ["budget-request", "Richiesta di budget"],
+  ["plan-proposal", "Piano"],
 ] as const;
+
+const PRIORITY_LABEL: Record<"Low" | "Normal" | "Urgent", string> = { Low: "Bassa", Normal: "Normale", Urgent: "Urgente" };
 
 
 
@@ -98,7 +112,16 @@ function previewKind(asset: MediaAsset): "image" | "video" | null {
   return null;
 }
 
-export default function ErnestoOperationsBoard() {
+/**
+ * `others` is what the page offers beside the directive (starting a run); it
+ * sits, with the asset wall, under "Altri modi di avviare". The page may keep
+ * that disclosure open while a new run is being written.
+ */
+export default function ErnestoOperationsBoard({ others, othersOpen, onOthersToggle }: {
+  others?: ReactNode;
+  othersOpen?: boolean;
+  onOthersToggle?: (open: boolean) => void;
+}) {
   const [data, setData] = useState<OperationsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -124,11 +147,11 @@ export default function ErnestoOperationsBoard() {
     setLoading(true);
     try {
       const response = await fetch("/api/ernesto/operations", { cache: "no-store" });
-      if (!response.ok) throw new Error("Unable to read operational state");
+      if (!response.ok) throw new Error("Non riesco a leggere lo stato operativo.");
       setData((await response.json()) as OperationsData);
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to read operational state");
+      setError(err instanceof Error ? err.message : "Non riesco a leggere lo stato operativo.");
     } finally {
       setLoading(false);
     }
@@ -173,13 +196,13 @@ export default function ErnestoOperationsBoard() {
         }),
       });
       const result = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(result.error ?? "Unable to file directive");
-      setQuickNotice("Registrata sul Desk come Pending — la sigilli nel Cancello.");
+      if (!response.ok) throw new Error(result.error ?? "Non riesco a registrare la direttiva.");
+      setQuickNotice("Registrata sul Desk, in attesa. La decidi a Il Cancello.");
       setQuickTitle("");
       setQuickText("");
       await load();
     } catch (err) {
-      setQuickNotice(err instanceof Error ? err.message : "Unable to file directive");
+      setQuickNotice(err instanceof Error ? err.message : "Non riesco a registrare la direttiva.");
     } finally {
       setQuickSending(false);
     }
@@ -203,374 +226,347 @@ export default function ErnestoOperationsBoard() {
         }),
       });
       const result = (await response.json()) as { error?: string; rowId?: string };
-      if (!response.ok) throw new Error(result.error ?? "Unable to file directive");
+      if (!response.ok) throw new Error(result.error ?? "Non riesco a registrare la direttiva.");
       setNotice(
-        "Direttiva registrata sul Desk come Pending. Ora aspetta il tuo sigillo nel Cancello."
+        "Direttiva registrata sul Desk, in attesa. Ora tocca a te: la decidi a Il Cancello."
       );
       setTitle("");
       setInstruction("");
       setSelectedAssetIds([]);
       await load();
     } catch (err) {
-      setNotice(err instanceof Error ? err.message : "Unable to file directive");
+      setNotice(err instanceof Error ? err.message : "Non riesco a registrare la direttiva.");
     } finally {
       setSending(false);
     }
   }
 
   return (
-    <section className="mb-6 border-t border-plate-rule pt-5">
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="column-label">Operations wall</div>
-          <h2 className="mt-1 font-serif text-[24px] font-bold text-plate-foreground-strong">
-            Quello che la casa ha prodotto, quello che le chiedi ora.
-          </h2>
-        </div>
-        <button type="button" onClick={() => void load()} className="act-quiet" disabled={loading}>
-          Rileggi
-        </button>
-      </div>
-
+    <section className="mb-6">
       {error && (
-        <div className="mb-4 border border-seal px-4 py-3 text-sm text-seal-bright">{error}</div>
+        <div className="notice mb-4" role="alert">{error}</div>
       )}
       {data?.errors.length ? (
-        <div className="mb-4 border border-sepia px-4 py-3 text-sm text-sepia">
+        <div className="notice mb-4">
           Una fonte non risponde: {data.errors.join(" | ")}
         </div>
       ) : null}
 
-      <div>
-        <form
-          onSubmit={sendDirective}
-          className="paper border border-paper-edge p-5 text-paper-foreground"
-        >
-          <div className="mb-4 flex items-baseline justify-between gap-3">
-            <div>
-              <div className="column-label column-label-paper">Bidirectional control</div>
-              <h3 className="mt-1 text-base font-bold">Nuova direttiva</h3>
-            </div>
-            <StatusBadge tone="warning" label="Pending until sealed" />
-          </div>
-          <div className="grid grid-cols-3 gap-3 max-sm:grid-cols-1">
-            <label className="text-xs font-semibold">
-              Agente
-              <select
-                value={agent}
-                onChange={(event) => setAgent(event.target.value)}
-                className="mt-1 w-full border border-paper-edge bg-paper px-2.5 py-2 text-sm font-normal"
-              >
-                {AGENTS.map((entry) => (
-                  <option key={entry}>{entry}</option>
-                ))}
-              </select>
-            </label>
-            <label className="text-xs font-semibold">
-              Tipo
-              <select
-                value={type}
-                onChange={(event) => setType(event.target.value as typeof type)}
-                className="mt-1 w-full border border-paper-edge bg-paper px-2.5 py-2 text-sm font-normal"
-              >
-                {DIRECTIVE_TYPES.map(([value, label]) => (
-                  <option value={value} key={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-xs font-semibold">
-              Priorita
-              <select
-                value={priority}
-                onChange={(event) => setPriority(event.target.value as typeof priority)}
-                className="mt-1 w-full border border-paper-edge bg-paper px-2.5 py-2 text-sm font-normal"
-              >
-                <option value="Low">Low</option>
-                <option value="Normal">Normal</option>
-                <option value="Urgent">Urgent</option>
-              </select>
-            </label>
-          </div>
-          <label className="mt-3 block text-xs font-semibold">
-            Titolo operativo
-            <input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              required
-              maxLength={190}
-              placeholder="Es. Ricontrolla il cut di vasectomy reversal"
-              className="mt-1 w-full border border-paper-edge bg-paper px-3 py-2.5 text-sm font-normal outline-none focus:border-engraving"
-            />
-          </label>
-          <label className="mt-3 block text-xs font-semibold">
-            Direttiva precisa
-            <textarea
-              value={instruction}
-              onChange={(event) => setInstruction(event.target.value)}
-              required
-              rows={5}
-              placeholder="Obiettivo, vincoli, esito che vuoi vedere e cosa non deve fare."
-              className="mt-1 w-full resize-y border border-paper-edge bg-paper px-3 py-2.5 text-sm font-normal outline-none focus:border-engraving"
-            />
-          </label>
-          <div className="mt-3 flex items-center justify-between gap-3">
-            <span className="text-xs text-paper-foreground-soft">
-              {selectedAssetIds.length
-                ? `${selectedAssetIds.length} asset collegati`
-                : "Collega asset dalla parete a destra"}
-            </span>
-            <button
-              type="submit"
-              disabled={sending || !title.trim() || !instruction.trim()}
-              className="act-seal"
-            >
-              {sending ? "Registro..." : "Invia al Desk"}
-            </button>
-          </div>
-          {notice && (
-            <p className="mt-3 border-t border-paper-edge pt-3 text-xs text-paper-foreground-soft">
-              {notice}
-            </p>
-          )}
-        </form>
-
-      </div>
-
-      <section className="mt-4 paper border border-paper-edge p-5 text-paper-foreground">
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+      {/* The one main way in: give the agents a direction. */}
+      <form onSubmit={sendDirective} className="field-rose p-5 max-sm:p-4" aria-labelledby="directive-title">
+        <h2 id="directive-title" className="document-title text-[1.75rem]">Dai una direzione</h2>
+        <p className="mt-2 max-w-[42rem]">
+          Sul Desk resta in attesa finché non la decidi tu a{" "}
+          <Link href="/review" className="underline">Il Cancello</Link>.
+        </p>
+        <div className="mt-5 grid max-w-3xl grid-cols-3 gap-3 max-sm:grid-cols-1">
           <div>
-            <div className="column-label column-label-paper">Media assets</div>
-            <h3 className="mt-1 text-base font-bold">Asset wall</h3>
-            <p className="mt-1 text-xs text-paper-foreground-soft">
-              Apri, guarda e collega gli asset direttamente alla direttiva.
-            </p>
+            <label htmlFor="directive-agent" className="label">Agente</label>
+            <select
+              id="directive-agent"
+              value={agent}
+              onChange={(event) => setAgent(event.target.value)}
+              className="field mt-1.5"
+            >
+              {AGENTS.map((entry) => (
+                <option key={entry} value={entry}>{AGENT_LABEL[entry] ?? entry}</option>
+              ))}
+            </select>
           </div>
+          <div>
+            <label htmlFor="directive-type" className="label">Tipo</label>
+            <select
+              id="directive-type"
+              value={type}
+              onChange={(event) => setType(event.target.value as typeof type)}
+              className="field mt-1.5"
+            >
+              {DIRECTIVE_TYPES.map(([value, label]) => (
+                <option value={value} key={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="directive-priority" className="label">Priorità</label>
+            <select
+              id="directive-priority"
+              value={priority}
+              onChange={(event) => setPriority(event.target.value as typeof priority)}
+              className="field mt-1.5"
+            >
+              {(["Low", "Normal", "Urgent"] as const).map((value) => (
+                <option key={value} value={value}>{PRIORITY_LABEL[value]}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div className="mt-4 max-w-3xl">
+          <label htmlFor="directive-title-input" className="label">Titolo</label>
           <input
-            value={assetFilter}
-            onChange={(event) => setAssetFilter(event.target.value)}
-            placeholder="Filtra asset"
-            className="border border-paper-edge bg-paper px-3 py-2 text-sm outline-none focus:border-engraving"
+            id="directive-title-input"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            required
+            maxLength={190}
+            placeholder="Es. Ricontrolla il montaggio di vasectomy reversal"
+            className="field mt-1.5"
           />
         </div>
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3">
-          {visibleAssets.map((asset) => {
-            const kind = previewKind(asset);
-            const selected = selectedAsset?.id === asset.id;
-            const linked = selectedAssetIds.includes(asset.id);
-            return (
-              <article
-                key={asset.id}
-                className={`min-w-0 border ${selected ? "border-engraving" : "border-paper-edge"} bg-paper-shade`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setSelectedAsset(asset)}
-                  className="block w-full text-left"
-                >
-                  <div className="aspect-[4/3] overflow-hidden border-b border-paper-edge bg-plate-raised">
-                    {asset.fileLocation && kind === "image" && (
-                      <img
-                        src={asset.fileLocation}
-                        alt={asset.title}
-                        loading="lazy"
-                        className="h-full w-full object-cover"
-                      />
-                    )}
-                    {asset.fileLocation && kind === "video" && (
-                      <video
-                        src={asset.fileLocation}
-                        muted
-                        preload="metadata"
-                        className="h-full w-full object-cover"
-                      />
-                    )}
-                    {(!asset.fileLocation || !kind) && (
-                      <div className="flex h-full items-center justify-center px-3 text-center text-xs text-plate-foreground-soft">
-                        Preview non disponibile
-                      </div>
-                    )}
-                  </div>
-                  <div className="p-2.5">
-                    <div className="line-clamp-2 text-xs font-semibold">
-                      {asset.title || "Untitled asset"}
-                    </div>
-                    <div className="mt-1 text-[10px] text-paper-foreground-soft">
-                      {[asset.assetType, asset.format, asset.status].filter(Boolean).join(" | ") ||
-                        "Media asset"}
-                    </div>
-                  </div>
-                </button>
-                {/* The card's own menu — every act happens here, at this level. */}
-                <div className="flex items-center gap-2 border-t border-paper-edge px-2.5 py-2 text-[11px]">
-                  <label className="flex cursor-pointer items-center gap-1.5 text-paper-foreground-soft">
-                    <input type="checkbox" checked={linked} onChange={() => toggleAsset(asset.id)} /> Collega
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuickAsset(asset);
-                      setQuickNotice(null);
-                    }}
-                    className="ml-auto font-semibold text-engraving-ink hover:underline"
-                  >
-                    Direttiva
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-          {!loading && visibleAssets.length === 0 && (
-            <p className="col-span-full py-8 text-center text-sm text-paper-foreground-soft">
-              Nessun asset corrisponde al filtro.
-            </p>
-          )}
+        <div className="mt-4 max-w-3xl">
+          <label htmlFor="directive-text" className="label">Cosa vuoi, con precisione</label>
+          <textarea
+            id="directive-text"
+            value={instruction}
+            onChange={(event) => setInstruction(event.target.value)}
+            required
+            rows={5}
+            placeholder="Obiettivo, vincoli, risultato che vuoi vedere e cosa non deve fare."
+            className="field mt-1.5 resize-y"
+          />
         </div>
-      </section>
+        <div className="mt-4 flex max-w-3xl flex-wrap items-center justify-between gap-3">
+          <span>
+            {selectedAssetIds.length
+              ? `${selectedAssetIds.length} asset collegati`
+              : "Per collegare degli asset apri «Altri modi di avviare»."}
+          </span>
+          <button
+            type="submit"
+            disabled={sending || !title.trim() || !instruction.trim()}
+            className="act-primary"
+          >
+            {sending ? "Registro…" : "Invia al Desk"}
+          </button>
+        </div>
+        {notice && (
+          <p className="notice notice-ok mt-4 max-w-3xl" role="status">
+            {notice}
+          </p>
+        )}
+      </form>
 
       {/* The directives already in the house are decided at Il Cancello and
           counted once, in the house state — this room does not re-render the
           queue. */}
-      <p className="mt-4 border-t border-plate-rule pt-3 text-[12px] text-plate-foreground-soft">
+      <p className="mt-4 text-soft">
         Le direttive già depositate si decidono e si seguono a{" "}
-        <Link href="/review" className="font-semibold text-engraving-ink hover:underline">
+        <Link href="/review" className="underline">
           Il Cancello
         </Link>
-        ; quel che è successo stanotte si legge nell’Atrio.
+        ; quel che è successo stanotte si legge in <Link href="/#stanotte" className="underline">Oggi</Link>.
       </p>
+
+      <details
+        className="mt-6 border-t border-line"
+        open={othersOpen}
+        onToggle={onOthersToggle ? (event) => onOthersToggle(event.currentTarget.open) : undefined}
+      >
+        <summary className="flex min-h-12 cursor-pointer items-center text-[1.125rem] font-semibold">Altri modi di avviare</summary>
+        <div className="space-y-8 pb-2 pt-3">
+          {others}
+
+          <section aria-labelledby="asset-wall-title">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h3 id="asset-wall-title" className="text-[1.25rem] font-bold">Parete degli asset</h3>
+                <p className="mt-1 text-soft">
+                  Apri, guarda e collega gli asset direttamente alla direttiva.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-end gap-3">
+                <div>
+                  <label htmlFor="asset-filter" className="label">Filtra gli asset</label>
+                  <input
+                    id="asset-filter"
+                    value={assetFilter}
+                    onChange={(event) => setAssetFilter(event.target.value)}
+                    placeholder="Titolo, tipo, roll"
+                    className="field mt-1.5"
+                  />
+                </div>
+                <button type="button" onClick={() => void load()} className="act-quiet" disabled={loading}>
+                  Rileggi
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">
+              {visibleAssets.map((asset) => {
+                const kind = previewKind(asset);
+                const linked = selectedAssetIds.includes(asset.id);
+                return (
+                  <article
+                    key={asset.id}
+                    className={`min-w-0 ${linked ? "field-mint" : "field-stone"}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAsset(asset)}
+                      className="block w-full text-left"
+                    >
+                      <div className="aspect-[4/3] overflow-hidden bg-neutral">
+                        {asset.fileLocation && kind === "image" && (
+                          <img
+                            src={asset.fileLocation}
+                            alt={asset.title}
+                            loading="lazy"
+                            className="h-full w-full object-cover"
+                          />
+                        )}
+                        {asset.fileLocation && kind === "video" && (
+                          <video
+                            src={asset.fileLocation}
+                            muted
+                            preload="metadata"
+                            className="h-full w-full object-cover"
+                          />
+                        )}
+                        {(!asset.fileLocation || !kind) && (
+                          <div className="flex h-full items-center justify-center px-3 text-center text-soft">
+                            Anteprima non disponibile
+                          </div>
+                        )}
+                      </div>
+                      <div className="p-3">
+                        <div className="line-clamp-2 font-semibold">
+                          {asset.title || "Asset senza titolo"}
+                        </div>
+                        <div className="mt-1 text-soft">
+                          {[asset.assetType, asset.format, asset.status].filter(Boolean).join(" | ") ||
+                            "Asset"}
+                        </div>
+                      </div>
+                    </button>
+                    {/* The card's own menu — every act happens here, at this level. */}
+                    <div className="flex items-center gap-2 border-t border-line px-3">
+                      <label className="flex min-h-11 cursor-pointer items-center gap-2">
+                        <input type="checkbox" checked={linked} onChange={() => toggleAsset(asset.id)} /> Collega
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickAsset(asset);
+                          setQuickNotice(null);
+                        }}
+                        className="act-text ml-auto"
+                      >
+                        Direttiva
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+              {!loading && visibleAssets.length === 0 && (
+                <p className="col-span-full py-8 text-center text-soft">
+                  Nessun asset corrisponde al filtro.
+                </p>
+              )}
+            </div>
+          </section>
+        </div>
+      </details>
 
       {/* Quick directive: opened from an asset card, filed without leaving it. */}
       {quickAsset && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-plate/90 p-4"
-          onClick={() => setQuickAsset(null)}
-        >
-          <form
-            onSubmit={sendQuickDirective}
-            className="w-full max-w-lg border border-paper-edge bg-paper p-5 text-paper-foreground"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mb-3 flex items-start justify-between gap-3">
-              <div>
-                <div className="column-label column-label-paper">Direttiva su questo asset</div>
-                <h3 className="mt-1 text-base font-bold line-clamp-1">{quickAsset.title || "Asset"}</h3>
-              </div>
-              <button type="button" className="act-quiet" onClick={() => setQuickAsset(null)}>
-                Chiudi
-              </button>
-            </div>
-            <label className="block text-xs font-semibold">
-              Agente
+        <Sheet title="Direttiva su questo asset" lead={<p className="line-clamp-2">{quickAsset.title || "Asset"}</p>} onClose={() => setQuickAsset(null)}>
+          <form onSubmit={sendQuickDirective} className="space-y-4">
+            <div>
+              <label htmlFor="quick-agent" className="label">Agente</label>
               <select
+                id="quick-agent"
                 value={quickAgent}
                 onChange={(event) => setQuickAgent(event.target.value)}
-                className="mt-1 w-full border border-paper-edge bg-paper px-2.5 py-2 text-sm font-normal"
+                className="field mt-1.5"
               >
                 {AGENTS.map((entry) => (
-                  <option key={entry}>{entry}</option>
+                  <option key={entry} value={entry}>{AGENT_LABEL[entry] ?? entry}</option>
                 ))}
               </select>
-            </label>
-            <label className="mt-3 block text-xs font-semibold">
-              Titolo
+            </div>
+            <div>
+              <label htmlFor="quick-title" className="label">Titolo</label>
               <input
+                id="quick-title"
                 value={quickTitle}
                 onChange={(event) => setQuickTitle(event.target.value)}
                 required
                 maxLength={190}
-                className="mt-1 w-full border border-paper-edge bg-paper px-3 py-2.5 text-sm font-normal outline-none focus:border-engraving"
+                className="field mt-1.5"
               />
-            </label>
-            <label className="mt-3 block text-xs font-semibold">
-              Cosa va fatto
+            </div>
+            <div>
+              <label htmlFor="quick-text" className="label">Cosa va fatto</label>
               <textarea
+                id="quick-text"
                 value={quickText}
                 onChange={(event) => setQuickText(event.target.value)}
                 required
                 rows={4}
-                className="mt-1 w-full resize-y border border-paper-edge bg-paper px-3 py-2.5 text-sm font-normal outline-none focus:border-engraving"
+                className="field mt-1.5 resize-y"
               />
-            </label>
-            <div className="mt-3 flex items-center justify-between gap-3">
-              <span className="text-xs text-paper-foreground-soft">Asset collegato automaticamente</span>
+            </div>
+            <p className="text-soft">Asset collegato in automatico.</p>
+            <div className="grid gap-2">
               <button
                 type="submit"
                 disabled={quickSending || !quickTitle.trim() || !quickText.trim()}
-                className="act-seal"
+                className="act-primary"
               >
                 {quickSending ? "Registro…" : "Invia al Desk"}
               </button>
-            </div>
-            {quickNotice && (
-              <p className="mt-3 border-t border-paper-edge pt-3 text-xs text-paper-foreground-soft">{quickNotice}</p>
-            )}
-          </form>
-        </div>
-      )}
-
-      {selectedAsset && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-plate/90 p-4"
-          onClick={() => setSelectedAsset(null)}
-        >
-          <div
-            className="max-h-[90vh] w-full max-w-5xl overflow-y-auto border border-paper-edge bg-paper p-4 text-paper-foreground"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mb-3 flex items-start justify-between gap-4">
-              <div>
-                <h3 className="text-base font-bold">{selectedAsset.title}</h3>
-                <p className="mt-1 text-xs text-paper-foreground-soft">
-                  {[
-                    selectedAsset.assetType,
-                    selectedAsset.format,
-                    selectedAsset.roll,
-                    selectedAsset.sourceSkill,
-                  ]
-                    .filter(Boolean)
-                    .join(" | ")}
-                </p>
-              </div>
-              <button type="button" className="act-quiet" onClick={() => setSelectedAsset(null)}>
+              <button type="button" className="act-text" onClick={() => setQuickAsset(null)}>
                 Chiudi
               </button>
             </div>
-            {selectedAsset.fileLocation && previewKind(selectedAsset) === "image" && (
-              <img
-                src={selectedAsset.fileLocation}
-                alt={selectedAsset.title}
-                className="mx-auto max-h-[68vh] w-auto max-w-full object-contain"
-              />
+            {quickNotice && (
+              <p className="notice notice-ok" role="status">{quickNotice}</p>
             )}
-            {selectedAsset.fileLocation && previewKind(selectedAsset) === "video" && (
-              <video
-                src={selectedAsset.fileLocation}
-                controls
-                autoPlay
-                className="mx-auto max-h-[68vh] max-w-full"
-              />
-            )}
+          </form>
+        </Sheet>
+      )}
+
+      {selectedAsset && (
+        <Sheet
+          title={selectedAsset.title || "Asset"}
+          lead={<p className="text-soft">{[selectedAsset.assetType, selectedAsset.format, selectedAsset.roll, selectedAsset.sourceSkill].filter(Boolean).join(" | ")}</p>}
+          onClose={() => setSelectedAsset(null)}
+        >
+          {selectedAsset.fileLocation && previewKind(selectedAsset) === "image" && (
+            <img
+              src={selectedAsset.fileLocation}
+              alt={selectedAsset.title}
+              className="mx-auto max-h-[60vh] w-auto max-w-full object-contain"
+            />
+          )}
+          {selectedAsset.fileLocation && previewKind(selectedAsset) === "video" && (
+            <video
+              src={selectedAsset.fileLocation}
+              controls
+              autoPlay
+              className="mx-auto max-h-[60vh] max-w-full"
+            />
+          )}
+          <div className="mt-4 grid gap-2">
             {selectedAsset.fileLocation ? (
               <a
                 href={selectedAsset.fileLocation}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-3 inline-block text-xs font-semibold text-engraving-ink hover:underline"
+                className="act-outline"
               >
-                Apri asset originale
+                Apri l’asset originale
               </a>
             ) : (
-              <p className="text-sm text-paper-foreground-soft">
-                Questo asset non ha una posizione file visualizzabile.
+              <p className="text-soft">
+                Questo asset non ha una posizione file da mostrare.
               </p>
             )}
+            <button type="button" className="act-text" onClick={() => setSelectedAsset(null)}>
+              Chiudi
+            </button>
           </div>
-        </div>
+        </Sheet>
       )}
     </section>
   );

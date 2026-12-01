@@ -8,7 +8,7 @@ import { RunConversation, isConversationRow } from "../../components/RunConversa
 import MarkdownBlock from "../../components/MarkdownBlock";
 import MorningBrief from "../../components/MorningBrief";
 import WeeklyCronReport from "../../components/WeeklyCronReport";
-import StatusBadge from "../../components/StatusBadge";
+import { PageHead } from "../../components/Ui";
 import type { Proposal, RunEvent } from "../../lib/runner/types";
 
 /**
@@ -20,7 +20,7 @@ import type { Proposal, RunEvent } from "../../lib/runner/types";
 
 const SKILLS = [
     { id: "ggomed-page-writer-v2", label: "Pagine sito (page-writer)" },
-    { id: "samantha-social-groupie", label: "Social captions (Samantha)" },
+    { id: "samantha-social-groupie", label: "Testi social (Samantha)" },
 ] as const;
 
 interface RunMetaLite {
@@ -39,12 +39,13 @@ interface RunMetaLite {
 interface LogRow { key: number; kind: "text" | "tool" | "status" | "jj"; text: string }
 interface VerdictRow { critic: string; verdict: string }
 
-const STATUS_LABEL: Record<string, { label: string; tone: "success" | "info" | "warning" | "danger" | "secondary" }> = {
-    "running": { label: "In corso", tone: "info" },
-    "awaiting-jj": { label: "Aspetta te", tone: "warning" },
-    "done": { label: "Completo", tone: "success" },
-    "error": { label: "Errore", tone: "danger" },
-    "archived": { label: "Archiviato", tone: "secondary" },
+// Colour never carries a state alone: each one is also a word.
+const STATUS_LABEL: Record<string, { label: string; className: string }> = {
+    "running": { label: "In corso", className: "font-semibold" },
+    "awaiting-jj": { label: "Aspetta te", className: "field-sun px-2 py-0.5 font-semibold" },
+    "done": { label: "Completo", className: "font-semibold text-leaf" },
+    "error": { label: "Errore", className: "font-semibold text-alarm" },
+    "archived": { label: "Archiviato", className: "text-soft" },
 };
 
 export default function CasaDiErnestoPage() {
@@ -57,6 +58,8 @@ export default function CasaDiErnestoPage() {
     const [model, setModel] = useState("claude-opus-4-8");
     const [skill, setSkill] = useState<string>(SKILLS[0].id);
     const [streaming, setStreaming] = useState(false);
+    // "Altri modi di avviare" is closed by default; a prefilled brief opens it.
+    const [othersOpen, setOthersOpen] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const abortRef = useRef<AbortController | null>(null);
     const keyRef = useRef(0);
@@ -85,7 +88,7 @@ export default function CasaDiErnestoPage() {
                 setVerdicts((v) => [...v.filter((x) => x.critic !== ev.critic), { critic: ev.critic, verdict: ev.verdict }]);
                 pushLog("status", `Verdetto di ${ev.critic === "tatiana" ? "Tatiana" : "Aspasia"} ricevuto`);
                 break;
-            case "proposal.presented": pushLog("status", "Proposta presentata — leggi il pannello e rispondi"); break;
+            case "proposal.presented": pushLog("status", "Proposta presentata: leggi il pannello e rispondi"); break;
             case "jj.asked": pushLog("status", `❓ ${ev.question}`); break;
             case "draft.created": pushLog("status", `Bozza creata: ${ev.title}`); break;
             case "run.paused": break;
@@ -135,6 +138,7 @@ export default function CasaDiErnestoPage() {
         }
         if (briefParam) {
             setInput(briefParam);
+            setOthersOpen(true);
             window.history.replaceState({}, "", "/casa-di-ernesto");
         }
     }, [openRun]);
@@ -234,73 +238,147 @@ export default function CasaDiErnestoPage() {
     const canChat = !!activeId && !streaming && meta?.status !== "archived";
     const showApprove = !!meta?.proposal && !meta?.proposalApproved && meta?.status === "awaiting-jj" && !streaming;
 
-    return (
-        <>
-            <div className="room-ernesto p-6 max-lg:p-3 grid grid-cols-[280px_1fr] max-lg:grid-cols-1 gap-6">
-                {/* ── Run history (persistent until archived) ── */}
-                <aside>
-                    <h2 className="column-label mb-3">Run</h2>
-                    <button
-                        onClick={() => { setActiveId(null); setMeta(null); setLog([]); setVerdicts([]); setError(null); }}
-                        className="act-quiet w-full mb-3"
-                    >
-                        + Nuovo run
+    // The writing box is used twice: inside "Altri modi di avviare" to start a
+    // new run, and in the conversation to answer the run that is open.
+    const composer = (
+        <div className="space-y-4">
+            <div>
+                <label htmlFor="run-input" className="label">{activeId ? "Rispondi" : "Brief del run"}</label>
+                <textarea
+                    id="run-input"
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    disabled={streaming}
+                    rows={3}
+                    placeholder={activeId
+                        ? "Rispondi, chiedi modifiche, dai indicazioni…"
+                        : "Es. \"Pagina dedicata ai LUTS da collo vescicale + BNI, pubblico UK, con quiz di autovalutazione e diagramma anatomico.\""}
+                    className="field mt-1.5"
+                />
+            </div>
+            {!activeId && (
+                <div className="grid max-w-2xl grid-cols-2 gap-3 max-sm:grid-cols-1">
+                    <div>
+                        <label htmlFor="run-skill" className="label">Cosa produce</label>
+                        <select
+                            id="run-skill"
+                            value={skill}
+                            onChange={(e) => setSkill(e.target.value)}
+                            disabled={streaming}
+                            className="field mt-1.5"
+                            title="Cosa produce il run"
+                        >
+                            {SKILLS.map((s) => (
+                                <option key={s.id} value={s.id}>{s.label}</option>
+                            ))}
+                        </select>
+                    </div>
+                    <div>
+                        <label htmlFor="run-model" className="label">Modello</label>
+                        <select
+                            id="run-model"
+                            value={model}
+                            onChange={(e) => setModel(e.target.value)}
+                            disabled={streaming}
+                            className="field mt-1.5"
+                            title="Modello del run: Sonnet 5 costa circa il 60% in meno"
+                        >
+                            <option value="claude-opus-4-8">Opus 4.8: qualità massima</option>
+                            <option value="claude-sonnet-5">Sonnet 5: più economico</option>
+                        </select>
+                    </div>
+                </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+                <button
+                    onClick={() => (activeId ? void reply(false) : void startRun())}
+                    disabled={streaming || !input.trim()}
+                    className={activeId ? "act-primary" : "act-outline"}>
+                    {streaming ? "…" : activeId ? "Invia" : "Avvia il run"}
+                </button>
+                {streaming && (
+                    <button onClick={() => abortRef.current?.abort()} className="act-outline">
+                        Ferma
                     </button>
-                    <ul className="space-y-2">
+                )}
+            </div>
+        </div>
+    );
+
+    const newRunReset = () => { setActiveId(null); setMeta(null); setLog([]); setVerdicts([]); setError(null); setOthersOpen(true); };
+
+    return (
+        <div className="pb-12">
+            <PageHead
+                title="Gli agenti"
+                lead="Qui distribuisci il lavoro agli agenti. Il percorso: brief, ricerca, proposta, la tua approvazione, bozze, critici, Il Cancello."
+            />
+            <div className="grid grid-cols-[280px_1fr] gap-8 px-10 max-lg:grid-cols-1 max-sm:px-5">
+                {/* ── Run history (persistent until archived) ── */}
+                <aside className="max-lg:order-2">
+                    <h2 className="mb-2 text-[1.25rem] font-bold">Run recenti</h2>
+                    <ul>
                         {runs.map((r) => {
                             const s = STATUS_LABEL[r.status] ?? STATUS_LABEL["running"];
                             return (
                                 <li key={r.runId}
-                                    className={`paper p-3 border cursor-pointer text-paper-foreground ${activeId === r.runId ? "border-engraving-ink bg-[var(--engraving-wash)]" : "border-paper-edge hover:border-engraving"}`}
+                                    className={`cursor-pointer border-t border-line py-3 ${activeId === r.runId ? "field-stone px-3" : ""}`}
                                     onClick={() => void openRun(r.runId)}>
-                                    <div className="text-xs font-medium line-clamp-2">{r.title}</div>
-                                    <div className="flex items-center justify-between mt-1.5">
-                                        <StatusBadge tone={s.tone} label={s.label} />
+                                    <div className="line-clamp-2 font-medium">{r.title}</div>
+                                    <div className="mt-1.5 flex items-center justify-between gap-2">
+                                        <span className={s.className}>{s.label}</span>
                                         {r.status !== "archived" && (
                                             <button onClick={(e) => { e.stopPropagation(); void archive(r.runId); }}
-                                                className="text-[10px] text-subtle hover:text-engraving-ink">archivia</button>
+                                                className="act-text">archivia</button>
                                         )}
                                     </div>
                                 </li>
                             );
                         })}
-                        {runs.length === 0 && <li className="text-xs text-paper-foreground-soft">Nessun run ancora.</li>}
+                        {runs.length === 0 && <li className="border-t border-line py-3 text-soft">Nessun run ancora.</li>}
                     </ul>
                 </aside>
 
-                {/* ── Active run ── */}
+                {/* ── Directive first, then the active run ── */}
                 <main className="min-w-0">
-                    <header className="mb-4">
-                        <p className="column-label">La Casa di Ernesto · gli agenti</p>
-                        <h1 className="document-title mt-1.5 text-[30px] text-plate-foreground-strong max-sm:text-[24px]">Gli agenti</h1>
-                        <p className="mt-2 max-w-[38rem] text-[13px] leading-relaxed text-plate-foreground-soft">
-                            Operazioni, direttive e conversazioni: qui distribuisci il lavoro che Ernesto registra nelle sue fonti.
-                            Brief → ricerca → <strong>proposta</strong> → tua approvazione → bozze → critici → Cancello.
-                        </p>
-                    </header>
-
                     <MorningBrief />
 
-                    <ErnestoOperationsBoard />
+                    <ErnestoOperationsBoard
+                        othersOpen={othersOpen}
+                        onOthersToggle={setOthersOpen}
+                        others={activeId ? (
+                            <div>
+                                <h3 className="text-[1.25rem] font-bold">Un nuovo run</h3>
+                                <p className="mt-1 text-soft">Chiude il run aperto e ti lascia scrivere un brief nuovo.</p>
+                                <button type="button" onClick={newRunReset} className="act-outline mt-3">Nuovo run</button>
+                            </div>
+                        ) : (
+                            <div>
+                                <h3 className="text-[1.25rem] font-bold">Avvia un run</h3>
+                                <p className="mb-3 mt-1 text-soft">Scrivi un brief: l&apos;agente fa la ricerca e torna con una proposta.</p>
+                                {composer}
+                            </div>
+                        )}
+                    />
 
-                    {error && <div className="mb-4 border border-seal px-4 py-3 text-[13px] text-seal-bright">
+                    {error && <div className="notice mb-4" role="alert">
                         <p>Il passaggio richiesto non è stato completato. Prima di proseguire, occorre verificare il problema segnalato.</p>
-                        <details className="mt-2"><summary className="cursor-pointer">Dettaglio del problema</summary><p className="mt-2 whitespace-pre-wrap break-words">{error}</p></details>
+                        <details className="mt-2"><summary className="flex min-h-11 cursor-pointer items-center">Dettaglio del problema</summary><p className="mt-2 whitespace-pre-wrap break-words">{error}</p></details>
                     </div>}
 
                     {/* Usage / cost strip */}
                     {meta?.usage && (
-                        <div className="mb-4 grid grid-cols-5 max-lg:grid-cols-2 gap-2">
+                        <div className="mb-6 grid grid-cols-5 gap-3 max-lg:grid-cols-2">
                             {[
                                 { label: "Da cache (0.1×)", value: meta.usage.cacheReadTokens.toLocaleString() },
                                 { label: "Scritti in cache", value: meta.usage.cacheWriteTokens.toLocaleString() },
                                 { label: "Input pieno", value: meta.usage.inputTokens.toLocaleString() },
                                 { label: "Output", value: meta.usage.outputTokens.toLocaleString() },
-                                { label: "Stima costo", value: `$${meta.usage.estCostUsd.toFixed(2)}` },
+                                { label: "Costo stimato", value: `$${meta.usage.estCostUsd.toFixed(2)}` },
                             ].map((s) => (
-                                <div key={s.label} className="paper border border-paper-edge text-paper-foreground px-3 py-2">
-                                    <div className="text-sm font-bold">{s.value}</div>
-                                    <div className="text-[10px] uppercase tracking-widest text-paper-foreground-soft">{s.label}</div>
+                                <div key={s.label} className="field-stone px-3 py-2">
+                                    <div className="font-bold">{s.value}</div>
+                                    <div className="text-soft">{s.label}</div>
                                 </div>
                             ))}
                         </div>
@@ -308,35 +386,35 @@ export default function CasaDiErnestoPage() {
 
                     {/* Proposal panel */}
                     {meta?.proposal && (
-                        <section className="paper border-2 border-engraving p-5 mb-4 text-paper-foreground">
-                            <div className="flex items-center justify-between mb-3">
-                                <h2 className="text-base font-bold">Proposta{meta.proposalApproved ? " (approvata)" : " — in attesa del tuo verdetto"}</h2>
+                        <section className="mb-6 border-t border-line pt-6">
+                            <div className={`mb-4 flex flex-wrap items-center justify-between gap-3 ${showApprove ? "field-sun px-4 py-3" : ""}`}>
+                                <h2 className="text-[1.25rem] font-bold">{meta.proposalApproved ? "Proposta (approvata)" : "Proposta: aspetta il tuo verdetto"}</h2>
                                 {showApprove && (
                                     <button onClick={() => void reply(true)}
-                                        className="act-seal">
-                                        Approva → scrivi le bozze
+                                        className="act-primary">
+                                        Approva e scrivi le bozze
                                     </button>
                                 )}
                             </div>
-                            <div className="text-sm max-h-96 overflow-y-auto border border-border-soft  p-4 mb-4">
+                            <div className="mb-4 max-h-96 overflow-y-auto">
                                 <MarkdownBlock content={meta.proposal.proposalMarkdown} />
                             </div>
                             {meta.proposal.deliverables.length > 0 && (
                                 <div className="mb-4">
-                                    <h3 className="text-sm font-bold mb-2">Deliverables visivi</h3>
-                                    <ul className="space-y-2">
+                                    <h3 className="mb-2 font-bold">Deliverable visivi</h3>
+                                    <ul className="divide-y divide-line border-t border-line">
                                         {meta.proposal.deliverables.map((d, i) => (
-                                            <li key={i} className="p-3  bg-surface-muted/60 border border-border-soft">
-                                                <div className="flex items-center gap-2 flex-wrap">
-                                                    <StatusBadge tone={d.inPage ? "success" : "info"} label={d.inPage ? "la faccio io (svg in-page)" : d.kind} />
-                                                    <span className="text-sm font-medium">{d.title}</span>
+                                            <li key={i} className="py-3">
+                                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                                    <span className={`font-semibold ${d.inPage ? "text-leaf" : "text-soft"}`}>{d.inPage ? "la faccio io (svg in pagina)" : d.kind}</span>
+                                                    <span className="font-medium">{d.title}</span>
                                                 </div>
-                                                <p className="text-xs text-paper-foreground-soft mt-1">{d.description}</p>
+                                                <p className="mt-1 text-soft">{d.description}</p>
                                                 {d.generationPrompt && (
                                                     <button
                                                         onClick={() => void navigator.clipboard.writeText(d.generationPrompt!)}
-                                                        className="mt-2 text-xs font-semibold text-engraving-ink hover:underline">
-                                                        Copia prompt per Higgsfield/Canva ⧉
+                                                        className="act-text mt-1">
+                                                        Copia il prompt per Higgsfield o Canva
                                                     </button>
                                                 )}
                                             </li>
@@ -346,12 +424,12 @@ export default function CasaDiErnestoPage() {
                             )}
                             {meta.proposal.interactiveSections.length > 0 && (
                                 <div>
-                                    <h3 className="text-sm font-bold mb-2">Sezioni interattive</h3>
+                                    <h3 className="mb-2 font-bold">Sezioni interattive</h3>
                                     <ul className="flex flex-wrap gap-2">
                                         {meta.proposal.interactiveSections.map((s, i) => (
-                                            <li key={i} className="px-3 py-2  bg-ggo-teal/10 border border-ggo-teal/30 text-xs">
+                                            <li key={i} className="field-mint px-3 py-2">
                                                 <span className="font-bold">{s.block}</span> · {s.title}
-                                                <span className="text-paper-foreground-soft"> — {s.note}</span>
+                                                <span className="text-soft">: {s.note}</span>
                                             </li>
                                         ))}
                                     </ul>
@@ -362,28 +440,28 @@ export default function CasaDiErnestoPage() {
 
                     {/* Drafts */}
                     {meta && meta.drafts.length > 0 && (
-                        <section className="paper border border-paper-edge p-5 text-paper-foreground mb-4">
-                            <div className="flex items-center justify-between gap-3 mb-3">
-                                <h2 className="text-base font-bold">Bozze in Sanity — verdetto nel Cancello</h2>
+                        <section className="mb-6 border-t border-line pt-6">
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                                <h2 className="text-[1.25rem] font-bold">Bozze in Sanity: le decidi a Il Cancello</h2>
                                 <Link
                                     href={`/review?run=${encodeURIComponent(meta.runId)}`}
-                                    className="text-xs font-semibold text-engraving-ink hover:underline shrink-0"
+                                    className="act-text shrink-0"
                                 >
-                                    Apri review interna
+                                    Apri la revisione interna
                                 </Link>
                             </div>
-                            <ul className="divide-y divide-paper-edge">
+                            <ul className="divide-y divide-line border-t border-line">
                                 {meta.drafts.map((d) => (
-                                    <li key={d.draftId} className="py-2.5 flex items-center justify-between gap-3">
+                                    <li key={d.draftId} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
                                         <div>
-                                            <div className="text-sm font-medium">{d.title}</div>
-                                            <div className="text-xs text-paper-foreground-soft">{d.docType}</div>
+                                            <div className="font-medium">{d.title}</div>
+                                            <div className="text-soft">{d.docType}</div>
                                         </div>
                                         <Link
                                             href={`/review?run=${encodeURIComponent(meta.runId)}`}
-                                            className="text-xs font-semibold text-engraving-ink hover:underline shrink-0"
+                                            className="act-text shrink-0"
                                         >
-                                            Decidi nel Cancello
+                                            Decidi a Il Cancello
                                         </Link>
                                     </li>
                                 ))}
@@ -393,22 +471,22 @@ export default function CasaDiErnestoPage() {
 
                     {/* Captions (Family B) */}
                     {meta && (meta.captions?.length ?? 0) > 0 && (
-                        <section className="paper border border-paper-edge p-5 text-paper-foreground mb-4">
-                            <div className="flex items-center justify-between gap-3 mb-3">
-                                <h2 className="text-base font-bold">Caption scritte sul Calendar — verdetto nel Cancello</h2>
+                        <section className="mb-6 border-t border-line pt-6">
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                                <h2 className="text-[1.25rem] font-bold">Didascalie scritte sul Calendar: le decidi a Il Cancello</h2>
                                 <Link
                                     href={`/review?run=${encodeURIComponent(meta.runId)}`}
-                                    className="text-xs font-semibold text-engraving-ink hover:underline shrink-0"
+                                    className="act-text shrink-0"
                                 >
-                                    Apri review interna
+                                    Apri la revisione interna
                                 </Link>
                             </div>
-                            <ul className="divide-y divide-paper-edge">
+                            <ul className="divide-y divide-line border-t border-line">
                                 {meta.captions!.map((c) => (
                                     <li key={c.rowId} className="py-2.5">
-                                        <div className="text-sm font-medium">{c.rowTitle}{c.platform ? ` · ${c.platform}` : ""}</div>
-                                        <p className="text-xs text-paper-foreground-soft mt-1 whitespace-pre-wrap">{c.caption}</p>
-                                        <p className="text-xs text-engraving-ink mt-0.5">{c.hashtags}</p>
+                                        <div className="font-medium">{c.rowTitle}{c.platform ? ` · ${c.platform}` : ""}</div>
+                                        <p className="mt-1 whitespace-pre-wrap text-soft">{c.caption}</p>
+                                        <p className="mt-0.5 text-soft">{c.hashtags}</p>
                                     </li>
                                 ))}
                             </ul>
@@ -417,11 +495,11 @@ export default function CasaDiErnestoPage() {
 
                     {/* Critics */}
                     {verdicts.length > 0 && (
-                        <div className="grid grid-cols-2 max-lg:grid-cols-1 gap-4 mb-4">
+                        <div className="mb-6 grid grid-cols-2 gap-6 max-lg:grid-cols-1">
                             {verdicts.map((v, i) => (
-                                <section key={i} className="paper border border-paper-edge p-5 text-paper-foreground">
-                                    <h2 className="text-base font-bold mb-2">{v.critic === "tatiana" ? "Tatiana — avversariale" : "Aspasia — personas"}</h2>
-                                    <div className="text-xs max-h-56 overflow-y-auto text-paper-foreground-soft">
+                                <section key={i} className="border-t border-line pt-6">
+                                    <h2 className="mb-2 text-[1.25rem] font-bold">{v.critic === "tatiana" ? "Tatiana (avversariale)" : "Aspasia (personas)"}</h2>
+                                    <div className="max-h-56 overflow-y-auto">
                                         <MarkdownBlock content={v.verdict} />
                                     </div>
                                 </section>
@@ -431,79 +509,38 @@ export default function CasaDiErnestoPage() {
 
                     {/* Science ledger */}
                     {meta && meta.science.length > 0 && (
-                        <details className="paper border border-paper-edge p-5 text-paper-foreground mb-4">
-                            <summary className="text-base font-bold cursor-pointer">Registro fonti (Berenice) — {meta.science.length}</summary>
-                            <ul className="divide-y divide-paper-edge mt-2">
+                        <details className="mb-6 border-t border-line">
+                            <summary className="flex min-h-12 cursor-pointer items-center text-[1.25rem] font-bold">Registro fonti (Berenice): {meta.science.length}</summary>
+                            <ul className="mt-2 divide-y divide-line">
                                 {meta.science.map((s, i) => (
                                     <li key={i} className="py-2">
-                                        <div className="text-sm">{s.claim}</div>
-                                        <a href={s.url} target="_blank" rel="noreferrer" className="text-xs text-engraving-ink hover:underline">{s.source} ↗</a>
+                                        <div>{s.claim}</div>
+                                        <a href={s.url} target="_blank" rel="noreferrer" className="underline">{s.source} ↗</a>
                                     </li>
                                 ))}
                             </ul>
                         </details>
                     )}
 
-                    {/* Log / chat transcript */}
-                    <section className="paper border border-paper-edge p-5 text-paper-foreground mb-4">
-                        <h2 className="text-base font-bold mb-3">{activeId ? "Conversazione" : "Nuovo run"}</h2>
-                        {log.length > 0 && <RunConversation rows={log} endRef={logEndRef} />}
-                        <div className="flex gap-3 items-end">
-                            <textarea
-                                value={input}
-                                onChange={(e) => setInput(e.target.value)}
-                                disabled={streaming}
-                                rows={3}
-                                placeholder={activeId
-                                    ? "Rispondi, chiedi modifiche, dai indicazioni…"
-                                    : "Brief — es. \"Dedicated page su LUTS da collo vescicale + BNI, pubblico UK, con self-check quiz e diagramma anatomico.\""}
-                                className="flex-1 border border-plate-rule bg-transparent px-4 py-3 text-sm text-plate-foreground outline-none placeholder:text-plate-foreground-soft focus:border-engraving-bright"
-                            />
-                            <div className="flex flex-col gap-2">
-                                {!activeId && (
-                                    <select
-                                        value={skill}
-                                        onChange={(e) => setSkill(e.target.value)}
-                                        disabled={streaming}
-                                        className="border border-plate-rule bg-plate-raised px-3 py-2 text-xs text-plate-foreground"
-                                        title="Cosa produce il run"
-                                    >
-                                        {SKILLS.map((s) => (
-                                            <option key={s.id} value={s.id}>{s.label}</option>
-                                        ))}
-                                    </select>
-                                )}
-                                {!activeId && (
-                                    <select
-                                        value={model}
-                                        onChange={(e) => setModel(e.target.value)}
-                                        disabled={streaming}
-                                        className="border border-plate-rule bg-plate-raised px-3 py-2 text-xs text-plate-foreground"
-                                        title="Modello del run — Sonnet 5 costa ~60% in meno"
-                                    >
-                                        <option value="claude-opus-4-8">Opus 4.8 — qualità max</option>
-                                        <option value="claude-sonnet-5">Sonnet 5 — economico</option>
-                                    </select>
-                                )}
-                                <button
-                                    onClick={() => (activeId ? void reply(false) : void startRun())}
-                                    disabled={streaming || !input.trim()}
-                                    className="act-quiet whitespace-nowrap">
-                                    {streaming ? "…" : activeId ? "Invia" : "Avvia"}
-                                </button>
-                                {streaming && (
-                                    <button onClick={() => abortRef.current?.abort()}
-                                        className="px-4 py-2  border border-border-default text-xs font-medium hover:text-engraving-ink">
-                                        Ferma
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    </section>
+                    {/* Log / chat transcript: a new run is written under "Altri modi di avviare" */}
+                    {activeId && (
+                        <section className="mb-6 border-t border-line pt-6">
+                            <h2 className="mb-3 text-[1.25rem] font-bold">Conversazione</h2>
+                            {log.length > 0 && <RunConversation rows={log} endRef={logEndRef} />}
+                            {composer}
+                        </section>
+                    )}
+                    {!activeId && log.length > 0 && (
+                        <section className="mb-6 border-t border-line pt-6">
+                            <h2 className="mb-3 text-[1.25rem] font-bold">Run in corso</h2>
+                            <RunConversation rows={log} endRef={logEndRef} />
+                            {streaming && <button onClick={() => abortRef.current?.abort()} className="act-outline">Ferma</button>}
+                        </section>
+                    )}
 
                     {meta?.summary && activeId && meta.runId === activeId && <RunSummary key={`${activeId}:${meta.updatedAt}`} runId={activeId} version={meta.updatedAt} original={meta.summary} />}
                 </main>
             </div>
-        </>
+        </div>
     );
 }

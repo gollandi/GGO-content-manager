@@ -48,7 +48,7 @@
   right: -6px;
   background: var(--accent-red);
   color: #fff;
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 700;
   width: 18px;
   height: 18px;
@@ -142,7 +142,7 @@
 }
 
 .statLabel {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-muted);
   margin-top: 2px;
@@ -262,7 +262,7 @@
 .listBadge {
   background: rgba(50, 8, 245, 0.08);
   color: var(--ggomed-purple);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 8px;
@@ -351,7 +351,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
   margin-top: 6px;
   align-items: center;
@@ -364,10 +364,8 @@
   gap: 6px;
   padding: 5px 14px;
   border-radius: 9999px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   flex-shrink: 0;
 }
 
@@ -423,7 +421,7 @@
   gap: 5px;
   padding: 5px 10px;
   border-radius: 10px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
   transition: all 0.2s ease;
 }
@@ -453,7 +451,7 @@
 }
 
 .metricLabel {
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -542,7 +540,7 @@
 }
 
 .detailMeta {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
   margin-top: 4px;
   display: flex;
@@ -623,19 +621,17 @@
 }
 
 .principleNote {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--text-muted);
   margin-top: 2px;
   line-height: 1.4;
 }
 
 .principleStatus {
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 700;
   padding: 4px 10px;
   border-radius: 9999px;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   flex-shrink: 0;
 }
 
@@ -663,11 +659,9 @@
 }
 
 .complianceTitle {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--ggomed-black);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
   margin-bottom: 8px;
 }
 
@@ -700,12 +694,10 @@
 }
 
 .readabilityLabel {
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-muted);
   margin-top: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 /* ===== REVIEWER ===== */
@@ -728,7 +720,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   flex-shrink: 0;
 }
@@ -744,7 +736,7 @@
 }
 
 .reviewerDetail {
-  font-size: 11px;
+  font-size: 14px;
   color: var(--text-muted);
   margin-top: 1px;
 }
@@ -842,7 +834,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 14px;
   color: var(--ggomed-purple);
   text-decoration: none;
   margin-top: 4px;
@@ -1003,7 +995,7 @@
   align-items: center;
   gap: 8px;
   font-weight: 700;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--ggomed-purple);
   margin-bottom: 8px;
 }

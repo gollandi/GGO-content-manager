@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plate } from "../../components/Plate";
 import Onboarding from "../../components/onboarding/Onboarding";
 import type { ContractView } from "../../lib/contracts/store";
 import type { AcceptanceInput } from "../../lib/contracts/accept";
@@ -23,8 +22,14 @@ type Phase =
   | { kind: "ready"; email: string; name: string; min: number; acceptance: AcceptanceInput }
   | { kind: "done"; email: string };
 
-const field =
-  "w-full border border-paper-edge bg-transparent px-3 py-2.5 text-sm text-paper-foreground outline-none transition-colors placeholder:text-paper-foreground-soft focus:border-engraving-ink";
+/** The bare ground of the invitation: white, one column, no ornament. */
+function Ground({ children }: { children: React.ReactNode }) {
+  return (
+    <main className="flex min-h-screen items-center justify-center px-5 py-10">
+      <div className="w-full max-w-[26rem]">{children}</div>
+    </main>
+  );
+}
 
 export default function InvitationPage() {
   const [token, setToken] = useState("");
@@ -98,54 +103,53 @@ export default function InvitationPage() {
   }
 
   return (
-    <Plate>
-      <div className="paper border border-paper-edge">
-        <div className="border-b-[3px] border-double border-paper-edge px-8 pb-5 pt-7 text-center">
-          <p className="column-label column-label-paper">Invito</p>
-          <h1 className="document-title mt-2 text-[26px] text-paper-foreground">GGO Med</h1>
-        </div>
-        <div className="px-8 py-7 text-sm text-paper-foreground">
-          {phase.kind === "checking" && <p className="column-label text-center">Controllo il tuo link…</p>}
+    <Ground>
+      <h1 className="document-title text-[2.5rem]">GGO Med</h1>
+      <p className="mt-1 text-soft">Invito</p>
+      <div className="mt-8">
+        {phase.kind === "checking" && <p className="text-soft" role="status">Controllo il tuo link…</p>}
 
-          {phase.kind === "invalid" && (
-            <p role="alert" className="border border-seal px-3 py-2 text-[13px] text-seal">{phase.message}</p>
-          )}
+        {phase.kind === "invalid" && (
+          <p role="alert" className="notice">{phase.message}</p>
+        )}
 
-          {phase.kind === "ready" && (
-            <form onSubmit={submit}>
-              <p className="mb-4">
-                Ultimo passo, {phase.name}: scegli la password con cui accederai come <strong>{phase.email}</strong>.
-                La conoscerai solo tu. La tua firma viene registrata quando la salvi.
-              </p>
-              <label className="column-label column-label-paper mb-1.5 block" htmlFor="invite-password">
+        {phase.kind === "ready" && (
+          <form onSubmit={submit} className="space-y-5">
+            <p>
+              Ultimo passo, {phase.name}: scegli la password con cui accederai come <strong>{phase.email}</strong>.
+              La conoscerai solo tu. La tua firma viene registrata quando la salvi.
+            </p>
+            <div>
+              <label className="label" htmlFor="invite-password">
                 Nuova password (almeno {phase.min} caratteri)
               </label>
               <input id="invite-password" type="password" autoComplete="new-password" required
-                value={password} onChange={(e) => setPassword(e.target.value)} className={field} />
-              <label className="column-label column-label-paper mb-1.5 mt-4 block" htmlFor="invite-confirm">
+                value={password} onChange={(e) => setPassword(e.target.value)} className="field mt-1.5" />
+            </div>
+            <div>
+              <label className="label" htmlFor="invite-confirm">
                 Ripetila
               </label>
               <input id="invite-confirm" type="password" autoComplete="new-password" required
-                value={confirm} onChange={(e) => setConfirm(e.target.value)} className={field} />
-              {error && <p role="alert" className="mt-3 border border-seal px-3 py-2 text-[13px] text-seal">{error}</p>}
-              <button type="submit" disabled={busy} className="act-seal mt-6 w-full">
-                {busy ? "Salvo…" : "Firma e imposta la mia password"}
-              </button>
-            </form>
-          )}
-
-          {phase.kind === "done" && (
-            <div>
-              <p>Grazie: il tuo accordo è firmato e la password è impostata. Accedi con <strong>{phase.email}</strong>. La tua copia firmata è nella Guida.</p>
-              <a href="/login?callbackUrl=/guida" className="act-void mt-6 flex w-full" style={{ color: "var(--paper-fg)", borderColor: "var(--paper-edge)" }}>Vai all&apos;accesso</a>
+                value={confirm} onChange={(e) => setConfirm(e.target.value)} className="field mt-1.5" />
             </div>
-          )}
-        </div>
-        <div className="perforation-x" />
-        <p className="px-8 py-3 text-center text-[11px] text-paper-foreground-soft">
-          Il link funziona una sola volta e scade 72 ore dopo l&apos;invio.
-        </p>
+            {error && <p role="alert" className="notice">{error}</p>}
+            <button type="submit" disabled={busy} className="act-primary w-full">
+              {busy ? "Salvo…" : "Firma e imposta la mia password"}
+            </button>
+          </form>
+        )}
+
+        {phase.kind === "done" && (
+          <div>
+            <p>Grazie: il tuo accordo è firmato e la password è impostata. Accedi con <strong>{phase.email}</strong>. La tua copia firmata è nella Guida.</p>
+            <a href="/login?callbackUrl=/guida" className="act-primary mt-6 flex w-full">Vai all&apos;accesso</a>
+          </div>
+        )}
       </div>
-    </Plate>
+      <p className="mt-8 text-soft">
+        Il link funziona una sola volta e scade 72 ore dopo l&apos;invio.
+      </p>
+    </Ground>
   );
 }

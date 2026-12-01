@@ -3,13 +3,16 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ============================================================================
-   IL REGISTRO — the cockpit's visual world.
+   OLIVETTI — the cockpit's visual world (December 2026).
 
-   Security engraving, seals, and the bound register of signed decisions.
-   The chrome is ink; the content is paper. Oxblood belongs to the act of
-   sealing and to the things that need JJ — nothing else may borrow it.
+   Flat saturated fields on white, one decision at a time, one typeface.
+   A field's colour says whose turn it is; red says "this reaches the public"
+   and nothing else may borrow it. Behind a post the ground is neutral, so
+   the field never tints the judgement of its colours.
 
-   Seed key 9055bf41. The full direction contract lives in app/layout.tsx.
+   The older token names (plate, paper, seal, stamp, sepia, engraving) are
+   kept as aliases so every room inherits the palette. The direction
+   contract lives in app/layout.tsx; the rules in DESIGN.md.
    ========================================================================= */
 
 html {
@@ -17,56 +20,73 @@ html {
 }
 
 :root {
+  /* ── Olivetti: the palette. Everything below is a name for one of these. ─ */
+  --ink: #17130f;
+  --soft: #5f574f;          /* secondary text: 6.9:1 on white, 6.1:1 on stone */
+  --line: #ddd6cf;
+  --edge: #8d857c;          /* control outlines: 3.6:1 on white */
+  --stone: #f4f1ec;         /* reference: what is there to be read */
+  --neutral: #ececec;       /* behind a post, and only there: no hue */
+  --sun: #ffc21f;           /* it is your turn */
+  --rose: #f7b7c5;          /* work to check or prepare */
+  --tangerine: #f1843c;     /* ornament beside sun, never a meaning */
+  --leaf: #0b7a4b;          /* something new starts here; settled */
+  --mint-field: #dcefe3;
+  --publish: #cf2a10;       /* reaches the public. Nothing else is red. */
+  --publish-deep: #a81f09;
+  --alarm: #9a3d00;         /* late, failed, blocked: 6.7:1 on white */
+  --alarm-wash: #fdeadb;
+
   /* ── The plate: intaglio ink, the chrome of the whole application ─────── */
-  --plate: #0d1626;
-  --plate-deep: #070e1a;
-  --plate-raised: #16223a;
-  --plate-rule: #24314c;
+  --plate: #ffffff;
+  --plate-deep: #17130f;
+  --plate-raised: #f4f1ec;
+  --plate-rule: #ddd6cf;
 
   /* Text carried on the plate */
-  --plate-fg: #dcd6c8;
-  --plate-fg-strong: #f4eee2;
-  --plate-fg-soft: #949cac;
+  --plate-fg: #17130f;
+  --plate-fg-strong: #17130f;
+  --plate-fg-soft: #5f574f;
 
   /* ── Safety paper: only where a real document sits ────────────────────── */
-  --paper: #efe7d6;
-  --paper-shade: #e4dac5;
-  --paper-edge: #c7bb9f;
-  --paper-fg: #16202e;
-  --paper-fg-soft: #57606e;
+  --paper: #ffffff;
+  --paper-shade: #f4f1ec;
+  --paper-edge: #ddd6cf;
+  --paper-fg: #17130f;
+  --paper-fg-soft: #5f574f;
 
   /* ── Engraving green: structure, rules, guilloche, the settled state ──── */
-  --engraving: #1f6f63;
-  --engraving-bright: #45b9a3;
-  --engraving-ink: #15564c;
-  --engraving-wash: rgba(31, 111, 99, 0.12);
+  --engraving: #0b7a4b;
+  --engraving-bright: #0b7a4b;
+  --engraving-ink: #086038;
+  --engraving-wash: #e4f3ea;
 
   /* ── Oxblood: the seal. The act of committing, and what needs you. ────── */
-  --seal: #9e2b25;
-  --seal-bright: #d9564c;
-  --seal-deep: #6d1b17;
-  --seal-wash: rgba(158, 43, 37, 0.14);
+  --seal: #9a3d00;
+  --seal-bright: #9a3d00;
+  --seal-deep: #7d3100;
+  --seal-wash: #fdeadb;
 
   /* ── Stamp violet: aniline ink, marks a state applied by hand ─────────── */
-  --stamp: #5b3a8e;
-  --stamp-bright: #a184d4;
-  --stamp-wash: rgba(91, 58, 142, 0.16);
+  --stamp: #5b3fb0;
+  --stamp-bright: #5b3fb0;
+  --stamp-wash: #ece7f9;
 
   /* ── Sepia: age, drift, the thing quietly going stale ─────────────────── */
-  --sepia: #75591f;
-  --sepia-bright: #d0a955;
-  --sepia-wash: rgba(138, 106, 43, 0.14);
+  --sepia: #7a4b00;
+  --sepia-bright: #7a4b00;
+  --sepia-wash: #fff1cc;
 
   /* Torn-stub paper: the oxblood-tinted sheet of a room wanting attention */
-  --stub-torn-paper: #f0dfd8;
+  --stub-torn-paper: #fdeadb;
 
   /* ── Engraved surfaces: hairlines, never shadows ──────────────────────── */
   --rule-plate: 1px solid var(--plate-rule);
   --rule-paper: 1px solid var(--paper-edge);
 
   /* The register world has no soft corners. */
-  --radius: 0px;
-  --transition: all 0.12s linear;
+  --radius: 12px;
+  --transition: background-color 0.14s ease-out, border-color 0.14s ease-out, color 0.14s ease-out;
 
   /* ── shadcn-shaped aliases, remapped onto the plate ───────────────────── */
   --background: var(--plate);
@@ -75,8 +95,8 @@ html {
   --card-foreground: var(--paper-fg);
   --popover: var(--plate-raised);
   --popover-foreground: var(--plate-fg);
-  --primary: var(--seal);
-  --primary-foreground: var(--paper);
+  --primary: var(--ink);
+  --primary-foreground: #ffffff;
   --secondary: var(--plate-raised);
   --secondary-foreground: var(--plate-fg);
   --muted: var(--plate-raised);
@@ -87,11 +107,11 @@ html {
   --destructive-foreground: var(--paper);
   --border: var(--plate-rule);
   --input: var(--plate-rule);
-  --ring: var(--engraving-bright);
+  --ring: var(--ink);
 
-  --sidebar: var(--plate-deep);
+  --sidebar: #ffffff;
   --sidebar-foreground: var(--plate-fg);
-  --sidebar-primary: var(--seal);
+  --sidebar-primary: var(--ink);
   --sidebar-primary-foreground: var(--paper);
   --sidebar-accent: var(--plate-raised);
   --sidebar-accent-foreground: var(--plate-fg-strong);
@@ -99,16 +119,16 @@ html {
   --sidebar-ring: var(--engraving-bright);
 
   /* Charts read as engraved inks, not as a rainbow */
-  --chart-1: #1f6f63;
-  --chart-2: #9e2b25;
-  --chart-3: #5b3a8e;
-  --chart-4: #8a6a2b;
-  --chart-5: #45b9a3;
+  --chart-1: #0b7a4b;
+  --chart-2: #b25a12;
+  --chart-3: #5b3fb0;
+  --chart-4: #17130f;
+  --chart-5: #a8446a;
 
   /* ── Typography ───────────────────────────────────────────────────────── */
-  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-  --font-condensed: var(--font-archivo-narrow), var(--font-archivo), sans-serif;
-  --font-serif: var(--font-bodoni), ui-serif, Georgia, serif;
+  --font-sans: var(--font-familjen), ui-sans-serif, system-ui, sans-serif;
+  --font-condensed: var(--font-familjen), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-familjen), ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
   --tracking-normal: 0em;
   --letter-spacing: 0em;
@@ -130,18 +150,18 @@ html {
   --accent-green: var(--engraving);
   --accent-red: var(--seal);
   --accent-orange: var(--sepia);
-  --primary-gradient: var(--seal);
+  --primary-gradient: var(--ink);
   --secondary-gradient: var(--engraving);
   --gradient-blue-purple: var(--engraving);
   --gradient-green-teal: var(--engraving);
-  --radius-pill: 0px;
+  --radius-pill: 12px;
   --glass-bg: var(--plate-raised);
   --glass-border: var(--plate-rule);
   --glass-bg-hover: var(--plate-rule);
   --glass-hover: var(--plate-rule);
-  --primary-light: var(--seal-wash);
-  --primary-dark: var(--seal-deep);
-  --primary-soft: var(--seal-wash);
+  --primary-light: var(--plate-raised);
+  --primary-dark: var(--ink);
+  --primary-soft: var(--plate-raised);
   --danger: var(--seal);
   --green: var(--engraving);
   --green-soft: var(--engraving-wash);
@@ -173,20 +193,20 @@ html {
   --ggomed-pif-mint: var(--engraving-bright);
   --ggomed-hero-deep: var(--plate-deep);
   --logo-text: var(--paper);
-  --button-primary: var(--seal);
-  --button-primary-hover: var(--seal-bright);
+  --button-primary: var(--ink);
+  --button-primary-hover: #3a342d;
 
-  --brand-primary-rgb: 31 111 99;
-  --brand-clinical-rgb: 31 111 99;
-  --brand-mint-rgb: 69 185 163;
-  --brand-soft-rgb: 22 34 58;
-  --brand-soft-hover-rgb: 36 49 76;
-  --brand-deep-rgb: 13 22 38;
-  --brand-forest-rgb: 21 86 76;
-  --brand-charcoal-rgb: 220 214 200;
-  --brand-warm-charcoal-rgb: 148 156 172;
-  --brand-signal-red-rgb: 158 43 37;
-  --brand-signal-red-soft-rgb: 109 27 23;
+  --brand-primary-rgb: 11 122 75;
+  --brand-clinical-rgb: 11 122 75;
+  --brand-mint-rgb: 11 122 75;
+  --brand-soft-rgb: 244 241 236;
+  --brand-soft-hover-rgb: 235 230 223;
+  --brand-deep-rgb: 23 19 15;
+  --brand-forest-rgb: 8 96 56;
+  --brand-charcoal-rgb: 23 19 15;
+  --brand-warm-charcoal-rgb: 95 87 79;
+  --brand-signal-red-rgb: 154 61 0;
+  --brand-signal-red-soft-rgb: 125 49 0;
 
   /* Shadows are gone. Depth is an engraved hairline, not a blur. */
   --shadow-2xs: none;
@@ -283,20 +303,31 @@ html {
   --color-brand-charcoal: var(--plate-fg);
   --color-brand-signal-red: var(--seal);
   --color-brand-pif: var(--engraving-bright);
-  --color-button-primary: var(--seal);
-  --color-button-primary-hover: var(--seal-bright);
+  --color-button-primary: var(--button-primary);
+  --color-button-primary-hover: var(--button-primary-hover);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-stone: var(--stone);
+  --color-neutral: var(--neutral);
+  --color-sun: var(--sun);
+  --color-rose: var(--rose);
+  --color-tangerine: var(--tangerine);
+  --color-leaf: var(--leaf);
+  --color-mint-field: var(--mint-field);
+  --color-publish: var(--publish);
+  --color-alarm: var(--alarm);
   --color-logo-text: var(--paper);
 
-  /* ── Every corner is square. This alone ends the dashboard look. ──────── */
-  --radius-xs: 0px;
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-  --radius-2xl: 0px;
-  --radius-3xl: 0px;
-  --radius-4xl: 0px;
-  /* rounded-full survives: seals and sockets are genuinely circular. */
+  /* ── Fields are square; what you press or fill in is rounded. ─────────── */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 12px;
+  --radius-3xl: 12px;
+  --radius-4xl: 12px;
 
   --shadow-2xs: none;
   --shadow-xs: none;
@@ -337,6 +368,9 @@ html {
   }
   body {
     @apply bg-plate text-plate-foreground;
+    font-size: 16px;
+    line-height: 1.5;
+    scrollbar-color: var(--edge) transparent;
   }
   /* Numerals in a register are tabular, always. */
   table,
@@ -344,8 +378,49 @@ html {
     font-variant-numeric: tabular-nums lining-nums;
   }
   ::selection {
-    background: var(--seal);
-    color: var(--paper);
+    background: var(--sun);
+    color: var(--ink);
+  }
+  :focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+  }
+  input, textarea, select {
+    caret-color: var(--ink);
+    accent-color: var(--ink);
+  }
+  a {
+    text-underline-offset: 0.18em;
+    text-decoration-thickness: 1.5px;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  /* One drawn marker for everything that folds. */
+  summary::before {
+    content: '';
+    display: inline-block;
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin: 0 0.75rem 0.125rem 0.125rem;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+    transition: transform 0.14s ease-out;
+  }
+  summary > span:first-of-type {
+    margin-right: auto;
+    text-align: left;
+  }
+  details[open] > summary::before {
+    transform: rotate(45deg);
   }
 }
 
@@ -353,55 +428,33 @@ html {
    MATERIALS
    ========================================================================= */
 
-/* The plate — engraved ink ground, faintly laid. */
+/* The ground. */
 .plate {
   background-color: var(--plate);
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.012) 0 1px,
-    transparent 1px 3px
-  );
 }
 
-/* Safety paper — the only light material, and only under real content. */
+/* Where a document sits. */
 .paper {
   background-color: var(--paper);
   color: var(--paper-fg);
-  background-image: repeating-linear-gradient(
-    0deg,
-    rgba(22, 32, 46, 0.028) 0 1px,
-    transparent 1px 4px
-  );
 }
 
 .paper-shade {
   background-color: var(--paper-shade);
 }
 
-/* Perforation — the tear line between a counterfoil and its document. */
+/* A plain divider where the old perforation stood. */
 .perforation-y {
-  background-image: radial-gradient(
-    circle at center,
-    var(--paper-edge) 0 1.5px,
-    transparent 1.6px
-  );
-  background-size: 2px 9px;
-  background-repeat: repeat-y;
-  width: 2px;
+  width: 1px;
+  background: var(--paper-edge);
 }
 
 .perforation-x {
-  background-image: radial-gradient(
-    circle at center,
-    var(--paper-edge) 0 1.5px,
-    transparent 1.6px
-  );
-  background-size: 9px 2px;
-  background-repeat: repeat-x;
-  height: 2px;
+  height: 1px;
+  background: var(--paper-edge);
 }
 
-/* An engraved rule. Depth in this world is a hairline, never a blur. */
+/* A rule. */
 .rule {
   border: 0;
   border-top: 1px solid var(--plate-rule);
@@ -409,7 +462,7 @@ html {
 
 .rule-double {
   border: 0;
-  border-top: 3px double var(--plate-rule);
+  border-top: 2px solid var(--ink);
 }
 
 .rule-paper {
@@ -417,10 +470,258 @@ html {
   border-top: 1px solid var(--paper-edge);
 }
 
+@layer components {
 /* ============================================================================
-   THE SEAL AND ITS SOCKET
-   The one irreversible act in the product, and the only oxblood interaction.
+   ACTS — the buttons. Publishing has a colour of its own and a second step.
    ========================================================================= */
+
+.act-primary,
+.act-seal,
+.act-publish,
+.act-outline,
+.act-stamp,
+.act-void,
+.act-quiet,
+.act-text {
+  min-height: 3rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1.25rem;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+/* The one main act of a screen that does not publish. */
+.act-primary,
+.act-seal {
+  background: var(--ink);
+  color: #fff;
+}
+.act-primary:hover:not(:disabled),
+.act-seal:hover:not(:disabled) {
+  background: #3a342d;
+}
+
+/* What reaches the public. Only a publishing act may wear this. */
+.act-publish {
+  background: var(--publish);
+  color: #fff;
+}
+.act-publish:hover:not(:disabled) {
+  background: var(--publish-deep);
+}
+
+/* Everything beside it. */
+.act-outline,
+.act-stamp,
+.act-void,
+.act-quiet {
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.act-quiet {
+  min-height: 2.75rem;
+  border-color: var(--edge);
+}
+.act-outline:hover:not(:disabled),
+.act-stamp:hover:not(:disabled),
+.act-void:hover:not(:disabled),
+.act-quiet:hover:not(:disabled) {
+  background: var(--stone);
+  border-color: var(--ink);
+}
+
+.act-text {
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+  background: none;
+  color: var(--ink);
+  text-decoration: underline;
+}
+.act-text:hover:not(:disabled) {
+  text-decoration-thickness: 3px;
+}
+
+.act-primary:disabled,
+.act-seal:disabled,
+.act-publish:disabled,
+.act-outline:disabled,
+.act-stamp:disabled,
+.act-void:disabled,
+.act-quiet:disabled,
+.act-text:disabled {
+  background: var(--stone);
+  border-color: var(--line);
+  color: var(--soft);
+  cursor: not-allowed;
+}
+
+/* Choices: what a post is, where it goes. */
+.choice {
+  position: relative;
+  min-height: 3rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 1.125rem;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: #fff;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.choice:hover {
+  border-color: var(--ink);
+}
+.choice:has(input:checked) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.choice:has(input:focus-visible) {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+.choice input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+/* Fields to fill in. */
+.field {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.625rem 0.875rem;
+  border: 2px solid var(--edge);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.field:focus {
+  border-color: var(--ink);
+  outline: 2px solid var(--ink);
+  outline-offset: 0;
+}
+.field::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+
+.label {
+  display: block;
+  font-weight: 600;
+}
+.hint {
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+
+/* ============================================================================
+   FIELDS OF COLOUR — square, flat, and never behind a post.
+   ========================================================================= */
+
+.field-sun { background: var(--sun); color: var(--ink); }
+.field-rose { background: var(--rose); color: var(--ink); }
+.field-stone { background: var(--stone); color: var(--ink); }
+.field-mint { background: var(--mint-field); color: var(--ink); }
+.field-leaf { background: var(--leaf); color: #fff; }
+.field-publish { background: var(--publish); color: #fff; }
+.field-neutral { background: var(--neutral); color: var(--ink); }
+/* On a coloured ground a thin rule is the ink itself, thinned. */
+.field-sun, .field-rose, .field-mint, .field-stone { --line: rgb(23 19 15 / 0.2); --soft: #4a3c22; }
+.field-rose { --soft: #57303a; }
+.field-stone, .field-mint { --soft: #55504a; }
+.field-leaf { --soft: #fff; --line: rgb(255 255 255 / 0.35); }
+
+.notice {
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  background: var(--alarm-wash);
+  color: var(--alarm);
+  font-weight: 500;
+}
+.notice-ok {
+  background: var(--mint-field);
+  color: #07502f;
+}
+
+/* Sheets: the confirmation and everything behind "Altro". */
+.sheet {
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  background: #fff;
+  color: var(--ink);
+}
+.sheet::backdrop {
+  background: rgb(23 19 15 / 0.72);
+}
+.sheet[open] {
+  animation: sheet-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes sheet-in {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0); }
+}
+@media (max-width: 1023px) {
+  .sheet {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .sheet[open] { animation-name: sheet-up; }
+}
+@keyframes sheet-up {
+  from { transform: translateY(2rem); }
+  to { transform: none; }
+}
+
+/* ============================================================================
+   TYPE
+   ========================================================================= */
+
+.column-label {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--soft);
+}
+
+.column-label-paper {
+  color: var(--ink);
+}
+
+.document-title {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+.serial {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
 
 .socket {
   display: inline-flex;
@@ -429,194 +730,18 @@ html {
   width: 1.75rem;
   height: 1.75rem;
   border-radius: 9999px;
-  border: 1px solid var(--paper-edge);
-  background: transparent;
+  border: 2px solid var(--edge);
   flex: none;
 }
-
-.socket-empty::after {
-  content: '';
-  width: 0.75rem;
-  height: 0.75rem;
-  border-radius: 9999px;
-  border: 1px dashed var(--paper-edge);
-}
-
 .socket-sealed {
-  border-color: var(--seal-deep);
-  background: radial-gradient(
-    circle at 38% 32%,
-    var(--seal-bright) 0%,
-    var(--seal) 46%,
-    var(--seal-deep) 100%
-  );
+  border-color: var(--leaf);
+  background: var(--leaf);
+  color: #fff;
 }
-
-.socket-on-plate {
-  border-color: var(--plate-rule);
-}
-
-.socket-on-plate.socket-empty::after {
-  border-color: var(--plate-rule);
-}
-
-/* The press: the commit control. Nothing else may look like this. */
-.act-seal {
-  min-height: 2.75rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.625rem 1.125rem;
-  background: var(--seal);
-  color: var(--paper);
-  font-family: var(--font-condensed);
-  font-weight: 700;
-  font-size: 0.75rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  border: 1px solid var(--seal-deep);
-  cursor: pointer;
-  transition: var(--transition);
-}
-
-.act-seal:hover:not(:disabled) {
-  background: var(--seal-bright);
-  color: var(--plate);
-}
-
-.act-seal:active:not(:disabled) {
-  background: var(--seal-deep);
-  color: var(--paper);
-}
-
-.act-seal:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* Send it back for rework — the hand-applied violet stamp. */
-.act-stamp {
-  min-height: 2.75rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.625rem 1.125rem;
-  background: transparent;
-  color: var(--stamp-bright);
-  font-family: var(--font-condensed);
-  font-weight: 700;
-  font-size: 0.75rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  border: 1px solid var(--stamp-bright);
-  cursor: pointer;
-  transition: var(--transition);
-}
-
-.act-stamp:hover:not(:disabled) {
-  background: var(--stamp-wash);
-}
-
-.act-stamp:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* Strike it out — the cancellation mark. */
-.act-void {
-  min-height: 2.75rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.625rem 1.125rem;
-  background: transparent;
-  color: var(--plate-fg);
-  font-family: var(--font-condensed);
-  font-weight: 700;
-  font-size: 0.75rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  border: 1px solid var(--plate-rule);
-  cursor: pointer;
-  transition: var(--transition);
-}
-
-.act-void:hover:not(:disabled) {
-  border-color: var(--plate-fg-soft);
-  text-decoration: line-through;
-}
-
-.act-void:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* A quiet secondary act on the plate. */
-.act-quiet {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0.875rem;
-  background: transparent;
-  color: var(--plate-fg);
-  font-family: var(--font-condensed);
-  font-weight: 600;
-  font-size: 0.6875rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  border: 1px solid var(--plate-rule);
-  cursor: pointer;
-  transition: var(--transition);
-}
-
-.act-quiet:hover:not(:disabled) {
-  border-color: var(--engraving-bright);
-  color: var(--engraving-bright);
-}
-
-.act-quiet:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 
 /* ============================================================================
-   REGISTER TYPE
-   ========================================================================= */
-
-.column-label {
-  font-family: var(--font-condensed);
-  font-size: 0.625rem;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--plate-fg-soft);
-}
-
-.column-label-paper {
-  color: var(--engraving-ink);
-}
-
-.document-title {
-  font-family: var(--font-serif);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.1;
-}
-
-.serial {
-  font-family: var(--font-condensed);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  font-variant-numeric: tabular-nums lining-nums;
-}
-
-/* ============================================================================
-   STATE MARKS — rubber stamps, not pills.
+   STATE MARKS — words first, colour second.
    ========================================================================= */
 
 .mark {
@@ -624,10 +749,8 @@ html {
   align-items: center;
   padding: 0.1875rem 0.5rem;
   font-family: var(--font-condensed);
-  font-size: 0.625rem;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   border: 1px solid currentColor;
   white-space: nowrap;
 }
@@ -645,8 +768,7 @@ html {
 .mark-on-paper.mark-quiet { color: var(--paper-fg-soft); }
 
 /* ============================================================================
-   LEGACY COMPONENT CLASSES — same names, re-cut in the engraving vocabulary
-   so no page breaks before it is rebuilt.
+   LEGACY COMPONENT CLASSES — same names, same shapes, the new palette.
    ========================================================================= */
 
 .page-header {
@@ -656,8 +778,7 @@ html {
   padding: 28px 40px 16px;
   gap: 16px;
   flex-wrap: wrap;
-  border-bottom: 1px solid var(--plate-rule);
-}
+  }
 
 @media (max-width: 640px) {
   .page-header {
@@ -667,19 +788,17 @@ html {
 
 .page-title {
   font-family: var(--font-serif);
-  font-size: 30px;
+  font-size: 36px;
   font-weight: 700;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.025em;
   color: var(--plate-fg-strong);
   line-height: 1.05;
 }
 
 .page-subtitle {
   font-family: var(--font-condensed);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
   color: var(--plate-fg-soft);
   margin-top: 8px;
 }
@@ -699,7 +818,7 @@ html {
   background: var(--paper);
   color: var(--paper-fg);
   border: 1px solid var(--paper-edge);
-  border-radius: 0;
+  border-radius: 8px;
   padding: 20px;
   transition: var(--transition);
 }
@@ -718,10 +837,8 @@ html {
 
 .card-subtitle {
   font-family: var(--font-condensed);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--paper-fg-soft);
   margin-top: 6px;
 }
@@ -730,13 +847,11 @@ html {
   display: inline-flex;
   align-items: center;
   padding: 3px 8px;
-  border-radius: 0;
+  border-radius: 8px;
   border: 1px solid currentColor;
   font-family: var(--font-condensed);
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   background: transparent;
 }
 
@@ -750,14 +865,12 @@ html {
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  border-radius: 0;
+  border-radius: 8px;
   background: transparent;
   color: var(--plate-fg);
   font-family: var(--font-condensed);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   border: 1px solid var(--plate-rule);
   cursor: pointer;
   transition: var(--transition);
@@ -775,22 +888,20 @@ html {
   align-items: center;
   gap: 8px;
   padding: 8px 14px;
-  border-radius: 0;
-  background: var(--seal);
-  color: var(--paper);
+  border-radius: 8px;
+  background: var(--ink);
+  color: #fff;
   font-family: var(--font-condensed);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  border: 1px solid var(--seal-deep);
+  border: 1px solid var(--ink);
   cursor: pointer;
   transition: var(--transition);
 }
 
 .btn-gradient:hover {
-  background: var(--seal-bright);
-  color: var(--plate);
+  background: #3a342d;
+  color: #fff;
   transform: none;
   box-shadow: none;
 }
@@ -808,11 +919,9 @@ html {
   padding: 8px 14px;
   font-family: var(--font-condensed);
   font-weight: 700;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.18em;
+  font-size: 14px;
   color: var(--engraving-ink);
-  border-bottom: 3px double var(--paper-edge);
+  border-bottom: 2px solid var(--ink);
   white-space: nowrap;
 }
 
@@ -838,7 +947,7 @@ html {
 .icon-btn {
   width: 30px;
   height: 30px;
-  border-radius: 0;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -857,12 +966,10 @@ html {
   display: inline-flex;
   align-items: center;
   padding: 7px 12px;
-  border-radius: 0;
+  border-radius: 8px;
   font-family: var(--font-condensed);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--plate-fg-soft);
   transition: var(--transition);
 }
@@ -875,13 +982,11 @@ html {
 .status-badge {
   display: inline-flex;
   align-items: center;
-  border-radius: 0;
+  border-radius: 8px;
   padding: 3px 8px;
   font-family: var(--font-condensed);
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
   border: 1px solid currentColor;
   background: transparent;
   white-space: nowrap;
@@ -898,8 +1003,8 @@ html {
   align-items: center;
   gap: 10px;
   background: transparent;
-  border: 1px solid var(--plate-rule);
-  border-radius: 0;
+  border: 1.5px solid var(--edge);
+  border-radius: 10px;
   padding: 8px 14px;
   flex: 1;
   max-width: 380px;
@@ -940,7 +1045,7 @@ html {
 }
 
 .filter-pill {
-  border-radius: 0;
+  border-radius: 8px;
   padding: 8px 16px;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -948,10 +1053,8 @@ html {
   background: transparent;
   color: var(--plate-fg-soft);
   font-family: var(--font-condensed);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   cursor: pointer;
   transition: var(--transition);
 }
@@ -1046,14 +1149,12 @@ h1[id], h2[id], h3[id], h4[id], h5[id], h6[id], section[id], div[id] {
   width: 100%;
   text-align: left;
   font-family: var(--font-condensed);
-  font-size: 12px;
-  letter-spacing: 0.06em;
+  font-size: 14px;
   color: var(--plate-fg-soft);
   text-decoration: none;
   padding: 5px 10px;
-  border-radius: 0;
+  border-radius: 8px;
   transition: var(--transition);
-  border-left: 1px solid var(--plate-rule);
   background: transparent;
   cursor: pointer;
 }
@@ -1074,17 +1175,6 @@ h1[id], h2[id], h3[id], h4[id], h5[id], h6[id], section[id], div[id] {
   to { transform: rotate(360deg); }
 }
 
-/* The press: a seal struck into an empty socket. */
-@keyframes press-seal {
-  0% { transform: scale(1.6); opacity: 0; }
-  55% { transform: scale(0.94); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-.animate-press-seal {
-  animation: press-seal 260ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1096,97 +1186,15 @@ h1[id], h2[id], h3[id], h4[id], h5[id], h6[id], section[id], div[id] {
   }
 }
 
-/* ============================================================================
-   THE COUNTERFOIL WALL
-   Each room of the house is a perforated stub. Volume reads as tally marks,
-   decisions as seal sockets, and a room that needs JJ tears its own edge.
-   ========================================================================= */
 
-.stub {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-height: 15rem;
-  background-color: var(--paper);
-  color: var(--paper-fg);
-  background-image: repeating-linear-gradient(
-    0deg,
-    rgba(22, 32, 46, 0.03) 0 1px,
-    transparent 1px 4px
-  );
-  border: 1px solid var(--paper-edge);
-  transition: var(--transition);
-}
-
-.stub:hover {
-  border-color: var(--engraving-ink);
-}
-
-.stub:focus-visible {
-  outline: 2px solid var(--engraving-ink);
-  outline-offset: 2px;
-}
-
-/* A room that wants attention: the stub has been torn off its book. */
-.stub-torn {
-  background-color: #f0dfd8;
-  border-color: var(--seal);
-}
-
-.stub-torn:hover {
-  border-color: var(--seal-deep);
-}
-
-/* A room with no reporting line yet: printed, never filled in. */
-.stub-mute {
-  background-color: transparent;
-  background-image: none;
-  border-style: dashed;
-  border-color: var(--plate-rule);
-  color: var(--plate-foreground-soft);
-}
-
-.stub-mute:hover {
-  border-color: var(--plate-rule);
-}
-
-/* ============================================================================
-   ROOM SCOPES — the house layer, dialled up.
-   One class on a room's container retints the world's structural green to
-   that room's own ink: labels, rules, hovers, filter actives — everything
-   that reads "structure" — without touching seals, marks or semantics.
-   ========================================================================= */
-
-.room-soffitta {
-  --engraving: var(--stamp);
-  --engraving-bright: var(--stamp-bright);
-  --engraving-ink: var(--stamp);
-  --engraving-wash: var(--stamp-wash);
-}
-
-.room-ernesto {
-  --engraving: var(--sepia);
-  --engraving-bright: var(--sepia-bright);
-  --engraving-ink: var(--sepia);
-  --engraving-wash: var(--sepia-wash);
-}
-
-/* The light under Ernesto's door: a real presence indicator, lit only while
-   the girls are working. Dies with prefers-reduced-motion like all motion. */
+/* Lit only while an agent is working behind the door. */
 @keyframes door-light {
   0%, 100% { opacity: 0.55; }
   50% { opacity: 1; }
 }
 
 .door-light {
-  height: 3px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--sepia-bright) 18%,
-    #f2d78a 50%,
-    var(--sepia-bright) 82%,
-    transparent 100%
-  );
+  height: 4px;
+  background: var(--sun);
   animation: door-light 2.4s ease-in-out infinite;
 }

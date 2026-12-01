@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useNotionData } from "../../lib/hooks/useNotionData";
+import { dayLabel } from "../../lib/social/submission-state";
+import { PageHead } from "../../components/Ui";
 import { filterPages, pageUrl, type PublicPage } from "../../lib/social/views";
 
 /**
@@ -19,46 +21,36 @@ export default function WebsitePage() {
     const shown = useMemo(() => filterPages(items, term, status), [items, term, status]);
 
     return (
-        <div className="mx-auto max-w-5xl p-8 max-sm:p-4">
-            <header className="page-header">
-                <div>
-                    <h1 className="page-title">Sito</h1>
-                    <p className="page-subtitle">Ogni pagina di ggomed.co.uk e il suo stato — sola lettura.</p>
-                </div>
-            </header>
-            <section className="paper mb-5 border border-paper-edge p-5 text-[14px] text-paper-foreground">
-                <div className="mb-3 flex flex-wrap gap-3">
-                    <input aria-label="Cerca pagine" placeholder="Cerca per titolo o indirizzo" value={term} onChange={(e) => setTerm(e.target.value)}
-                        className="min-w-[220px] flex-1 border border-paper-edge bg-transparent px-2 py-1" />
-                    <select aria-label="Filtra per stato" value={status} onChange={(e) => setStatus(e.target.value)} className="border border-paper-edge bg-transparent px-2 py-1">
-                        {statuses.map((s) => <option key={s} value={s}>{s === "All" ? "Tutti" : s}</option>)}
+        <div className="pb-12">
+            <PageHead title="Pagine del sito" lead="Ogni pagina di ggomed.co.uk e il suo stato. Solo da leggere: se qualcosa va cambiato, manda un brief." />
+            <div className="px-10 max-sm:px-5">
+                <div className="mb-5 grid grid-cols-[minmax(0,1fr)_auto] gap-3 max-sm:grid-cols-1">
+                    <input type="search" aria-label="Cerca pagine" placeholder="Cerca per titolo o indirizzo" value={term} onChange={(e) => setTerm(e.target.value)} className="field" />
+                    <select aria-label="Filtra per stato" value={status} onChange={(e) => setStatus(e.target.value)} className="field">
+                        {statuses.map((s) => <option key={s} value={s}>{s === "All" ? "Tutti gli stati" : s}</option>)}
                     </select>
                 </div>
-                {loading ? <p>Carico…</p> : error ? <p role="alert">{error}</p> : (
+                {loading ? <p className="text-soft">Carico…</p> : error ? <p className="notice" role="alert">{error}</p> : (
                     <>
-                        <p className="mb-2 text-[12px] text-paper-foreground-soft">{shown.length} di {items.length} pagine</p>
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-[13px] [&_td]:border-t [&_td]:border-paper-edge [&_td]:py-1.5 [&_td]:pr-4 [&_th]:pb-1.5 [&_th]:pr-4 [&_th]:font-semibold">
-                                <thead><tr className="text-left"><th>Pagina</th><th>Tipo</th><th>Stato</th><th>Ultima revisione</th><th>Ultima modifica</th></tr></thead>
-                                <tbody>
-                                    {shown.map((i) => {
-                                        const url = pageUrl(i.slug);
-                                        return (
-                                            <tr key={i.id}>
-                                                <td>{url ? <a className="underline" href={url} target="_blank" rel="noreferrer">{i.title}</a> : i.title}</td>
-                                                <td>{i.contentType}</td>
-                                                <td>{i.status}</td>
-                                                <td>{i.lastReviewed ? i.lastReviewed.slice(0, 10) : "—"}</td>
-                                                <td>{i.lastEditedTime ? new Date(i.lastEditedTime).toLocaleDateString("it-IT") : "—"}</td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
+                        <p className="mb-2 text-soft" role="status">{shown.length} di {items.length} pagine</p>
+                        <ul>
+                            {shown.map((i) => {
+                                const url = pageUrl(i.slug);
+                                return (
+                                    <li key={i.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-6 border-t border-line py-3 max-sm:grid-cols-1">
+                                        <p className="min-w-0 font-semibold">{url ? <a className="underline" href={url} target="_blank" rel="noreferrer">{i.title}</a> : i.title}</p>
+                                        <p>{[i.contentType, i.status].filter(Boolean).join(", ")}</p>
+                                        <p className="text-soft">
+                                            {i.lastReviewed ? `Rivista ${dayLabel(i.lastReviewed.slice(0, 10), true)}` : "Revisione non indicata"}
+                                            {i.lastEditedTime ? `, modificata ${dayLabel(i.lastEditedTime, true)}` : ""}
+                                        </p>
+                                    </li>
+                                );
+                            })}
+                        </ul>
                     </>
                 )}
-            </section>
+            </div>
         </div>
     );
 }

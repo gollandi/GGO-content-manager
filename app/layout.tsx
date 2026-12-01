@@ -1,26 +1,13 @@
 import type { Metadata } from "next";
-import { Archivo, Archivo_Narrow, Bodoni_Moda } from "next/font/google";
+import { Familjen_Grotesk } from "next/font/google";
 import "./globals.css";
 import Providers from "../components/Providers";
 import ShellGate from "../components/ShellGate";
 
-const archivo = Archivo({
+const familjen = Familjen_Grotesk({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-archivo"
-});
-
-const archivoNarrow = Archivo_Narrow({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-archivo-narrow"
-});
-
-const bodoni = Bodoni_Moda({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  style: ["normal", "italic"],
-  variable: "--font-bodoni"
+  variable: "--font-familjen"
 });
 
 export const metadata: Metadata = {
@@ -34,18 +21,19 @@ export const metadata: Metadata = {
  */
 const DIRECTION_CONTRACT = `<!--
   IMPECCABLE DIRECTION CONTRACT
-  THESIS: This cockpit is the register the house is signed into, not a dashboard
-  about it. It refuses the sidebar + KPI tiles + filterable table arrangement.
-  OWN-WORLD: Intaglio blue-black plate, generated guilloche, safety paper only
-  where a real document sits, oxblood reserved for sealing alone, violet stamps
-  for state. Square corners, engraved hairlines. No shadows, gradients or pills.
-  Bodoni Moda / Archivo Narrow / Archivo.
-  STORY: JJ reads which rooms want him from the counterfoil wall, opens that
-  room's register, sees the asset at document scale, and seals it or sends it back.
-  FIRST VIEWPORT: The counterfoil wall. One perforated stub per room on the
-  plate; tally marks for volume; seal sockets reading pending against sealed;
-  torn oxblood stubs marking the rooms that need attention.
-  FORM: Il Registro, candidate 3 of the grounded list, seed key 9055bf41.
+  THESIS: One decision at a time, at full size, in the colours of an Olivetti
+  poster. It refuses the dark register, the KPI wall and the five-button foot.
+  OWN-WORLD: White ground, flat square fields (sun yellow, rose, leaf, stone),
+  quarter circles as the only ornament, one grotesque in four weights. Rounded
+  corners belong to what you press or fill in. Red is the colour of publishing
+  and of nothing else. Behind a post the ground is neutral grey.
+  STORY: JJ opens on the first post, reads where and when it goes, and approves
+  it in two steps or sends it back with a note. Diletta opens on what is hers to
+  do and brings finished work against the free days of the calendar.
+  FIRST VIEWPORT: The post on its neutral stage, the next ones in the yellow
+  strip under it, the facts and the two acts beside it.
+  FORM: Olivetti (direction A, chosen by JJ on 1 December 2026, with the neutral
+  ground of B and the free days of C), seed key 8b7db7fe351650fd7021aac75f243dfa.
   FINISH: unreviewed and undocumented is unfinished; this build ends with the
   finish review, the verdict, and DESIGN.md
 -->`;
@@ -57,8 +45,8 @@ export default function RootLayout({
 }) {
   return (
     <html
-      lang="en"
-      className={`${archivo.variable} ${archivoNarrow.variable} ${bodoni.variable}`}
+      lang="it"
+      className={familjen.variable}
       suppressHydrationWarning
     >
       <body className="font-sans bg-plate text-plate-foreground antialiased">

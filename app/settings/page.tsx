@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
+import { PageHead } from "../../components/Ui";
 
 /**
  * Settings — today one real thing: who else may enter the cockpit.
@@ -41,7 +42,7 @@ function Agreements() {
   const load = useCallback(async () => {
     const r = await fetch("/api/contract/records", { cache: "no-store" });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) return setError(j.error || "Could not read the signatures.");
+    if (!r.ok) return setError(j.error || "Non riesco a leggere le firme.");
     setRows(j.records); setBroken(j.chainBrokenAt);
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -50,34 +51,37 @@ function Agreements() {
   const latest = (r: SignatureRow) => contractors.filter((c) => c.signatory_email === r.signatory_email).at(-1)?.record_id === r.record_id;
   const countersigned = (r: SignatureRow) => (rows ?? []).some((c) => c.signatory_role === "company" && c.countersigns === r.signatory_email && c.contract_sha256 === r.contract_sha256);
   const sign = async (r: SignatureRow) => {
-    if (!window.confirm(`Sign version ${r.contract_version} for GGO Med Ltd as its director? This is your electronic signature.`)) return;
+    if (!window.confirm(`Firmare la versione ${r.contract_version} per GGO Med Ltd come amministratore? È la tua firma elettronica.`)) return;
     setError("");
     const res = await fetch("/api/contract/countersign", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email: r.signatory_email, contractSha256: r.contract_sha256, typedName: typed[r.record_id] ?? "", confirm: true }) });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok) setError(j.error || "Not signed.");
+    if (!res.ok) setError(j.error || "Firma non registrata.");
     await load();
   };
   return (
-    <section className="paper mt-6 border border-paper-edge p-5 text-sm text-paper-foreground">
-      <h2 className="column-label column-label-paper mb-3">Agreements</h2>
-      {broken && <p role="alert" className="mb-2">The signature records need attention: {broken}. Nothing new can be signed until they are looked at.</p>}
-      {error && <p role="alert" className="mb-2">{error}</p>}
-      {rows === null ? <p>Reading…</p> : contractors.length === 0 ? <p>No agreement signed yet. A collaborator signs during their invitation.</p> : (
-        <ul className="divide-y divide-paper-edge">
+    <section className="mt-10 border-t border-line pt-5">
+      <h2 className="mb-3 text-[1.25rem] font-bold">Accordi</h2>
+      {broken && <p role="alert" className="notice mb-2">I registri delle firme richiedono attenzione: {broken}. Finché non li controlli non si può firmare niente di nuovo.</p>}
+      {error && <p role="alert" className="notice mb-2">{error}</p>}
+      {rows === null ? <p className="text-soft">Leggo…</p> : contractors.length === 0 ? <p className="text-soft">Nessun accordo firmato finora. Un collaboratore firma durante l&apos;invito.</p> : (
+        <ul className="divide-y divide-line border-t border-line">
           {contractors.map((r) => (
             <li key={r.record_id} className="py-3">
-              <div>{r.signatory_name_typed} <span className="text-paper-foreground-soft">· {r.signatory_email}</span></div>
-              <div className="column-label column-label-paper mt-1">
-                {r.contract_id} v{r.contract_version} · signed {new Date(r.accepted_at_utc).toLocaleString("en-GB")} from {r.ip_address} · {countersigned(r) ? "countersigned" : latest(r) ? "awaiting your signature" : "superseded"}
+              <div>{r.signatory_name_typed} <span className="text-soft">· {r.signatory_email}</span></div>
+              <div className="mt-1 text-soft">
+                {r.contract_id} v{r.contract_version} · firmato il {new Date(r.accepted_at_utc).toLocaleString("it-IT")} da {r.ip_address} · {countersigned(r) ? "controfirmato" : latest(r) ? "aspetta la tua firma" : "sostituito da una versione più recente"}
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <a className="underline" href={`/api/contract/signed?email=${encodeURIComponent(r.signatory_email)}`}>Download the signed copy</a>
+              <div className="mt-2 flex flex-wrap items-end gap-3">
+                <a className="act-text" href={`/api/contract/signed?email=${encodeURIComponent(r.signatory_email)}`}>Scarica la copia firmata</a>
                 {!countersigned(r) && latest(r) && (
                   <>
-                    <input aria-label="Your full name" placeholder="Your full name" value={typed[r.record_id] ?? ""}
-                      onChange={(e) => setTyped({ ...typed, [r.record_id]: e.target.value })} className="border border-paper-edge bg-transparent px-2 py-1" />
-                    <button type="button" className="act-seal" disabled={!(typed[r.record_id] ?? "").trim()} onClick={() => sign(r)}>Sign for GGO Med Ltd</button>
+                    <div>
+                      <label htmlFor={`cs-${r.record_id}`} className="label">Il tuo nome e cognome</label>
+                      <input id={`cs-${r.record_id}`} value={typed[r.record_id] ?? ""}
+                        onChange={(e) => setTyped({ ...typed, [r.record_id]: e.target.value })} className="field mt-1.5" />
+                    </div>
+                    <button type="button" className="act-outline" disabled={!(typed[r.record_id] ?? "").trim()} onClick={() => sign(r)}>Firma per GGO Med Ltd</button>
                   </>
                 )}
               </div>
@@ -89,15 +93,11 @@ function Agreements() {
   );
 }
 
+const STATUS_LABEL: Record<Collaborator["status"], string> = { active: "attivo", invited: "invitato", disabled: "disattivato" };
+
 const ROLE_COPY: Record<string, string> = {
-  social: "Social media — the social queue (add a note, mark ready for JJ, request changes), media upload, analytics, the website (read-only), and briefs and strategies to the house under their own name. Never approves or publishes.",
+  social: "Social media: la coda social (aggiungere una nota, segnare come pronto per JJ, chiedere modifiche), il caricamento dei media, le analisi, il sito (solo lettura) e brief e strategie alla casa a proprio nome. Non approva e non pubblica mai.",
 };
-
-/** The quiet act on paper: act-quiet is drawn for the dark plate and vanishes here. */
-const onPaper = { color: "var(--paper-fg)", borderColor: "var(--paper-edge)" };
-
-const field =
-  "w-full border border-paper-edge bg-transparent px-3 py-2 text-sm text-paper-foreground outline-none focus:border-engraving-ink";
 
 export default function SettingsPage() {
   const { data: session, status } = useSession();
@@ -112,7 +112,7 @@ export default function SettingsPage() {
   const load = useCallback(async () => {
     const res = await fetch("/api/collaborators", { cache: "no-store" });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) setError(data.error || "Could not read the collaborators.");
+    if (!res.ok) setError(data.error || "Non riesco a leggere i collaboratori.");
     else setUsers(data.users);
   }, []);
 
@@ -131,7 +131,7 @@ export default function SettingsPage() {
         body: JSON.stringify({ email: target.email, name: target.name, role: "social" }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) return setError(data.error || "The invitation failed.");
+      if (!res.ok) return setError(data.error || "Invito non riuscito.");
       setLink({ email: data.user.email, url: data.link, expiresAt: data.expiresAt });
       setEmail("");
       setName("");
@@ -157,7 +157,7 @@ export default function SettingsPage() {
         body: JSON.stringify({ email: u.email, handle }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) setError(data.error || "The change failed.");
+      if (!res.ok) setError(data.error || "Modifica non riuscita.");
       await load();
     } finally {
       setBusy(false);
@@ -168,8 +168,8 @@ export default function SettingsPage() {
     const question = disabled
       // Once switched off they cannot sign in to fetch their signed agreement:
       // it must reach them first (contract record-keeping, JJ 27 Nov 2026).
-      ? `Switch off ${u.name}'s access now? Their next request is refused. Nothing is deleted.\n\nBefore you do: if they signed an agreement, download their signed copy under Agreements below and send it to them. Once switched off, they can no longer download it from the cockpit.`
-      : `Switch ${u.name}'s access back on?`;
+      ? `Disattivare ora l'accesso di ${u.name}? La sua prossima richiesta viene rifiutata. Non si cancella niente.\n\nPrima: se ha firmato un accordo, scarica la sua copia firmata da «Accordi» qui sotto e mandagliela. Una volta disattivato non potrà più scaricarla dal cockpit.`
+      : `Riattivare l'accesso di ${u.name}?`;
     if (!window.confirm(question)) return;
     setBusy(true);
     setError("");
@@ -180,112 +180,108 @@ export default function SettingsPage() {
         body: JSON.stringify({ email: u.email, disabled }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) setError(data.error || "The change failed.");
+      if (!res.ok) setError(data.error || "Modifica non riuscita.");
       await load();
     } finally {
       setBusy(false);
     }
   };
 
-  if (status === "loading") return <p className="column-label p-8">Opening…</p>;
+  if (status === "loading") return <p className="px-10 py-9 text-soft max-sm:px-5">Apro…</p>;
   if (!isAdmin) {
     return (
-      <div className="p-8">
-        <h1 className="page-title">Settings</h1>
-        <p className="mt-2 text-sm">Only the cockpit&apos;s owner manages access.</p>
+      <div>
+        <PageHead title="Impostazioni" lead="Solo il titolare del cockpit gestisce gli accessi." />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-3xl p-8 max-sm:p-4">
-      <header className="page-header">
-        <div>
-          <h1 className="page-title">Collaborators</h1>
-          <p className="page-subtitle">Who else may enter the cockpit, and what they may do there.</p>
-        </div>
-      </header>
+    <div className="pb-12">
+      <PageHead title="Collaboratori" lead="Chi altro può entrare nel cockpit e che cosa può fare." />
+      <div className="max-w-3xl px-10 max-sm:px-5">
+        {error && <p role="alert" className="notice mb-4">{error}</p>}
 
-      {error && <p role="alert" className="mb-4 border border-seal px-3 py-2 text-[13px] text-seal">{error}</p>}
-
-      <section className="paper mb-6 border border-paper-edge p-5">
-        <h2 className="column-label column-label-paper mb-3">Invite</h2>
-        <p className="mb-4 text-sm text-paper-foreground">{ROLE_COPY.social}</p>
-        <form
-          onSubmit={(e) => { e.preventDefault(); invite({ email, name }); }}
-          className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
-        >
-          <label className="block text-sm">
-            <span className="column-label column-label-paper mb-1 block">Name</span>
-            <input className={field} value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} />
-          </label>
-          <label className="block text-sm">
-            <span className="column-label column-label-paper mb-1 block">Email</span>
-            <input className={field} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </label>
-          <button type="submit" disabled={busy} className="act-void" style={onPaper}>Create link</button>
-        </form>
-
-        {link && (
-          <div className="mt-5 border border-engraving-ink p-4 text-sm text-paper-foreground">
-            <p className="mb-2">
-              Send this link to <strong>{link.email}</strong> yourself (message or email). It works once and
-              expires {new Date(link.expiresAt).toLocaleString("en-GB")}. It is shown only now.
-            </p>
-            <div className="flex gap-2 max-sm:flex-col">
-              <input readOnly className={field} value={link.url} onFocus={(e) => e.currentTarget.select()} />
-              <button type="button" className="act-void" style={onPaper} onClick={() => navigator.clipboard?.writeText(link.url)}>Copy</button>
+        <section className="field-rose mb-10 p-5 max-sm:p-4">
+          <h2 className="text-[1.25rem] font-bold">Invita</h2>
+          <p className="mb-4 mt-1">{ROLE_COPY.social}</p>
+          <form
+            onSubmit={(e) => { e.preventDefault(); invite({ email, name }); }}
+            className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+          >
+            <div>
+              <label htmlFor="invite-name" className="label">Nome</label>
+              <input id="invite-name" className="field mt-1.5" value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} />
             </div>
-          </div>
-        )}
-      </section>
+            <div>
+              <label htmlFor="invite-email" className="label">Email</label>
+              <input id="invite-email" className="field mt-1.5" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            </div>
+            <button type="submit" disabled={busy} className="act-primary">Crea il link</button>
+          </form>
 
-      <section className="paper border border-paper-edge p-5">
-        <h2 className="column-label column-label-paper mb-3">People</h2>
-        {users === null ? (
-          <p className="text-sm">Reading…</p>
-        ) : users.length === 0 ? (
-          <p className="text-sm">No collaborators yet. You are the only person with access.</p>
-        ) : (
-          <ul className="divide-y divide-paper-edge">
-            {users.map((u) => (
-              <li key={u.email} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-                <div className="min-w-0">
-                  <div className="text-paper-foreground">{u.name} <span className="text-paper-foreground-soft">· {u.email}</span></div>
-                  <div className="column-label column-label-paper mt-1">
-                    {u.role} · {u.status === "invited"
-                      ? (u.inviteExpiresAt ? `invited, link valid until ${new Date(u.inviteExpiresAt).toLocaleString("en-GB")}` : "invited, link expired")
-                      : u.status}
+          {link && (
+            <div className="mt-5 border-t border-line pt-4" role="status">
+              <p className="mb-2">
+                Manda tu questo link a <strong>{link.email}</strong> (messaggio o email). Funziona una volta sola e
+                scade il {new Date(link.expiresAt).toLocaleString("it-IT")}. Lo vedi solo adesso.
+              </p>
+              <div className="flex gap-2 max-sm:flex-col">
+                <label htmlFor="invite-link" className="sr-only">Link di invito</label>
+                <input id="invite-link" readOnly className="field" value={link.url} onFocus={(e) => e.currentTarget.select()} />
+                <button type="button" className="act-outline" onClick={() => navigator.clipboard?.writeText(link.url)}>Copia</button>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section>
+          <h2 className="mb-3 text-[1.25rem] font-bold">Persone</h2>
+          {users === null ? (
+            <p className="text-soft">Leggo…</p>
+          ) : users.length === 0 ? (
+            <p className="text-soft">Ancora nessun collaboratore. Sei l&apos;unica persona con accesso.</p>
+          ) : (
+            <ul className="divide-y divide-line border-t border-line">
+              {users.map((u) => (
+                <li key={u.email} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <div>{u.name} <span className="text-soft">· {u.email}</span></div>
+                    <div className="mt-1 text-soft">
+                      {u.role} · {u.status === "invited"
+                        ? (u.inviteExpiresAt ? `invitato, link valido fino al ${new Date(u.inviteExpiresAt).toLocaleString("it-IT")}` : "invitato, link scaduto")
+                        : STATUS_LABEL[u.status] ?? u.status}
+                    </div>
+                    <div className="mt-2">
+                      <label htmlFor={`handle-${u.email}`} className="label">Nome sulla bacheca della casa</label>
+                      <select id={`handle-${u.email}`} disabled={busy} value={u.houseHandle ?? ""}
+                        onChange={(e) => setHandle(u, e.target.value || null)} className="field mt-1.5">
+                        <option value="">nessuno: non può dare brief alla casa</option>
+                        {handles.map((h) => <option key={h} value={h}>{h}</option>)}
+                      </select>
+                    </div>
                   </div>
-                  <label className="mt-1 block text-[12px] text-paper-foreground-soft">
-                    Name on the house board{" "}
-                    <select aria-label={`House board name for ${u.name}`} disabled={busy} value={u.houseHandle ?? ""}
-                      onChange={(e) => setHandle(u, e.target.value || null)} className="border border-paper-edge bg-transparent">
-                      <option value="">none — cannot brief the house</option>
-                      {handles.map((h) => <option key={h} value={h}>{h}</option>)}
-                    </select>
-                  </label>
-                </div>
-                <div className="flex gap-2">
-                  <button type="button" disabled={busy} className="act-void" style={onPaper}
-                    onClick={() => invite({ email: u.email, name: u.name },
-                      u.status === "disabled"
-                        ? `${u.name}'s access is switched off. A new link lets them back in once they use it to set a new password. Continue?`
-                        : `Create a new link for ${u.name}? Their current password keeps working until the new link is used.`)}>
-                    New link
-                  </button>
-                  {u.status === "disabled" ? (
-                    <button type="button" disabled={busy} className="act-void" style={onPaper} onClick={() => setAccess(u, false)}>Switch on</button>
-                  ) : (
-                    <button type="button" disabled={busy} className="act-void" style={onPaper} onClick={() => setAccess(u, true)}>Switch off</button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <Agreements />
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" disabled={busy} className="act-outline"
+                      onClick={() => invite({ email: u.email, name: u.name },
+                        u.status === "disabled"
+                          ? `L'accesso di ${u.name} è disattivato. Un nuovo link lo fa rientrare quando lo usa per scegliere una nuova password. Continuare?`
+                          : `Creare un nuovo link per ${u.name}? La sua password attuale continua a funzionare finché non usa il nuovo link.`)}>
+                      Nuovo link
+                    </button>
+                    {u.status === "disabled" ? (
+                      <button type="button" disabled={busy} className="act-outline" onClick={() => setAccess(u, false)}>Riattiva</button>
+                    ) : (
+                      <button type="button" disabled={busy} className="act-outline" onClick={() => setAccess(u, true)}>Disattiva</button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <Agreements />
+      </div>
     </div>
   );
 }

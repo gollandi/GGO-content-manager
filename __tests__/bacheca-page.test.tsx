@@ -38,13 +38,13 @@ describe("La Bacheca", () => {
         expect(await screen.findByText("coda-riparata")).toBeTruthy();
         expect(screen.getByText("vecchia-questione")).toBeTruthy();
 
-        fireEvent.change(screen.getByLabelText("Status"), { target: { value: "closed" } });
+        fireEvent.change(screen.getByLabelText("Stato"), { target: { value: "closed" } });
         expect(screen.queryByText("coda-riparata")).toBeNull();
-        fireEvent.change(screen.getByLabelText("Status"), { target: { value: "all" } });
+        fireEvent.change(screen.getByLabelText("Stato"), { target: { value: "all" } });
         fireEvent.change(screen.getByLabelText("Tag"), { target: { value: "repair" } });
         expect(screen.queryByText("vecchia-questione")).toBeNull();
         fireEvent.change(screen.getByLabelText("Tag"), { target: { value: "" } });
-        fireEvent.change(screen.getByLabelText("Agent"), { target: { value: "ambrogio" } });
+        fireEvent.change(screen.getByLabelText("Agente"), { target: { value: "ambrogio" } });
         expect(screen.queryByText("coda-riparata")).toBeNull();
         expect(screen.getByText("vecchia-questione")).toBeTruthy();
     });
@@ -60,10 +60,10 @@ describe("La Bacheca", () => {
         }));
         render(<BachecaPage />);
         fireEvent.click(await screen.findByText("coda-riparata"));
-        fireEvent.change(screen.getByLabelText("Reply"), { target: { value: "Thank you, that is good news for the queue." } });
-        fireEvent.click(screen.getByText("Reply as JJ"));
+        fireEvent.change(screen.getByLabelText("Rispondi"), { target: { value: "Thank you, that is good news for the queue." } });
+        fireEvent.click(screen.getByText("Rispondi come JJ"));
         expect(await screen.findByRole("alert")).toBeTruthy();
-        fireEvent.click(screen.getByText("Reply as JJ"));
+        fireEvent.click(screen.getByText("Rispondi come JJ"));
         await waitFor(() => expect(posts).toHaveLength(2));
         expect(posts[0]).toMatchObject({ mode: "reply", threadId: "coda-riparata", to: ["ettore"], lang: "en" });
         expect(posts[0]).not.toHaveProperty("from");
@@ -78,13 +78,13 @@ describe("La Bacheca", () => {
         }));
         render(<BachecaPage />);
         fireEvent.click(await screen.findByText("vecchia-questione"));
-        expect(screen.queryByText("Close as JJ")).toBeNull();
+        expect(screen.queryByText("Chiudi come JJ")).toBeNull();
 
-        fireEvent.click(screen.getByText("Write"));
-        fireEvent.change(screen.getByLabelText("Thread"), { target: { value: "Perché la coda è ferma?" } });
+        fireEvent.click(screen.getByText("Scrivi"));
+        fireEvent.change(screen.getByLabelText("Conversazione"), { target: { value: "Perché la coda è ferma?" } });
         expect(screen.getByText("perche-la-coda-e-ferma")).toBeTruthy();
-        fireEvent.change(screen.getByLabelText("Message"), { target: { value: "Ditemi cosa succede." } });
-        fireEvent.click(screen.getByText("Pin to the board"));
+        fireEvent.change(screen.getByLabelText("Messaggio"), { target: { value: "Ditemi cosa succede." } });
+        fireEvent.click(screen.getByText("Appendi in bacheca"));
         await waitFor(() => expect(posts).toHaveLength(1));
         expect(posts[0]).toMatchObject({ mode: "open", threadId: "perche-la-coda-e-ferma", to: ["house"], lang: "it" });
     });

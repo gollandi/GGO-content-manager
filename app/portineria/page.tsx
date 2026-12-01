@@ -3,6 +3,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import HousePulse from "../../components/HousePulse";
+import { PageHead } from "../../components/Ui";
 
 // recharts (with its D3 deps) is a large bundle — load it only when the
 // charts actually render, off the route's critical path.
@@ -34,6 +35,12 @@ function fmtPct(value: number | null | undefined): string {
 
 function dateKey(value: string | null): string {
     return value?.slice(0, 10) || "No week";
+}
+
+/** The fallback key is data (it is also written into the brief); only the shown form is Italian. */
+function weekLabel(value: string | null): string {
+    const key = dateKey(value);
+    return key === "No week" ? "Senza settimana" : key;
 }
 
 function nextImpactDate(): string {
@@ -184,56 +191,45 @@ export default function PortineriaPage() {
     }
 
     return (
-        <>
-            <div className={styles.page}>
-                <header className={styles.header}>
-                    <div>
-                        <p className="column-label">La Portineria</p>
-                        <h1 className="document-title mt-1.5 text-[30px] text-plate-foreground-strong max-sm:text-[24px]">
-                            La Portineria
-                        </h1>
-                        <p className={styles.subtitle}>
-                            Banco di ingresso dei segnali esterni. Legge il performance snapshot
-                            scritto dagli ingester di Ernesto e lo smista nel ciclo operativo senza
-                            duplicare il dato analitico.
-                        </p>
-                    </div>
-                    <div className={styles.headerStamp}>Read signal · write work</div>
-                </header>
-
+        <div className={styles.page}>
+            <PageHead
+                title="La Portineria"
+                lead="Banco di ingresso dei segnali esterni. Legge il performance snapshot scritto dagli ingester di Ernesto e lo smista nel ciclo operativo, senza duplicare il dato analitico."
+            />
+            <div className={styles.body}>
                 <HousePulse />
 
                 <div className={styles.summaryGrid}>
                     <div className={styles.summaryCard}>
-                        <div className={styles.summaryLabel}>Signals</div>
-                        <div className={styles.summaryValue}>{loading ? "..." : totals.rows}</div>
-                        <div className={styles.summaryNote}>rows from performance snapshot</div>
+                        <div className={styles.summaryLabel}>Segnali</div>
+                        <div className={styles.summaryValue}>{loading ? "…" : totals.rows}</div>
+                        <div className={styles.summaryNote}>righe del performance snapshot</div>
                     </div>
                     <div className={styles.summaryCard}>
-                        <div className={styles.summaryLabel}>Impressions</div>
-                        <div className={styles.summaryValue}>{loading ? "..." : fmt(totals.impressions)}</div>
-                        <div className={styles.summaryNote}>search/social reach</div>
+                        <div className={styles.summaryLabel}>Impression</div>
+                        <div className={styles.summaryValue}>{loading ? "…" : fmt(totals.impressions)}</div>
+                        <div className={styles.summaryNote}>copertura search e social</div>
                     </div>
                     <div className={styles.summaryCard}>
-                        <div className={styles.summaryLabel}>Clicks</div>
-                        <div className={styles.summaryValue}>{loading ? "..." : fmt(totals.clicks)}</div>
-                        <div className={styles.summaryNote}>weighted CTR {fmtPct(totals.ctr)}</div>
+                        <div className={styles.summaryLabel}>Clic</div>
+                        <div className={styles.summaryValue}>{loading ? "…" : fmt(totals.clicks)}</div>
+                        <div className={styles.summaryNote}>CTR ponderato {fmtPct(totals.ctr)}</div>
                     </div>
                     <div className={styles.summaryCard}>
-                        <div className={styles.summaryLabel}>Sessions</div>
-                        <div className={styles.summaryValue}>{loading ? "..." : fmt(totals.sessions)}</div>
-                        <div className={styles.summaryNote}>GA4-side traffic</div>
+                        <div className={styles.summaryLabel}>Sessioni</div>
+                        <div className={styles.summaryValue}>{loading ? "…" : fmt(totals.sessions)}</div>
+                        <div className={styles.summaryNote}>traffico lato GA4</div>
                     </div>
                     <div className={styles.summaryCard}>
-                        <div className={styles.summaryLabel}>To Smistare</div>
-                        <div className={styles.summaryValue}>{loading ? "..." : prioritySignals.length}</div>
-                        <div className={styles.summaryNote}>high-signal operational candidates</div>
+                        <div className={styles.summaryLabel}>Da smistare</div>
+                        <div className={styles.summaryValue}>{loading ? "…" : prioritySignals.length}</div>
+                        <div className={styles.summaryNote}>candidati operativi forti</div>
                     </div>
                 </div>
 
                 {error && (
-                    <div className="mb-4 border border-seal px-3 py-2 text-xs text-seal-bright">
-                        Performance snapshot unavailable: {error}
+                    <div className="notice mb-6" role="alert">
+                        Performance snapshot non disponibile: {error}
                     </div>
                 )}
 
@@ -241,7 +237,7 @@ export default function PortineriaPage() {
                     <section className={styles.panel}>
                         <div className={styles.panelHeader}>
                             <h2 className={styles.panelTitle}>Segnali nel tempo</h2>
-                            <span className={styles.panelLabel}>Last 12 weeks</span>
+                            <span className={styles.panelLabel}>Ultime 12 settimane</span>
                         </div>
                         <div className={styles.chartGrid}>
                             {mounted && (
@@ -257,11 +253,11 @@ export default function PortineriaPage() {
                     <section className={styles.panel}>
                         <div className={styles.panelHeader}>
                             <h2 className={styles.panelTitle}>Da smistare</h2>
-                            <span className={styles.panelLabel}>Portineria to Ernesto</span>
+                            <span className={styles.panelLabel}>Dalla Portineria a Ernesto</span>
                         </div>
                         <div className={styles.signalList}>
                             {!loading && prioritySignals.length === 0 && (
-                                <p className={styles.empty}>Nessun segnale prioritario nel snapshot corrente.</p>
+                                <p className={styles.empty}>Nessun segnale prioritario nello snapshot corrente.</p>
                             )}
                             {prioritySignals.map((row) => {
                                 const state = dispatch[row.id] ?? "idle";
@@ -269,20 +265,20 @@ export default function PortineriaPage() {
                                     <article key={row.id} className={styles.signalCard}>
                                         <div className={styles.signalTop}>
                                             <div>
-                                                <h3 className={styles.signalTitle}>{row.title || "(untitled)"}</h3>
+                                                <h3 className={styles.signalTitle}>{row.title || "(senza titolo)"}</h3>
                                                 <p className={styles.signalMeta}>
-                                                    {dateKey(row.weekOf)} · {[row.source, row.channel].filter(Boolean).join(" / ") || "Unknown"}
+                                                    {weekLabel(row.weekOf)} · {[row.source, row.channel].filter(Boolean).join(" / ") || "Fonte sconosciuta"}
                                                 </p>
                                             </div>
-                                            <span className={styles.sourcePill}>score {signalScore(row).toFixed(1)}</span>
+                                            <span className={styles.score}>punteggio {signalScore(row).toFixed(1)}</span>
                                         </div>
                                         <div className={styles.signalStats}>
                                             <div className={styles.metric}>
-                                                <span className={styles.metaLabel}>Imp.</span>
+                                                <span className={styles.metaLabel}>Impr.</span>
                                                 <strong>{fmt(row.impressions)}</strong>
                                             </div>
                                             <div className={styles.metric}>
-                                                <span className={styles.metaLabel}>Clicks</span>
+                                                <span className={styles.metaLabel}>Clic</span>
                                                 <strong>{fmt(row.clicks)}</strong>
                                             </div>
                                             <div className={styles.metric}>
@@ -296,21 +292,21 @@ export default function PortineriaPage() {
                                         </div>
                                         <div className={styles.actions}>
                                             <button
-                                                className={styles.button}
+                                                className="act-outline"
                                                 disabled={state === "sending" || state === "sent"}
                                                 onClick={() => sendToErnesto(row)}
                                                 type="button"
                                             >
                                                 {state === "sending"
-                                                    ? "Smisto..."
+                                                    ? "Smisto…"
                                                     : state === "sent"
                                                       ? "Smistato"
                                                       : "Smista a Ernesto"}
                                             </button>
-                                            <span className={styles.statusLine}>
+                                            <span className={state === "error" ? "font-semibold text-alarm" : styles.statusLine} role={state === "error" ? "alert" : undefined}>
                                                 {state === "error"
-                                                    ? "Scrittura fallita: controlla sessione/permessi."
-                                                    : "Crea una Content Need, non una copia analytics."}
+                                                    ? "Scrittura non riuscita: controlla sessione e permessi."
+                                                    : "Crea una Content Need, non una copia dei dati analytics."}
                                             </span>
                                         </div>
                                     </article>
@@ -320,35 +316,35 @@ export default function PortineriaPage() {
                     </section>
                 </div>
 
-                <section className={`${styles.panel} mt-5`}>
+                <section className={styles.panel}>
                     <div className={styles.panelHeader}>
                         <h2 className={styles.panelTitle}>Registro segnali</h2>
-                        <span className={styles.panelLabel}>{sortedRows.length} rows</span>
+                        <span className={styles.panelLabel}>{sortedRows.length} righe</span>
                     </div>
-                    <div className={styles.tableWrap}>
+                    <div className={styles.tableWrap} role="region" aria-label="Tabella, scorre di lato" tabIndex={0}>
                         <table className={styles.table}>
                             <thead>
                                 <tr>
-                                    <th>Signal</th>
-                                    <th>Week</th>
-                                    <th>Source</th>
-                                    <th>Imp.</th>
-                                    <th>Clicks</th>
+                                    <th>Segnale</th>
+                                    <th>Settimana</th>
+                                    <th>Fonte</th>
+                                    <th>Impr.</th>
+                                    <th>Clic</th>
                                     <th>CTR</th>
-                                    <th>Avg pos.</th>
-                                    <th>Sessions</th>
+                                    <th>Pos. media</th>
+                                    <th>Sessioni</th>
                                     <th>Eng.</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {sortedRows.slice(0, 80).map((row) => (
                                     <tr key={row.id}>
-                                        <td className={styles.rowTitle}>{row.title || "(untitled)"}</td>
-                                        <td>{dateKey(row.weekOf)}</td>
+                                        <td className={styles.rowTitle}>{row.title || "(senza titolo)"}</td>
+                                        <td>{weekLabel(row.weekOf)}</td>
                                         <td>{[row.source, row.channel].filter(Boolean).join(" / ") || "-"}</td>
                                         <td>{fmt(row.impressions)}</td>
                                         <td className={n(row.clicks) === 0 && n(row.impressions) > 0 ? styles.negative : ""}>
-                                            {fmt(row.clicks)}
+                                            {fmt(row.clicks)}{n(row.clicks) === 0 && n(row.impressions) > 0 ? " (nessun clic)" : ""}
                                         </td>
                                         <td>{fmtPct(row.ctr)}</td>
                                         <td>{row.averagePosition ?? "-"}</td>
@@ -359,11 +355,11 @@ export default function PortineriaPage() {
                             </tbody>
                         </table>
                         {sortedRows.length > 80 && (
-                            <p className={styles.empty}>Showing first 80 signals from the current snapshot.</p>
+                            <p className={styles.empty}>Mostro i primi 80 segnali dello snapshot corrente.</p>
                         )}
                     </div>
                 </section>
             </div>
-        </>
+        </div>
     );
 }

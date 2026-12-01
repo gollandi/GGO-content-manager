@@ -12,15 +12,15 @@ export function RunConversation({ rows, endRef }: { rows: ConversationRow[]; end
     const visible = rows.filter(isConversationRow);
     const technical = rows.filter((row) => !isConversationRow(row));
     return <>
-        <div className="mb-4 max-h-[440px] space-y-4 overflow-y-auto text-sm">
+        <div className="mb-4 max-h-[440px] space-y-4 overflow-y-auto ">
             {visible.map((row) => row.kind === "jj" ?
-                <p key={row.key} className="ml-8 whitespace-pre-wrap border border-ggo-teal/30 bg-ggo-teal/10 p-3">{row.text}</p> :
-                <MarkdownBlock key={row.key} content={row.text} className="max-w-[70ch] text-[15px] leading-7" />)}
+                <p key={row.key} className="ml-8 whitespace-pre-wrap field-mint p-3">{row.text}</p> :
+                <MarkdownBlock key={row.key} content={row.text} className="max-w-[70ch] leading-7" />)}
             <div ref={endRef} />
         </div>
-        {technical.length > 0 && <details className="mb-4 border-t border-paper-edge pt-3">
-            <summary className="cursor-pointer text-xs font-semibold">Dettagli tecnici dell'esecuzione · {technical.length} eventi</summary>
-            <div className="mt-3 max-h-64 space-y-2 overflow-y-auto font-mono text-xs">
+        {technical.length > 0 && <details className="mb-4 border-t border-line pt-3">
+            <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Dettagli tecnici ({technical.length} eventi)</summary>
+            <div className="mt-3 max-h-64 space-y-2 overflow-y-auto font-mono text-[0.875rem]">
                 {technical.map((row) => <p key={row.key} className="whitespace-pre-wrap break-words">{row.text}</p>)}
             </div>
         </details>}

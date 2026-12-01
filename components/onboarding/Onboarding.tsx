@@ -16,9 +16,8 @@ import type { AcceptanceInput } from "../../lib/contracts/accept";
  * checks it against the text it rendered and records the time itself.
  */
 
-const panel = "paper border border-paper-edge p-6 text-[15px] leading-relaxed text-paper-foreground max-sm:p-4";
-const label = "column-label column-label-paper mb-2";
-const onPaper = { color: "var(--paper-fg)", borderColor: "var(--paper-edge)" };
+const panel = "leading-relaxed";
+const label = "label mb-2";
 
 type Step = { kind: "welcome" } | { kind: "how" } | { kind: "card"; i: number } | { kind: "full" } | { kind: "sign" };
 
@@ -78,8 +77,8 @@ export default function Onboarding({ view, mode, onSigned }: OnboardingProps) {
 
     const nav = (back: Step | null, next: Step | null, nextLabel = "Avanti") => (
         <div className="mt-5 flex justify-between gap-3">
-            {back ? <button type="button" className="act-quiet" style={onPaper} onClick={() => setStep(back)}>Indietro</button> : <span />}
-            {next && <button type="button" className="act-void" style={onPaper} onClick={() => setStep(next)}>{nextLabel}</button>}
+            {back ? <button type="button" className="act-quiet" onClick={() => setStep(back)}>Indietro</button> : <span />}
+            {next && <button type="button" className="act-primary" onClick={() => setStep(next)}>{nextLabel}</button>}
         </div>
     );
 
@@ -88,7 +87,7 @@ export default function Onboarding({ view, mode, onSigned }: OnboardingProps) {
             case "welcome":
                 return (
                     <>
-                        <h1 className="document-title text-[24px]">Ti diamo il benvenuto</h1>
+                        <h1 className="document-title text-[2rem]">Ti diamo il benvenuto</h1>
                         <p className="mt-3">{view.welcome}</p>
                         {nav(null, { kind: "how" }, "Inizia")}
                     </>
@@ -98,7 +97,7 @@ export default function Onboarding({ view, mode, onSigned }: OnboardingProps) {
                     <>
                         <div className={label}>Come lavoriamo</div>
                         <ul className="list-disc space-y-2 pl-5">{view.howWeWork.map((t) => <li key={t}>{t}</li>)}</ul>
-                        <div className="mt-4 border-t border-paper-edge pt-3 text-[14px]">
+                        <div className="mt-5 border-t border-line pt-4">
                             <div className={label}>Nel cockpit puoi</div>
                             <ul className="list-disc space-y-1 pl-5">
                                 <li>rivedere la coda social e segnare i post pronti per JJ, o chiedere modifiche;</li>
@@ -107,7 +106,7 @@ export default function Onboarding({ view, mode, onSigned }: OnboardingProps) {
                                 <li>leggere i numeri e ogni pagina del sito;</li>
                                 <li>caricare video.</li>
                             </ul>
-                            <p className="mt-2"><strong>Cosa aspetta JJ:</strong> la pubblicazione, in ogni forma — un post, una risposta a un commento, una pagina del sito, una newsletter. Niente diventa pubblico senza il suo sì.</p>
+                            <p className="mt-3"><strong>Cosa aspetta JJ:</strong> la pubblicazione, in ogni forma — un post, una risposta a un commento, una pagina del sito, una newsletter. Niente diventa pubblico senza il suo sì.</p>
                         </div>
                         {nav({ kind: "welcome" }, { kind: "card", i: 0 }, "Leggi l'accordo")}
                     </>
@@ -118,21 +117,21 @@ export default function Onboarding({ view, mode, onSigned }: OnboardingProps) {
                 return (
                     <>
                         <div className={label}>L&apos;accordo · {step.i + 1} di {view.cards.length}</div>
-                        <h2 className="document-title text-[20px]">{card.title}</h2>
+                        <h2 className="document-title text-[1.5rem]">{card.title}</h2>
                         <p className="mt-3">{card.summary}</p>
-                        <button type="button" className="mt-3 text-[13px] underline" onClick={() => setOpen(open === step.i ? null : step.i)} aria-expanded={open === step.i}>
+                        <button type="button" className="act-text mt-2" onClick={() => setOpen(open === step.i ? null : step.i)} aria-expanded={open === step.i}>
                             {open === step.i ? "Nascondi la clausola completa" : "Leggi la clausola completa"}
                         </button>
                         {open === step.i && (
-                            <div className="mt-2 max-h-[45vh] overflow-y-auto border-l-2 border-paper-edge pl-3 text-[13px]">
+                            <div className="field-stone mt-2 max-h-[45vh] overflow-y-auto p-4">
                                 {card.clauses.map((c) => (
                                     <div key={c.key} className="mb-3"><div className="font-semibold">{c.heading}</div><p className="whitespace-pre-wrap">{c.text}</p></div>
                                 ))}
                             </div>
                         )}
                         <div className="mt-5 flex justify-between gap-3">
-                            <button type="button" className="act-quiet" style={onPaper} onClick={() => setStep(step.i === 0 ? { kind: "how" } : { kind: "card", i: step.i - 1 })}>Indietro</button>
-                            <button type="button" className="act-void" style={onPaper} onClick={() => { seen(card.title); setOpen(null); setStep(last ? { kind: "full" } : { kind: "card", i: step.i + 1 }); }}>Ho capito</button>
+                            <button type="button" className="act-quiet" onClick={() => setStep(step.i === 0 ? { kind: "how" } : { kind: "card", i: step.i - 1 })}>Indietro</button>
+                            <button type="button" className="act-primary" onClick={() => { seen(card.title); setOpen(null); setStep(last ? { kind: "full" } : { kind: "card", i: step.i + 1 }); }}>Ho capito</button>
                         </div>
                     </>
                 );
@@ -142,27 +141,27 @@ export default function Onboarding({ view, mode, onSigned }: OnboardingProps) {
                     <>
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                             <div className={label}>L&apos;accordo completo · versione {view.version}</div>
-                            <button type="button" className="act-void" style={onPaper} onClick={download}>Scarica una copia</button>
+                            <button type="button" className="act-outline" onClick={download}>Scarica una copia</button>
                         </div>
-                        <div className="max-h-[60vh] overflow-y-auto whitespace-pre-wrap border border-paper-edge p-3 text-[13px]" tabIndex={0} aria-label="L'accordo">
+                        <div className="field-stone max-h-[60vh] overflow-y-auto whitespace-pre-wrap p-4" tabIndex={0} aria-label="L'accordo">
                             {view.text}
                             <div ref={endRef} aria-hidden="true">· fine dell&apos;accordo ·</div>
                         </div>
-                        <p className="mt-2 text-[12px]">{reachedEndAt ? "Hai raggiunto la fine." : "Scorri fino alla fine per continuare."}</p>
+                        <p className="mt-2 text-soft">{reachedEndAt ? "Hai raggiunto la fine." : "Scorri fino alla fine per continuare."}</p>
                         <div className="mt-5 flex justify-between gap-3">
-                            <button type="button" className="act-quiet" style={onPaper} onClick={() => setStep({ kind: "card", i: view.cards.length - 1 })}>Indietro</button>
-                            <button type="button" className="act-void" style={onPaper} disabled={!reachedEndAt} onClick={() => setStep({ kind: "sign" })}>Continua</button>
+                            <button type="button" className="act-quiet" onClick={() => setStep({ kind: "card", i: view.cards.length - 1 })}>Indietro</button>
+                            <button type="button" className="act-primary" disabled={!reachedEndAt} onClick={() => setStep({ kind: "sign" })}>Continua</button>
                         </div>
                     </>
                 );
             case "sign":
                 return (
                     <>
-                        <h2 className="document-title text-[20px]">{view.acceptance.heading}</h2>
-                        {!view.signable && <p className="mt-3 border border-paper-edge p-3 text-[14px]" role="status">{view.notSignableReason}</p>}
+                        <h2 className="document-title text-[1.5rem]">{view.acceptance.heading}</h2>
+                        {!view.signable && <p className="notice mt-3" role="status">{view.notSignableReason}</p>}
                         <div className="mt-3 space-y-3">
                             {view.acceptance.checkboxes.map((t, i) => (
-                                <label key={i} className="flex gap-2">
+                                <label key={i} className="flex min-h-11 items-start gap-3 py-1">
                                     <input type="checkbox" checked={!!ticks[i]} disabled={!view.signable}
                                         onChange={(e) => setTicks((x) => x.map((v, j) => (j === i ? (e.target.checked ? new Date().toISOString() : null) : v)))} />
                                     <span>{t}</span>
@@ -170,15 +169,15 @@ export default function Onboarding({ view, mode, onSigned }: OnboardingProps) {
                             ))}
                         </div>
                         <label className="mt-4 block">
-                            <span className="block text-[14px]">{view.acceptance.namePrompt}</span>
+                            <span className="label">{view.acceptance.namePrompt}</span>
                             <input value={typed} onChange={(e) => setTyped(e.target.value)} disabled={!view.signable} autoComplete="name"
-                                className="mt-1 w-full border border-paper-edge bg-transparent px-3 py-2" placeholder={view.signatoryName} />
+                                className="field mt-1.5" placeholder={view.signatoryName} />
                         </label>
-                        <p className="mt-3 text-[13px]">{view.acceptance.intent}</p>
-                        {error && <p className="mt-3 text-[14px]" role="alert">{error}</p>}
+                        <p className="mt-3">{view.acceptance.intent}</p>
+                        {error && <p className="notice mt-3" role="alert">{error}</p>}
                         <div className="mt-5 flex justify-between gap-3">
-                            <button type="button" className="act-quiet" style={onPaper} onClick={() => setStep({ kind: "full" })}>Indietro</button>
-                            <button type="button" className="act-seal" disabled={!ready || busy} onClick={sign}>
+                            <button type="button" className="act-quiet" onClick={() => setStep({ kind: "full" })}>Indietro</button>
+                            <button type="button" className="act-primary" disabled={!ready || busy} onClick={sign}>
                                 {mode === "invite" ? `${view.acceptance.button}, poi scegli una password` : view.acceptance.button}
                             </button>
                         </div>
@@ -189,8 +188,8 @@ export default function Onboarding({ view, mode, onSigned }: OnboardingProps) {
     }, [step, open, reachedEndAt, ticks, typed, error, busy, view, mode, ready]);
 
     return (
-        <div className="mx-auto max-w-2xl p-6 max-sm:p-3">
-            <div className="mb-3 h-1 w-full bg-plate-rule" aria-hidden="true"><div className="h-1 bg-engraving-ink" style={{ width: `${(position / total) * 100}%` }} /></div>
+        <div className="mx-auto max-w-2xl px-6 py-10 max-sm:px-5 max-sm:py-6">
+            <div className="mb-6 h-2 w-full bg-stone" aria-hidden="true"><div className="h-2 bg-ink" style={{ width: `${(position / total) * 100}%` }} /></div>
             <section className={panel}>{body}</section>
         </div>
     );

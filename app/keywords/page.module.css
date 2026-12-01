@@ -48,7 +48,7 @@
   right: -6px;
   background: var(--accent-red);
   color: #fff;
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 700;
   width: 18px;
   height: 18px;
@@ -127,12 +127,10 @@
 }
 
 .statLabel {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-muted);
   margin-top: 4px;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
 }
 
 /* ===== Toolbar / Filters ===== */
@@ -241,7 +239,7 @@
 .rowMeta {
   display: flex;
   align-items: center;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
   margin-top: 4px;
   gap: 4px;
@@ -307,7 +305,7 @@
 }
 
 .difficultyNum {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--text);
   min-width: 22px;
@@ -332,7 +330,7 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--accent-green);
   background: rgba(0, 238, 182, 0.12);
@@ -344,7 +342,7 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--accent-red);
   background: rgba(239, 68, 68, 0.1);
@@ -384,7 +382,7 @@
 }
 
 .coverageLabel {
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-muted);
 }

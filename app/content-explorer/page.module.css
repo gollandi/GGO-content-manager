@@ -42,7 +42,7 @@
   right: -6px;
   background: var(--accent-red);
   color: #fff;
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 700;
   width: 18px;
   height: 18px;
@@ -153,7 +153,7 @@
 }
 
 .rowMeta {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
   margin-top: 4px;
 }
@@ -166,10 +166,8 @@
   align-items: center;
   border-radius: 8px;
   padding: 4px 10px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
 }
 
 .status-success {
@@ -197,7 +195,7 @@
   background: var(--glass-bg);
   color: var(--primary);
   font-weight: 600;
-  font-size: 12px;
+  font-size: 14px;
   padding: 6px 14px;
   border-radius: 8px;
   cursor: pointer;

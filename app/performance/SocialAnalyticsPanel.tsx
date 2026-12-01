@@ -6,33 +6,33 @@ import type { SocialAnalyticsSnapshot } from "../../lib/social/content-analytics
 
 type Platform = SocialAnalyticsSnapshot["platform"] | "TikTok";
 
-const date = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
-const dateTime = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
-const number = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
-const ratio = new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 2 });
-const table = "w-full text-left [&_td]:border-t [&_td]:border-paper-edge [&_td]:py-2 [&_td]:pr-4 [&_td]:align-top [&_th]:pb-2 [&_th]:pr-4";
+const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeZone: "UTC" });
+const dateTime = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+const number = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
+const ratio = new Intl.NumberFormat("it-IT", { style: "percent", maximumFractionDigits: 2 });
+const table = "w-full min-w-[44rem] tabular text-left [&_td]:border-t [&_td]:border-line [&_td]:py-2.5 [&_td]:pr-5 [&_td]:align-top [&_th]:pb-2 [&_th]:pr-5 [&_th]:font-semibold [&_th]:text-soft";
 
 function metric(value: number | null, unit = "") {
-    return value === null ? "Unavailable" : `${number.format(value)}${unit}`;
+    return value === null ? "Non disponibile" : `${number.format(value)}${unit}`;
 }
 
 function windowLabel(platform: Platform, week: string) {
     const start = new Date(week);
     const end = new Date(start);
     end.setUTCDate(end.getUTCDate() + 6);
-    const range = `${date.format(start)} to ${date.format(end)}`;
-    return platform === "Instagram" ? `Published ${range}` : range;
+    const range = `${date.format(start)} – ${date.format(end)}`;
+    return platform === "Instagram" ? `Pubblicati ${range}` : range;
 }
 
 function intentLabel(row: Extract<SocialAnalyticsSnapshot, { platform: "Instagram" }>) {
-    if (row.format === null) return "Unavailable · format unknown";
-    if (row.format !== "reel") return "Reels only";
+    if (row.format === null) return "Non disponibile: formato ignoto";
+    if (row.format !== "reel") return "Solo per i reel";
     if (row.intentRate !== null) {
-        return row.intentRate > 0 && row.intentRate < 0.0001 ? "<0.01%" : ratio.format(row.intentRate);
+        return row.intentRate > 0 && row.intentRate < 0.0001 ? "<0,01%" : ratio.format(row.intentRate);
     }
-    if (row.reach === 0) return "Unavailable · zero reach";
-    if (!row.id && !row.url) return "Unavailable · publication unidentified";
-    return "Unavailable · missing counts";
+    if (row.reach === 0) return "Non disponibile: nessun account raggiunto";
+    if (!row.id && !row.url) return "Non disponibile: pubblicazione non riconosciuta";
+    return "Non disponibile: mancano i conteggi";
 }
 
 export default function SocialAnalyticsPanel({
@@ -54,12 +54,12 @@ export default function SocialAnalyticsPanel({
     const visible = platformRows.filter(({ data }) => data.weekOf === week);
 
     return (
-        <section aria-labelledby="social-analytics" className="paper mb-5 border border-paper-edge p-5 text-sm leading-relaxed text-paper-foreground">
-            <h2 id="social-analytics" className="column-label column-label-paper mb-2">Social content performance</h2>
-            <div className="mb-3 flex flex-wrap gap-x-5 gap-y-2">
+        <section aria-labelledby="social-analytics" className="px-10 pt-9 max-sm:px-5">
+            <h2 id="social-analytics" className="document-title mb-4 text-[1.75rem]">I post, uno per uno</h2>
+            <div className="mb-4 flex flex-wrap gap-x-6 gap-y-3">
                 <label className="flex flex-wrap items-center gap-2">
-                    Platform
-                    <select className="border border-paper-edge bg-transparent px-2 py-1" value={platform} onChange={(event) => {
+                    <span className="label">Canale</span>
+                    <select className="field w-auto" value={platform} onChange={(event) => {
                         setPlatform(event.target.value as Platform);
                         setSelectedWeek("");
                     }}>
@@ -70,39 +70,42 @@ export default function SocialAnalyticsPanel({
                 </label>
                 {week && !loading && !error && (
                     <label className="flex flex-wrap items-center gap-2">
-                        {platform === "Instagram" ? "Publication week" : "Requested reporting week"}
-                        <select className="border border-paper-edge bg-transparent px-2 py-1" value={week} onChange={(event) => setSelectedWeek(event.target.value)}>
+                        <span className="label">{platform === "Instagram" ? "Settimana di pubblicazione" : "Settimana dei numeri"}</span>
+                        <select className="field w-auto" value={week} onChange={(event) => setSelectedWeek(event.target.value)}>
                             {weeks.map((value) => <option key={value} value={value}>{windowLabel(platform, value)}</option>)}
                         </select>
                     </label>
                 )}
             </div>
             {platform === "TikTok" ? (
-                <p>TikTok metrics are unavailable in the Cockpit. For authorised videos, the TikTok Display API offers views, likes and shares.</p>
+                <p>I numeri di TikTok non arrivano al cockpit. Per i video autorizzati, la Display API di TikTok dà visualizzazioni, mi piace e condivisioni.</p>
             ) : (
-                <p className="mb-2 text-paper-foreground-soft">
-                    {platform === "Instagram"
-                        ? "Meta Graph · stored native snapshot. Totals run from publication to collection, which can lag. Reel Intent Rate = (saves + shares) ÷ reach (accounts reached)."
-                        : "YouTube Analytics · stored native snapshot. Figures cover the requested week where available. Average view duration is reported in seconds and based on engaged views."}
-                </p>
+                <details className="mb-4 max-w-[65ch] text-soft">
+                    <summary className="flex min-h-11 cursor-pointer items-center">Come si leggono questi numeri</summary>
+                    <p>
+                        {platform === "Instagram"
+                            ? "Da Meta Graph, come li ha salvati la casa. I totali vanno dalla pubblicazione alla lettura, che può tardare. Tasso d’intento di un reel = (salvataggi + condivisioni) ÷ account raggiunti."
+                            : "Da YouTube Analytics, come li ha salvati la casa. Riguardano la settimana scelta, dove ci sono. La durata media è in secondi e si basa sulle visualizzazioni con interazione."}
+                    </p>
+                </details>
             )}
             {platform !== "TikTok" && (
-                loading ? <p role="status">Loading the social snapshot…</p> :
-                error ? <p role="alert">The social snapshot could not be loaded.</p> :
-                visible.length === 0 ? <p>No {platform} snapshot is available.</p> : (
-                    <div role="region" aria-label={`${platform} per-publication metrics`} tabIndex={0} className="overflow-x-auto">
+                loading ? <p className="text-soft" role="status">Carico i numeri…</p> :
+                error ? <p className="notice" role="alert">Non riesco a caricare i numeri dei social.</p> :
+                visible.length === 0 ? <p>Ancora nessun numero per {platform}.</p> : (
+                    <div role="region" aria-label={`I numeri di ${platform}, post per post`} tabIndex={0} className="overflow-x-auto">
                         <table className={table}>
-                            <caption className="sr-only">{platform} aggregate metrics per publication for {windowLabel(platform, week)}</caption>
+                            <caption className="sr-only">I numeri di {platform}, post per post, {windowLabel(platform, week)}</caption>
                             <thead><tr>
-                                <th scope="col">{platform === "Instagram" ? "Publication" : "Video"}</th>
+                                <th scope="col">{platform === "Instagram" ? "Post" : "Video"}</th>
                                 {platform === "Instagram" ? <>
-                                    <th scope="col">Intent Rate</th><th scope="col">Reach</th><th scope="col">Saves</th>
-                                    <th scope="col">Shares</th><th scope="col">Likes</th>
+                                    <th scope="col">Tasso d’intento</th><th scope="col">Account raggiunti</th><th scope="col">Salvataggi</th>
+                                    <th scope="col">Condivisioni</th><th scope="col">Mi piace</th>
                                 </> : <>
-                                    <th scope="col">Views</th><th scope="col">Watch time</th>
-                                    <th scope="col">Average view duration</th><th scope="col">Likes</th>
+                                    <th scope="col">Visualizzazioni</th><th scope="col">Tempo di visione</th>
+                                    <th scope="col">Durata media</th><th scope="col">Mi piace</th>
                                 </>}
-                                <th scope="col">Snapshot recorded (UTC)</th>
+                                <th scope="col">Letto il (UTC)</th>
                             </tr></thead>
                             <tbody>
                                 {visible.map(({ key, title, data: row }) => (
@@ -110,13 +113,13 @@ export default function SocialAnalyticsPanel({
                                         <td>
                                             {row.platform === "Instagram" ? <>
                                                 {row.url
-                                                    ? <a className="underline" href={row.url} target="_blank" rel="noopener noreferrer">{row.id ?? "Open publication"}</a>
-                                                    : <span>{row.id ?? "Publication ID unavailable"}</span>}
-                                                <div className="capitalize text-paper-foreground-soft">
-                                                    {row.format ?? "Format unavailable"}
+                                                    ? <a className="underline" href={row.url} target="_blank" rel="noopener noreferrer">{row.id ?? "Apri il post"}</a>
+                                                    : <span>{row.id ?? "Post senza identificativo"}</span>}
+                                                <div className="text-soft first-letter:uppercase">
+                                                    {row.format ?? "Formato non indicato"}
                                                     {row.publishedAt && <> · <time dateTime={row.publishedAt}>{date.format(new Date(row.publishedAt))}</time></>}
                                                 </div>
-                                            </> : title || "Video title unavailable"}
+                                            </> : title || "Video senza titolo"}
                                         </td>
                                         {row.platform === "Instagram" ? <>
                                             <td>{intentLabel(row)}</td><td>{metric(row.reach)}</td><td>{metric(row.saves)}</td>
@@ -125,7 +128,7 @@ export default function SocialAnalyticsPanel({
                                             <td>{metric(row.views)}</td><td>{metric(row.minutesWatched, " min")}</td>
                                             <td>{metric(row.averageViewDuration, " s")}</td><td>{metric(row.likes)}</td>
                                         </>}
-                                        <td>{row.recordedAt ? <time dateTime={row.recordedAt}>{dateTime.format(new Date(row.recordedAt))}</time> : "Unavailable"}</td>
+                                        <td>{row.recordedAt ? <time dateTime={row.recordedAt}>{dateTime.format(new Date(row.recordedAt))}</time> : "Non disponibile"}</td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -133,7 +136,7 @@ export default function SocialAnalyticsPanel({
                     </div>
                 )
             )}
-            {!loading && !error && undated > 0 && <p>{undated} {platform} {undated === 1 ? "record has" : "records have"} no usable week.</p>}
+            {!loading && !error && undated > 0 && <p>{undated === 1 ? `Una riga di ${platform} non ha` : `${undated} righe di ${platform} non hanno`} una settimana leggibile.</p>}
         </section>
     );
 }
