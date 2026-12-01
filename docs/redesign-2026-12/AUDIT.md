@@ -1,5 +1,11 @@
 # Cockpit redesign: audit, 1 December 2026
 
+JJ chose A (Olivetti) on 1 December 2026, with B's neutral ground behind a post
+and C's free days in Proponi. One change from the plan below: Commenti carries no
+count in JJ's menu, because the house state does not hold one and the menu never
+recomputes a queue.
+
+The screenshots (`before/`) and mock-ups are kept outside the repository.
 Local dev server, synthetic data, no production access, no `.env` read. Both
 roles, 1440×900 and 390×844. Screenshots: `before/`. Everything below is
 OBSERVED in a screenshot or at the file named, unless labelled.

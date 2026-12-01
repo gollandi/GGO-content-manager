@@ -87,6 +87,7 @@ export default function ReviewPage() {
     const [dates, setDates] = useState<Record<string, string>>({});
     const [toast, setToast] = useState<string | null>(null);
     const [openKey, setOpenKey] = useState<string | null>(null);
+    const [landed, setLanded] = useState<{ entry: Entry; act: { decision: Decision; at: number } } | null>(null);
     /**
      * The sheet open over the post, and the post it was opened for: if the
      * queue is re-read underneath and another post takes its place, the sheet
@@ -287,11 +288,18 @@ export default function ReviewPage() {
     }, [allEntries, isSocial]);
 
     // JJ lands on the first post still to decide; a collaborator on her page.
+    // A decided one stays in view, with what happened to it, until JJ moves
+    // on: the next publish button never slides under a finger by itself.
     const chosen = entries.find((e) => e.key === openKey) ?? null;
-    const open = chosen ?? (isSocial ? null : entries.find((e) => !acted[e.key]) ?? entries[0] ?? null);
+    const open = landed?.entry ?? chosen ?? (isSocial ? null : entries.find((e) => !acted[e.key]) ?? entries[0] ?? null);
     // The open post lives in the address, so Back closes it and Oggi can link to it.
     useEffect(() => {
-        const read = () => setOpenKey(decodeURIComponent(window.location.hash.slice(1)) || null);
+        const read = () => {
+            let key = "";
+            try { key = decodeURIComponent(window.location.hash.slice(1)); } catch { /* a mangled link opens nothing */ }
+            setLanded(null);
+            setOpenKey(key || null);
+        };
         read();
         window.addEventListener("hashchange", read);
         window.addEventListener("popstate", read);
@@ -300,6 +308,7 @@ export default function ReviewPage() {
     const show = useCallback((key: string | null) => {
         setSheet(null);
         setError(null);
+        setLanded(null);
         setOpenKey(key);
         window.history.pushState(null, "", key ? `#${encodeURIComponent(key)}` : window.location.pathname);
         window.scrollTo?.({ top: 0 });
@@ -411,7 +420,10 @@ export default function ReviewPage() {
             // A hand-off that did not complete is not "Consegnato": the row
             // keeps its buttons, and the message says what is missing.
             const incomplete = decision === "send" && result.send?.outcome !== "handed-off";
-            if (!incomplete) recordAct(entry.key, decision);
+            if (!incomplete) {
+                recordAct(entry.key, decision);
+                setLanded({ entry, act: { decision, at: Date.now() } });
+            }
             // The act stood; only its note did not fit. Say so where JJ looks.
             const skipped = result.noteSkipped ? " · nota NON salvata" : "";
             const message = (
@@ -523,12 +535,14 @@ export default function ReviewPage() {
         );
     }
 
-    const act = acted[open.key];
+    const act = landed?.act ?? acted[open.key];
     const plannedDate = dates[open.key] ?? (open.calendar?.date ? open.calendar.date.slice(0, 10) : "");
     const needsDate = Boolean(open.calendar) && needsNewDate({ proposed: open.calendar?.date ?? null, planned: plannedDate });
     const next = pendingEntries.find((e) => e.key !== open.key) ?? null;
     const busy = busyKey === open.key;
-    const note = notes[open.key] ?? "";
+    // The Desk's Correction is JJ's own latest instruction and is overwritten
+    // by the next: it is offered for editing, so a short note cannot erase it.
+    const note = notes[open.key] ?? (open.target === "desk" ? open.desk?.correction ?? "" : "");
     const sheetName = sheet?.key === open.key ? sheet.name : null;
     const openSheet = (name: SheetName) => { setOpenKey(open.key); setError(null); setSheet({ name, key: open.key }); };
 
@@ -542,7 +556,7 @@ export default function ReviewPage() {
                             <Icon name="back" /> Torna a Oggi
                         </button>
                     )}
-                    <DocumentStage entry={open} />
+                    <DocumentStage key={open.key} entry={open} />
                     {!isSocial && (
                         <NextStrip
                             entries={entries}
@@ -563,7 +577,7 @@ export default function ReviewPage() {
                     plannedDate={plannedDate}
                     note={note}
                     onNote={(value) => setNote(open.key, value)}
-                    onDecide={(decision, opts) => void decide(open, decision, notes[open.key] ?? "", opts)}
+                    onDecide={(decision, opts) => void decide(open, decision, decision === "settle" ? "" : note, opts)}
                     onPublish={() => openSheet("publish")}
                     onNoteSheet={() => openSheet("note")}
                     onOther={() => openSheet("other")}
@@ -594,7 +608,7 @@ export default function ReviewPage() {
                     entry={open}
                     busy={busy}
                     error={error}
-                    note={notes[open.key] ?? (open.target === "desk" ? open.desk?.correction ?? "" : "")}
+                    note={notes[open.key] ?? ""}
                     onNote={(value) => setNote(open.key, value)}
                     onClose={() => setSheet(null)}
                     onSend={(value) => void decide(open, "modify", value)}
@@ -613,6 +627,7 @@ export default function ReviewPage() {
             )}
             {sheetName === "queue" && (
                 <Sheet title={heading} lead={<div className="flex flex-wrap items-center justify-between gap-3">{freshness}{reload}</div>} onClose={() => setSheet(null)}>
+                    {problem && <div className="mb-5">{problem}</div>}
                     <QueueList entries={entries} acted={acted} openKey={open.key} onOpen={show} />
                     <LaterList sections={laterSections} inSheet />
                 </Sheet>

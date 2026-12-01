@@ -47,15 +47,16 @@ export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDa
     const day = dayLabel(plannedDate);
     const title = !publishes
         ? entry.target === "website" ? "Applica come bozza" : "Approva"
-        : !c ? "Va alla pubblicazione"
+        : !c ? "Può uscire al pubblico"
+            : buffer ? (day && plannedDate >= minDate ? `Esce al pubblico ${day}` : "Esce al pubblico subito")
             : needsDate ? "La data è passata: scegline una nuova"
                 : day ? `Esce al pubblico ${day}`
-                    : "Esce al pubblico";
+                    : "Esce al pubblico appena è pronto";
     const lead = c
-        ? `Su ${where(entry)}: ${[...new Set(posts.map((p) => whatItIs(p).toLowerCase()))].join(", ")}.${buffer ? " Va a Buffer adesso; il giorno è quello già fissato." : ""}`
+        ? `Su ${where(entry)}: ${[...new Set(posts.map((p) => whatItIs(p).toLowerCase()))].join(", ")}.${buffer ? " Vale la data dei post già preparati: se manca o è passata, escono subito." : ""}`
         : entry.target === "website"
             ? "La correzione diventa una bozza in Sanity. Non pubblica: si pubblica in Studio."
-            : publishes ? "La casa porta in pubblicazione quello che approvi qui." : "La casa prosegue il lavoro. Da qui non esce niente.";
+            : publishes ? "Con il tuo sì la casa può portarla fuori. Una bozza del sito resta da pubblicare in Studio." : "La casa prosegue il lavoro. Da qui non esce niente.";
     return (
         <Sheet title={title} tone={publishes ? "publish" : "plain"} lead={<p className="max-w-[46ch]">{lead}</p>} onClose={onClose}>
             <Failure error={error} />
@@ -88,7 +89,7 @@ export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDa
             )}
             <div className="mt-6 grid gap-2">
                 <button type="button" className={publishes ? "act-publish min-h-14" : "act-primary min-h-14"} disabled={!armed || busy || (!buffer && needsDate)} onClick={onConfirm}>
-                    {busy ? "Un momento…" : !publishes ? (entry.target === "website" ? "Sì, applica come bozza" : "Sì, approva") : buffer ? "Sì, invia a Buffer" : "Sì, pubblica"}
+                    {busy ? "Un momento…" : !publishes ? (entry.target === "website" ? "Sì, applica come bozza" : "Sì, approva") : buffer ? "Sì, invia a Buffer" : c ? "Sì, pubblica" : "Sì, approva"}
                 </button>
                 <button type="button" className="act-text" onClick={onClose}>Torna al post</button>
             </div>

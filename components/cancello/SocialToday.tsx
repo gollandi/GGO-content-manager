@@ -72,7 +72,7 @@ export default function SocialToday({ heading, problem, freshness, reload, loadi
         : back.length > 1 ? `JJ aspetta ${back.length} tue correzioni.`
         : toCheck.length === 1 ? "C'è un post da controllare."
         : toCheck.length > 1 ? `Ci sono ${toCheck.length} post da controllare.`
-        : loading || failed ? "" : "Niente ti aspetta.";
+        : loading || failed || !Array.isArray(subs) ? "" : "Niente ti aspetta.";
 
     const row = (e: Entry, extra?: string) => (
         <li key={e.key} className="border-t border-line">

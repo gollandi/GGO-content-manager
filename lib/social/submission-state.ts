@@ -46,10 +46,10 @@ export function waitingForCorrection<T extends SubmissionView>(list: T[]): T[] {
 
 export const TYPE_LABEL: Record<string, string> = { Static: "Immagine", Carousel: "Carosello", Reel: "Reel", Short: "Reel", Story: "Storia", "LinkedIn Post": "Post LinkedIn" };
 
-/** "giovedì 3 dicembre", from a date or a date and time. */
+/** "giovedì 3 dicembre", from a date or a date and time; the year too when it is not this one. */
 export function dayLabel(iso: string | null | undefined, withYear = false): string | null {
     if (!iso) return null;
     const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
     if (Number.isNaN(d.getTime())) return null;
-    return d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", ...(withYear ? { year: "numeric" as const } : {}) });
+    return d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", ...(withYear || d.getFullYear() !== new Date().getFullYear() ? { year: "numeric" as const } : {}) });
 }

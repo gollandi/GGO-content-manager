@@ -467,7 +467,6 @@ const labelStyle: React.CSSProperties = {
   fontWeight: 700,
   marginBottom: "6px",
   color: "var(--text, #111)",
-  textTransform: "",
   letterSpacing: "0.03em",
 };
 

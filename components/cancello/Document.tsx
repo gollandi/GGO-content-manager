@@ -114,7 +114,7 @@ export function NextStrip({ entries, openKey, acted, onOpen, onAll }: {
             <svg aria-hidden="true" className="pointer-events-none absolute -right-4 bottom-0 h-40 w-40 max-lg:hidden" viewBox="0 0 160 160">
                 <path d="M160 0v160H0A160 160 0 0 1 160 0Z" fill="var(--tangerine)" />
             </svg>
-            <p className="tabular flex-none text-[1.25rem] font-bold max-lg:flex-1">{at + 1} di {entries.length}</p>
+            <p className="tabular flex-none text-[1.25rem] font-bold max-lg:flex-1">{at >= 0 ? `${at + 1} di ${entries.length}` : entries.length === 1 ? "Ancora una" : `Ancora ${entries.length}`}</p>
             <ol className="relative flex min-w-0 flex-1 gap-2.5 overflow-x-auto p-1 max-lg:hidden">
                 {entries.map((e) => {
                     const still = e.calendar?.media.find((m) => m.kind === "image") ?? e.desk?.media?.find((m) => m.kind === "image");
@@ -133,7 +133,7 @@ export function NextStrip({ entries, openKey, acted, onOpen, onAll }: {
                                 {still
                                     // eslint-disable-next-line @next/next/no-img-element
                                     ? <img src={proxyUrl(still.url)} alt="" className="h-full w-full object-cover" />
-                                    : <span className="block p-1.5 text-[13px] font-bold leading-[1.1] hyphens-auto" lang="it">{e.title}</span>}
+                                    : <span className="block p-1.5 text-[14px] font-bold leading-[1.05] hyphens-auto" lang="it">{e.title}</span>}
                                 {done && <span className="absolute inset-0 flex items-center justify-center bg-leaf text-white"><Icon name="check" /></span>}
                             </button>
                         </li>
@@ -158,7 +158,10 @@ export function DocumentSide({ entry, isSocial, act, busy, problem, plannedDate,
     const posts = c ? composePosts(c) : [];
     const mark = entry.mark ?? null;
     const { events, rest } = readHistory(c?.notes ?? (d ? d.correction : ""));
-    const day = dayLabel(plannedDate || c?.date, false);
+    const planned = plannedDate || c?.date;
+    // A slot's time is shown while JJ has not moved its day.
+    const slot = c?.date && c.date.length > 10 && planned?.slice(0, 10) === c.date.slice(0, 10) ? new Date(c.date) : null;
+    const day = dayLabel(planned) && `${dayLabel(planned)}${slot && !Number.isNaN(slot.getTime()) ? `, ${slot.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}` : ""}`;
     const passed = c ? needsNewDate({ proposed: c.date ?? null, planned: plannedDate }) : false;
     const elsewhere = [...new Set(posts.flatMap((p) => p.elsewhere))];
 
@@ -304,7 +307,7 @@ export function DocumentSide({ entry, isSocial, act, busy, problem, plannedDate,
                         <button type="button" disabled={busy} onClick={onPublish} className={`w-full ${reachesPublic(entry) ? "act-publish" : "act-primary"}`}>
                             {entry.family === "Buffer" ? "Invia a Buffer…"
                                 : entry.target === "website" ? (w?.patch ? "Applica come bozza…" : "Commissiona a Edmondo…")
-                                : reachesPublic(entry) ? "Approva e pubblica…" : "Approva…"}
+                                : c ? "Approva e pubblica…" : "Approva…"}
                         </button>
                         <div className="grid grid-cols-[1fr_auto] gap-2">
                             <button type="button" disabled={busy} onClick={onNoteSheet} className="act-outline">

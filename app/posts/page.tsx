@@ -37,7 +37,7 @@ function Card({ s, waiting, onWithdraw, onCorrect, busy }: {
         <article className={`border-t border-line py-6 ${waiting ? "field-sun -mx-10 px-10 max-sm:-mx-5 max-sm:px-5" : ""}`}>
             <header className="flex flex-wrap items-baseline justify-between gap-x-4">
                 <h3 className="text-[1.25rem] font-bold tracking-[-0.015em]">{s.title}</h3>
-                <p className="font-semibold">{back && !waiting ? "Rimandato, l'hai riproposto" : submissionState(s)}</p>
+                <p className="font-semibold">{back && !waiting ? "Rimandato, riproposto" : submissionState(s)}</p>
             </header>
             <p className="text-soft">
                 {TYPE_LABEL[s.contentType] ?? s.contentType}, {s.channels.join(" e ")}. {s.date ? `Per ${dayLabel(s.date)}` : "Data da decidere"}, proposto {dayLabel(s.createdAt)}.
@@ -67,7 +67,7 @@ function Card({ s, waiting, onWithdraw, onCorrect, busy }: {
                 </div>
             )}
             <details className="mt-2"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">Il testo</summary><p className="max-w-[65ch] whitespace-pre-wrap">{[s.caption, s.hashtags].filter(Boolean).join("\n\n")}</p></details>
-            {waiting && <button type="button" className="act-primary mt-3" disabled={busy} onClick={() => onCorrect(s)}>Correggi e riproponi</button>}
+            {back && <button type="button" className={`mt-3 ${waiting ? "act-primary" : "act-quiet"}`} disabled={busy} onClick={() => onCorrect(s)}>Correggi e riproponi</button>}
             {s.withdrawable && (asking ? (
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                     <p className="font-semibold">Ritirare questo post? Non arriverà alla casa.</p>
@@ -82,7 +82,7 @@ function Card({ s, waiting, onWithdraw, onCorrect, busy }: {
 }
 
 /** The next two weeks: a day with nothing on it is offered, a busy one says what is there. */
-function FreeDays({ value, onPick }: { value: string; onPick: (iso: string) => void }) {
+function FreeDays({ value, onPick, mine }: { value: string; onPick: (iso: string) => void; mine: Sub[] }) {
     const [rows, setRows] = useState<{ title: string; date: string | null }[] | null>(null);
     useEffect(() => {
         let gone = false;
@@ -95,8 +95,14 @@ function FreeDays({ value, onPick }: { value: string; onPick: (iso: string) => v
     // Without the calendar no day can be called free: only the date field stays.
     if (!rows) return null;
     return (
+        <>
         <ol className="mt-2 grid grid-cols-7 gap-1.5 max-sm:grid-cols-4" aria-label="I prossimi quattordici giorni">
-            {comingDays(rows).map((d) => {
+            {comingDays([
+                ...rows,
+                // The calendar does not list a post still being prepared or just
+                // approved: the collaborator's own are known from here.
+                ...mine.filter((s) => s.date && !["withdrawn", "failed"].includes(s.state) && !["Blocked", "Archived", "Deleted"].includes(s.status ?? "") && !sentBackByJJ(s) && !rows.some((r) => r.title === s.title)),
+            ]).map((d) => {
                 const on = value === d.iso;
                 const what = d.posts.length === 0 ? "libero" : d.posts.length === 1 ? "un post" : `${d.posts.length} post`;
                 return (
@@ -119,6 +125,8 @@ function FreeDays({ value, onPick }: { value: string; onPick: (iso: string) => v
                 );
             })}
         </ol>
+        <p className="hint mt-2">Un post della casa appena approvato può non comparire ancora.</p>
+        </>
     );
 }
 
@@ -203,7 +211,7 @@ export default function PostsPage() {
         setTitle(s.title); setType(TYPES.some(([t]) => t === s.contentType) ? s.contentType : "Static");
         setChannels(s.channels.filter((c) => (CHANNELS as readonly string[]).includes(c)));
         setCaption(s.caption); setHashtags(s.hashtags);
-        setDate(s.date && !slotIsPast(s.date) ? s.date : ""); setNote(""); setNoPatient(false); setMessage(null); setAsked(false);
+        setDate(s.date && !slotIsPast(s.date) ? s.date : ""); setNote("Sostituisce la versione rimandata da JJ."); setNoPatient(false); setMessage(null); setAsked(false);
         setView("new");
         window.history.replaceState(null, "", `/posts?correggi=${encodeURIComponent(s.id)}`);
         window.scrollTo?.({ top: 0 });
@@ -385,7 +393,7 @@ export default function PostsPage() {
 
                     <div>
                         <p className="label">Quando, secondo te <span className="hint font-normal">(decide JJ)</span></p>
-                        <FreeDays value={date} onPick={setDate} />
+                        <FreeDays value={date} onPick={setDate} mine={subs ?? []} />
                         <label className="mt-3 flex flex-wrap items-center gap-3">
                             <span>Un altro giorno</span>
                             <input type="date" className="field w-auto" value={date} onChange={(e) => setDate(e.target.value)} />

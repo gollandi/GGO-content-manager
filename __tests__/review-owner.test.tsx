@@ -73,6 +73,39 @@ describe("publishing takes two steps", () => {
         expect(posts[0]).toMatchObject({ decision: "approve", date: iso(2) });
     });
 
+    it("leaves the decided post in view with the way to the next, rather than slide another under the finger", async () => {
+        serve([[row(), row({ rowId: "r2", title: "Another post" })], [row({ rowId: "r2", title: "Another post" })]]);
+        render(<ReviewPage />);
+        await press("Approva e pubblica…");
+        await arm();
+        await press("Sì, pubblica");
+        expect(await screen.findByText(/^Approvato alle/)).toBeTruthy();
+        expect(screen.getByRole("heading", { name: "Varicocele" })).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Approva e pubblica…" })).toBeNull();
+        await press(/Il prossimo: Another post/);
+        expect(screen.getByRole("heading", { name: "Another post" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Approva e pubblica…" })).toBeTruthy();
+    });
+
+    it("says an overdue approved row goes out at once", async () => {
+        serve([[row({ status: "Approved", sanitySync: "staged", date: iso(-2) })]]);
+        render(<ReviewPage />);
+        await press("Invia a Buffer…");
+        expect(screen.getByRole("heading", { name: "Esce al pubblico subito" })).toBeTruthy();
+        expect(screen.getByText(/se manca o è passata, escono subito/)).toBeTruthy();
+    });
+
+    it("settles a held post without carrying a note typed for something else", async () => {
+        vi.stubGlobal("confirm", () => true);
+        serve([[row({ status: "Approved", sanitySync: "staged", held: [{ sanityId: "s", platform: "instagram", message: "Da verificare", reason: null }] })]]);
+        render(<ReviewPage />);
+        await press("Rimanda con una nota");
+        fireEvent.change(screen.getByLabelText(/La nota va a Ernesto/), { target: { value: "Bozza di nota" } });
+        await press("Annulla");
+        await press("instagram: È su Buffer");
+        expect(posts[0]).toMatchObject({ decision: "settle", verdict: "sent", sanityId: "s", comment: "" });
+    });
+
     it("confirms a hand-off to Buffer too", async () => {
         serve([[row({ status: "Approved", sanitySync: "staged" })]]);
         render(<ReviewPage />);
