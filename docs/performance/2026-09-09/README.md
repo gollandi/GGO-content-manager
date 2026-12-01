@@ -44,7 +44,9 @@ House preparation awaits fresh source reads and a refreshed Cancello state, rath
 
 `ggo-cockpit-warm.timer` calls the running server over loopback three minutes after each completed warm-up. This keeps the existing body cache and Notion limiter resident; a separate Notion crawler is not started. Its environment contains only the existing read-only cockpit bearer. The service cannot call remote addresses and has no Notion or publication credentials. `?warm=1` returns operational metadata only. Tests verify that this bearer cannot call the decision route without a human writer session.
 
-The main deployment now provisions the private directory and timer, restarts the app, and requires a successful warm-up of both projections before reporting success. It no longer relies only on `/login`. The initial full crawl still takes time; subsequent restarts can immediately read persisted data. Other consumers outside this Node process still share the upstream budget without participating in this limiter.
+The main deployment provisions the private directory and timers, restarts the app, checks `/login`, restarts both timers and starts a warm-up without waiting for it (since December 2026; it used to wait, and passed or failed by seconds). Until the warm-up lands, readers get the last complete projection with its age. The journal and the next deployment's log show how warm-ups ended, with the failing phase.
+
+`cancello-crawl.json` (0600, 24 h at most) keeps the body and linked-page caches across a restart, so a warm-up after a deployment re-reads what changed instead of every page. Its contents pass the same checks as the in-memory caches; an explicit full re-read removes it. The first crawl without it still takes about nine minutes. Other consumers outside this Node process still share the upstream budget without participating in this limiter.
 
 ## Operations
 

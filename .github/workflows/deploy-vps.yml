@@ -27,8 +27,8 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          # The runner's NAT drops a TCP flow idle for ~4 min; the snapshot
-          # warm-up is a silent oneshot of up to 10 min. Keep the session alive.
+          # The runner's NAT drops a TCP flow idle for ~4 min; npm ci and the
+          # build can be silent for long. Keep the session alive.
           printf 'Host *\n  ServerAliveInterval 30\n  ServerAliveCountMax 6\n' >> ~/.ssh/config
           chmod 600 ~/.ssh/config
           ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
@@ -75,14 +75,17 @@ jobs:
             'journalctl -u ggo-content-manager --since "-3 min" --no-pager | tail -30' || true
           exit 1
 
-      - name: Prepare dashboard snapshots and enable background refresh
+      # The timers first: they must not depend on the warm-up. The warm-up is
+      # started, not awaited: until it lands the cockpit serves the last complete
+      # snapshot and says its age, and the timer tries again every three minutes.
+      - name: Enable background refresh and start the warm-up
         run: |
           ssh -i ~/.ssh/deploy_key "root@${{ secrets.VPS_HOST }}" '
             set -e
-            systemctl start ggo-cockpit-warm.service
-            systemctl restart ggo-cockpit-warm.timer
             systemctl restart ggo-buffer-sweep.timer
-            test -s /var/lib/ggo-cockpit/cancello.json
-            test -s /var/lib/ggo-cockpit/house.json
-            journalctl -u ggo-cockpit-warm.service -n 5 --no-pager
+            systemctl restart ggo-cockpit-warm.timer
+            systemctl is-active ggo-buffer-sweep.timer ggo-cockpit-warm.timer
+            echo "last warm-ups, before this one:"
+            journalctl -u ggo-cockpit-warm.service -n 8 --no-pager || true
+            systemctl start --no-block ggo-cockpit-warm.service
           '

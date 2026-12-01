@@ -50,3 +50,12 @@ it("a failed warm-up is an error, not a healthy empty dashboard", async () => {
     const response = await GET(new NextRequest("http://localhost/api/review-dashboard/state?warm=1", { headers: { Authorization: "Bearer read-only-fixture" } }));
     expect(response.status).toBe(500); expect(load).not.toHaveBeenCalled();
 });
+
+it("says which phase of the warm-up failed, and how long each took", async () => {
+    const warmUp = () => GET(new NextRequest("http://localhost/api/review-dashboard/state?warm=1", { headers: { Authorization: "Bearer read-only-fixture" } }));
+    expect(Object.keys((await (await warmUp()).json()).phases)).toEqual(["house", "cancello", "briefings"]);
+    load.mockRejectedValueOnce(new Error("Snapshot invalidated; retry the read"));
+    const failed = await warmUp();
+    expect(failed.status).toBe(500);
+    expect(failed.headers.get("x-warm-phase")).toBe("cancello");
+});
