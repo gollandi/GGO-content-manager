@@ -3,11 +3,18 @@ import "@testing-library/jest-dom/vitest";
 import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import MorningBrief from "../components/MorningBrief";
+import { NarrativeAccount } from "../components/NarrativeAccount";
 import { RunConversation } from "../components/RunConversation";
 import { usePreparedBrief } from "../lib/briefing/use-prepared-brief";
 const paragraphs = ["La produzione ha preparato una bozza che resta da valutare. Le fonti devono essere controllate prima del via libera.", "Una decisione è ancora aperta. La lettura del testo serve a stabilire se la proposta risponde al bisogno editoriale."];
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 describe("readable brief presentation", () => {
+    it("does not present an account that was never requested as a temporary fault", () => {
+        const { rerender } = render(<NarrativeAccount narrative={{ paragraphs, status: "basic", generatedAt: null }} />);
+        expect(screen.getByRole("status")).toHaveTextContent("La lettura ragionata non è stata generata.");
+        rerender(<NarrativeAccount narrative={{ paragraphs, status: "unavailable", generatedAt: null }} />);
+        expect(screen.getByRole("status")).toHaveTextContent("La lettura ragionata non è al momento disponibile.");
+    });
     it("opens on paragraphs and keeps the entire original behind an explicit disclosure", async () => {
         vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ configured: true, url: "https://notion.so/fixture", lastEditedAt: new Date().toISOString(),
             markdown: "# Raw source\n- ORIGINAL RAW LOG\n- second record", narrative: { paragraphs, status: "ready", generatedAt: new Date().toISOString() } })));

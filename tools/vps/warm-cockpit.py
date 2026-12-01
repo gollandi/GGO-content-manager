@@ -21,7 +21,7 @@ try:
     if isinstance(result.get("phases"), dict):
         metadata["phases"] = {key: result["phases"].get(key) for key in ("house", "cancello", "briefings")}
     if isinstance(result.get("briefings"), dict):
-        metadata["briefings"] = {key: result["briefings"].get(key) for key in ("ready", "unavailable")}
+        metadata["briefings"] = {key: result["briefings"].get(key) for key in ("ready", "skipped", "unavailable")}
     print(json.dumps(metadata))
 except urllib.error.HTTPError as error:
     # The status and the phase the route names; its body stays unread.
