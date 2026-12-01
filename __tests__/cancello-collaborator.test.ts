@@ -325,6 +325,18 @@ describe("JJ's acts are attributed and keep the history", () => {
         expect(writtenNotes()).toMatch(/· JJ · sent back\] Recut$/);
     });
 
+    it.each([
+        ["is a link", { type: "text", plain_text: "n", text: { content: "n", link: { url: "https://ggomed.co.uk" } } }],
+        ["has no room", { plain_text: "n".repeat(1990) }],
+    ])("refuses the note at Notion's element limit when the last element %s", async (_why, last) => {
+        const row = calendarRow("Review");
+        row.properties.Notes.rich_text = [...Array.from({ length: 99 }, () => ({ plain_text: "n" })), last];
+        retrieve.mockResolvedValue(row);
+        await expect(applyCancelloDecision({ rowId: "r", target: "calendar", decision: "modify", comment: "Recut the hook" }, OWNER))
+            .rejects.toThrow(/100 pieces/);
+        expect(update).not.toHaveBeenCalled();
+    });
+
     it("keeps the existing elements as they are, links included, and adds the line after them", async () => {
         retrieve.mockResolvedValue({
             parent: { type: "database_id", database_id: "calendar-db" },

@@ -207,7 +207,7 @@ thirteen findings and what was done:
    writers rewrite `Notes` through `truncateText(…, 2000)`
    (OBSERVED `core/notion-client.js:268`), keeping the head and dropping the
    tail, their own new marker included. *Fixed:* the field is capped (now
-   1,600, §6b); existing rich-text elements, links included, are kept as they
+   1,600, §6b; 20,000 since 2026-12-01, when the house stopped truncating); existing rich-text elements, links included, are kept as they
    are.
 2. **Read-modify-write on notes** can lose a concurrent write. *Reduced:*
    collaborators no longer change status (§6b); the window is one Notion
