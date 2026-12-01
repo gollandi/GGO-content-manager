@@ -163,6 +163,8 @@ describe("the kept crawl, piece by piece", () => {
   it("a full re-read removes the file before it reads, and route bundles share one memory", async () => {
     const one = await restart();
     await crawl(one);
+    // Not through the file: it is gone, and still nothing is read again.
+    fs.rmSync(file());
     vi.resetModules();
     const other = await import("../lib/cancello/state");
     const spent = reads();
