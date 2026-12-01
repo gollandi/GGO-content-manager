@@ -23,6 +23,8 @@ const T = {
     link: { it: "Link nella storia", en: "Link in the story" },
     noMedia: { it: "Nessuna immagine o video ancora.", en: "No image or video yet." },
     stops: { it: "Cosa la ferma così com'è", en: "What would stop it as it stands" },
+    save: { it: "Scarica", en: "Download" },
+    saveN: { it: "Scarica {n}", en: "Download {n}" },
     zoomClose: { it: "Chiudi", en: "Close" },
     kinds: {
         carousel: { it: "Carosello", en: "Carousel" },
@@ -76,6 +78,9 @@ export default function PostPreview({ post, date, lang }: { post: Preview; date:
     }, [zoomed]);
     const when = longDate(date, lang);
     const kind = post.format ? T.kinds[post.format][lang] : null;
+    // Files this server holds. A staged post's live on Sanity's CDN and open there.
+    const downloads = (post.video ? [post.video] : post.images).map((m) => proxyUrl(m.url))
+        .filter((u) => u.startsWith("/api/review-dashboard/")).map((u) => `${u}&download=1`);
     const portrait = post.format === "story" || post.format === "reel";
 
     return (
@@ -127,6 +132,16 @@ export default function PostPreview({ post, date, lang }: { post: Preview; date:
             ) : (
                 <p className="border border-dashed border-paper-edge px-4 py-6 text-center text-[13px] text-paper-foreground-soft">
                     {T.noMedia[lang]}
+                </p>
+            )}
+
+            {downloads.length > 0 && (
+                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+                    {downloads.map((href, i) => (
+                        <a key={href} className="underline" href={href} download>
+                            {downloads.length > 1 ? fill(T.saveN[lang], { n: i + 1 }) : T.save[lang]}
+                        </a>
+                    ))}
                 </p>
             )}
 

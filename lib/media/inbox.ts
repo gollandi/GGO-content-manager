@@ -48,6 +48,17 @@ export const ALLOWED_EXTENSIONS = [
     "wav",
 ] as const;
 
+/**
+ * A finished post (the Posts room): stills as well as video, and only what
+ * the server can turn into what Instagram and Facebook take. Raw footage
+ * keeps its own list above.
+ */
+export const POST_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "mp4", "mov"] as const;
+export const POST_IMAGE_EXTENSIONS: readonly string[] = ["jpg", "jpeg", "png", "webp"];
+/** A still larger than this is a mistake, not a photograph. */
+export const POST_IMAGE_MAX_BYTES = 40 * 1024 * 1024;
+export const POST_VIDEO_MAX_BYTES = 1024 * 1024 * 1024;
+
 /** What the material is for — routes the job downstream. */
 export const MEDIA_KINDS = [
     "dual-roll",
@@ -55,6 +66,8 @@ export const MEDIA_KINDS = [
     "b-roll",
     "voce",
     "altro",
+    // One file of a finished post, submitted from the Posts room.
+    "post",
 ] as const;
 
 export type MediaKind = (typeof MEDIA_KINDS)[number];
@@ -122,14 +135,14 @@ export function assertId(id: string): string {
  * an ffmpeg argument, and a filesystem. Extension is returned separately
  * because it is the one part we validate against an allowlist.
  */
-export function sanitiseFilename(raw: string): { name: string; extension: string } {
+export function sanitiseFilename(raw: string, allowed: readonly string[] = ALLOWED_EXTENSIONS): { name: string; extension: string } {
     const base = path.basename(raw ?? "").trim();
     const dot = base.lastIndexOf(".");
     const rawExt = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
-    const extension = (ALLOWED_EXTENSIONS as readonly string[]).includes(rawExt) ? rawExt : "";
+    const extension = allowed.includes(rawExt) ? rawExt : "";
     if (!extension) {
         throw new MediaInboxError(
-            `Unsupported file type${rawExt ? ` .${rawExt}` : ""} — accepted: ${ALLOWED_EXTENSIONS.join(", ")}`,
+            `Unsupported file type${rawExt ? ` .${rawExt}` : ""} — accepted: ${allowed.join(", ")}`,
             415
         );
     }
@@ -193,8 +206,8 @@ export interface CreateUploadInput {
 
 /** Open an upload: mint the id, reserve staging, record intent. */
 export async function createUpload(input: CreateUploadInput): Promise<UploadManifest> {
-    const { name, extension } = sanitiseFilename(input.filename);
     const kind = assertKind(input.kind);
+    const { name, extension } = sanitiseFilename(input.filename, kind === "post" ? POST_EXTENSIONS : ALLOWED_EXTENSIONS);
 
     const declaredBytes = Math.trunc(input.declaredBytes);
     if (!Number.isFinite(declaredBytes) || declaredBytes <= 0) {
@@ -205,6 +218,11 @@ export async function createUpload(input: CreateUploadInput): Promise<UploadMani
             `File too large — limit is ${formatBytes(mediaConfig.maxBytes)}`,
             413
         );
+    }
+
+    if (kind === "post") {
+        const limit = POST_IMAGE_EXTENSIONS.includes(extension) ? POST_IMAGE_MAX_BYTES : POST_VIDEO_MAX_BYTES;
+        if (declaredBytes > limit) throw new MediaInboxError(`File too large — limit is ${formatBytes(limit)}`, 413);
     }
 
     const id = randomBytes(16).toString("hex");

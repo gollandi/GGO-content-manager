@@ -50,11 +50,16 @@ async function serveLocalMedia(req: NextRequest): Promise<NextResponse> {
     }
 
     const ext = path.extname(p).toLowerCase();
+    // "Scarica": the same file, saved instead of shown. The name is ours:
+    // header-safe characters only.
+    const asDownload: Record<string, string> = req.nextUrl.searchParams.get("download") === "1"
+        ? { "content-disposition": `attachment; filename="${path.basename(p).replace(/[^A-Za-z0-9._-]+/g, "-")}"` }
+        : {};
 
     if (IMAGE_EXTS.has(ext)) {
         return new NextResponse(toWebStream(fs.createReadStream(p)), {
             status: 200,
-            headers: { "content-type": IMAGE_MIME[ext], "content-length": String(stat.size) },
+            headers: { "content-type": IMAGE_MIME[ext], "content-length": String(stat.size), ...asDownload },
         });
     }
 
@@ -89,6 +94,7 @@ async function serveLocalMedia(req: NextRequest): Promise<NextResponse> {
             "content-length": String(stat.size),
             "content-type": type,
             "accept-ranges": "bytes",
+            ...asDownload,
         },
     });
 }

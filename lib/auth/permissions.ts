@@ -25,7 +25,7 @@ interface Surface {
 export const RESTRICTED_SURFACES: Partial<Record<Role, Surface>> = {
     social: {
         home: "/review",
-        pages: ["/review", "/carico", "/guida", "/performance", "/website", "/briefs", "/comments", "/benvenuto"],
+        pages: ["/review", "/carico", "/guida", "/performance", "/website", "/briefs", "/comments", "/posts", "/benvenuto"],
         apis: [
             "/api/auth/",
             // Read-only rooms, exact paths (never a /api/notion/ prefix).
@@ -36,6 +36,11 @@ export const RESTRICTED_SURFACES: Partial<Record<Role, Surface>> = {
             // Briefs and strategies: the route checks the role and the
             // collaborator's house handle; the house writer checks the rest.
             "/api/social/briefs",
+            // Finished posts: propose, withdraw, read their own. The route
+            // checks the owner; the row lands in Draft, never further. The
+            // Mac's /sync sibling is not listed: it is the service token's.
+            "/api/social/submissions",
+            "/api/social/submissions/file",
             // Comments: suggest and mark ready only; approving a reply is
             // PUBLISH_AUTHORITY["comment-reply"], checked in the route.
             "/api/social/comments",

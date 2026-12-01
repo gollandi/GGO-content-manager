@@ -142,7 +142,7 @@ export default function CaricoPage() {
     const loadInbox = useCallback(async () => {
         try {
             const res = await fetch("/api/media/uploads");
-            if (res.ok) setInbox((await res.json()).uploads ?? []);
+            if (res.ok) setInbox(((await res.json()).uploads ?? []).filter((m: Manifest) => m.kind !== "post"));
         } catch {
             /* the inbox listing is informational — never block the upload */
         }

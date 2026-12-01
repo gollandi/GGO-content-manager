@@ -52,6 +52,15 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
+    // A carousel is ten files; a day of them is far below this. A brake on a
+    // loop or a stuck button, not a measure of work.
+    if (auth.role === "social" && body.kind === "post") {
+        const since = Date.now() - 24 * 3_600_000;
+        const recent = (await listInbox()).filter((u) => u.kind === "post"
+            && u.operator?.toLowerCase() === auth.email.toLowerCase() && Date.parse(u.createdAt) >= since).length;
+        if (recent >= 100) return NextResponse.json({ error: "Troppi file in un giorno: riprova domani o scrivi a JJ." }, { status: 429 });
+    }
+
     try {
         const manifest = await createUpload({
             filename: body.filename ?? "",
