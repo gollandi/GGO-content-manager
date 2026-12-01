@@ -9,6 +9,7 @@ import { Icon } from "../Ui";
 import AskAgents from "../social/AskAgents";
 import { refOf } from "../../lib/social/agents";
 import { composePosts } from "../../lib/cancello/post-preview";
+import { readableDetails } from "../../lib/cancello/need-details";
 import { readHistory, eventWhen } from "../../lib/cancello/history";
 import { dayLabel } from "../../lib/social/submission-state";
 import { EDITORIAL_KINDS, needsNewDate } from "../../lib/house/families";
@@ -94,7 +95,7 @@ function WebsiteChange({ w }: { w: WebsiteArticle }) {
                         <div key={`${proposal.need}-${index}`}>
                             <p className="font-semibold">{proposal.need}</p>
                             {proposal.actionStatus && <p className="text-soft">{proposal.actionStatus}</p>}
-                            {proposal.details && <MarkdownBlock content={proposal.details} className="mt-1" />}
+                            {readableDetails(proposal.details) && <MarkdownBlock content={readableDetails(proposal.details)} className="mt-1" />}
                         </div>
                     ))}
                 </div>

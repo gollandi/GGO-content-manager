@@ -7,6 +7,7 @@
  * the house's disk, patch progress in Sanity. This module only assembles the
  * snapshot; decisions live in ./decision.ts.
  */
+import { readableDetails } from "./need-details";
 import {
     snapshot, snapshotsEnabled, invalidateSnapshots, SnapshotInvalidatedError, type SnapshotFreshness,
 } from "../cockpit/snapshots";
@@ -730,7 +731,7 @@ async function loadWebsiteReview(warnings: string[], context: ReadContext): Prom
                     if (actionStatus === "Done") return null;
                     return {
                         need: propText(need.properties, "Need") || "(untitled)",
-                        details: (propText(need.properties, "Details") || "").slice(0, 500),
+                        details: readableDetails(propText(need.properties, "Details")).slice(0, 2000),
                         actionStatus,
                         url: need.url,
                     };
