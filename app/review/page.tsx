@@ -91,6 +91,7 @@ export default function ReviewPage() {
     // While an act is on its way the page stays where it is: its answer must
     // never land on, or unlock, another post.
     const inFlight = useRef(false);
+    const [acting, setActing] = useState<Entry | null>(null);
     /**
      * The sheet open over the post, and the post it was opened for: if the
      * queue is re-read underneath and another post takes its place, the sheet
@@ -294,7 +295,7 @@ export default function ReviewPage() {
     // A decided one stays in view, with what happened to it, until JJ moves
     // on: the next publish button never slides under a finger by itself.
     const chosen = entries.find((e) => e.key === openKey) ?? null;
-    const open = landed?.entry ?? chosen ?? (isSocial ? null : entries.find((e) => !acted[e.key]) ?? entries[0] ?? null);
+    const open = landed?.entry ?? acting ?? chosen ?? (isSocial ? null : entries.find((e) => !acted[e.key]) ?? entries[0] ?? null);
     // The open post lives in the address, so Back closes it and Oggi can link to it.
     useEffect(() => {
         const read = () => {
@@ -385,9 +386,23 @@ export default function ReviewPage() {
             : "Confermi che su Buffer il post non c'è? Potrà essere inviato di nuovo."
         )) return;
 
+        if (inFlight.current) return;
         inFlight.current = true;
+        // A read already on its way describes the queue before this act.
+        readSeq.current += 1;
+        setRetry(null);
+        setActing(entry);
         setBusyKey(entry.key);
         setOpenKey(entry.key);
+        // Let go once, as soon as the answer is in: the re-read that follows may be slow.
+        let held = true;
+        const letGo = () => {
+            if (!held) return;
+            held = false;
+            inFlight.current = false;
+            setActing(null);
+            setBusyKey(null);
+        };
         setError(null);
         try {
             const res = await fetch("/api/review-dashboard/decision", {
@@ -413,6 +428,7 @@ export default function ReviewPage() {
                 setSheet(null);
                 setToast(decision === "ready" ? "Segnato pronto per JJ" : decision === "request" ? "Modifiche chieste: JJ lo vedrà" : "Nota aggiunta");
                 setTimeout(() => setToast(null), 2600);
+                letGo();
                 await load();
                 return;
             }
@@ -420,6 +436,7 @@ export default function ReviewPage() {
                 setToast(result.detail ?? (result.send?.outcome === "handed-off" ? describeHandOff(result.send)
                     : opts.verdict === "sent" ? "Segnato come uscito" : "Segnato come non uscito: si può inviare di nuovo"));
                 setTimeout(() => setToast(null), 6000);
+                letGo();
                 await load();
                 return;
             }
@@ -451,12 +468,12 @@ export default function ReviewPage() {
             // The post stays open: the act is seen to have landed before the next.
             // No forced full re-read: the act already fenced the server's
             // snapshot, so this read is rebuilt from what changed.
-            await load();
+            letGo();
+                await load();
         } catch (err) {
             setError(err instanceof Error ? err.message : String(err));
         } finally {
-            inFlight.current = false;
-            setBusyKey(null);
+            letGo();
         }
     }
 

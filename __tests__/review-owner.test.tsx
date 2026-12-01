@@ -123,6 +123,42 @@ describe("publishing takes two steps", () => {
         expect(posts).toHaveLength(1);
     });
 
+    it("is not moved to another post by a read that lands while an act is on its way", async () => {
+        let finish!: (v: unknown) => void, late!: (v: unknown) => void;
+        serve([[row(), row({ rowId: "r2", title: "Another post" })]], () => new Promise((r) => { finish = r; }));
+        const plain = globalThis.fetch;
+        let reads = 0;
+        vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => !init?.method && ++reads === 2
+            ? new Promise((r) => { late = (body) => r({ ok: true, status: 200, headers: new Headers(), json: async () => body } as Response); })
+            : plain(url, init)));
+        render(<ReviewPage />);
+        await press("Tutta la coda");
+        await press("Rileggi da Notion");
+        await press("Varicocele");
+        await press("Approva e pubblica…");
+        await arm();
+        await press("Sì, pubblica");
+        await act(async () => { late(state([row({ rowId: "r2", title: "Another post" })])); });
+        expect(screen.getByRole("heading", { name: "Varicocele" })).toBeTruthy();
+        expect(screen.queryByRole("heading", { name: "Another post" })).toBeNull();
+        await act(async () => { finish({ ok: true }); });
+        expect(await screen.findByText(/^Approvato alle/)).toBeTruthy();
+        expect(posts).toHaveLength(1);
+    });
+
+    it("lets JJ move on while the read after an act is still going", async () => {
+        serve([[row(), row({ rowId: "r2", title: "Another post" })]]);
+        const plain = globalThis.fetch;
+        let reads = 0;
+        vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => !init?.method && ++reads > 1 ? new Promise(() => undefined) : plain(url, init)));
+        render(<ReviewPage />);
+        await press("Approva e pubblica…");
+        await arm();
+        await press("Sì, pubblica");
+        await press(/Il prossimo: Another post/);
+        expect(screen.getByRole("heading", { name: "Another post" })).toBeTruthy();
+    });
+
     it("says on the post itself when the hand-off stopped halfway", async () => {
         serve([[row()]], async () => ({ ok: true, send: { outcome: "partial", posts: [{ sanityId: "social-aa-instagram", outcome: "failed", detail: "no" }] } }));
         render(<ReviewPage />);
