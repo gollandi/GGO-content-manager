@@ -91,6 +91,7 @@ export default function ReviewPage() {
     // While an act is on its way the page stays where it is: its answer must
     // never land on, or unlock, another post.
     const inFlight = useRef(false);
+    const [refreshes, setRefreshes] = useState(0);
     const [acting, setActing] = useState<Entry | null>(null);
     /**
      * The sheet open over the post, and the post it was opened for: if the
@@ -513,7 +514,7 @@ export default function ReviewPage() {
     );
 
     const reload = (
-        <button onClick={() => void load(true)} className="act-quiet" type="button">
+        <button onClick={() => { setRefreshes((n) => n + 1); void load(true); }} className="act-quiet" type="button">
             {tr("Rileggi da Notion", "Aggiorna")}
         </button>
     );
@@ -535,6 +536,7 @@ export default function ReviewPage() {
                     reload={reload}
                     loading={!state}
                     failed={Boolean(error) && !state}
+                    refreshes={refreshes}
                     entries={entries}
                     later={laterSections}
                     onOpen={show}

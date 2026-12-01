@@ -36,8 +36,10 @@ const subThumb = (s: SubmissionView) => {
 
 const sentBackNote = (s: SubmissionView) => [...readHistory(s.notes).events].reverse().find((e) => e.sentBack)?.text ?? "";
 
-export default function SocialToday({ heading, problem, freshness, reload, loading, failed, entries, later, onOpen }: {
+export default function SocialToday({ heading, problem, freshness, reload, loading, failed, refreshes, entries, later, onOpen }: {
     heading: string; problem: ReactNode; freshness: ReactNode; reload: ReactNode; loading: boolean; failed: boolean;
+    /** Counts presses of "Aggiorna": these reads follow it too. */
+    refreshes: number;
     entries: Entry[];
     later: { label: string; rows: { key: string; title: string; state: string; url: string }[] }[];
     onOpen: (key: string) => void;
@@ -61,7 +63,7 @@ export default function SocialToday({ heading, problem, freshness, reload, loadi
             })
             .catch(() => undefined);
         return () => { gone = true; };
-    }, []);
+    }, [refreshes]);
 
     const mine = Array.isArray(subs) ? subs : [];
     const back = waitingForCorrection(mine);

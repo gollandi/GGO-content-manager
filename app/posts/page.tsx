@@ -208,6 +208,8 @@ export default function PostsPage() {
     /** A new proposal filled with the old words. The files cannot be carried over. */
     const correct = useCallback((s: Sub) => {
         setCorrecting(s);
+        // Files chosen for another post must not leave with this one.
+        setPicks((now) => { for (const p of now) URL.revokeObjectURL(p.url); return []; });
         setTitle(s.title); setType(TYPES.some(([t]) => t === s.contentType) ? s.contentType : "Static");
         setChannels(s.channels.filter((c) => (CHANNELS as readonly string[]).includes(c)));
         setCaption(s.caption); setHashtags(s.hashtags);

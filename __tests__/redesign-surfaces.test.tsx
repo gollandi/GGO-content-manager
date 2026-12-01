@@ -114,3 +114,30 @@ it("a question is deleted only when chosen and then confirmed", async () => {
     await press("Sì, elimina");
     expect(posted).toEqual([expect.objectContaining({ rowId: "q", decision: "delete", target: "desk" })]);
 });
+
+it("drops the files chosen for another post when a correction starts", async () => {
+    const revoke = vi.fn();
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: revoke }));
+    serve({ "/api/social/submissions": { submissions: [sub] }, "/api/review-dashboard/state": { calendar: [] } });
+    const { container } = render(<PostsPage />);
+    await screen.findByText("I tuoi post (1)");
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [new File(["x"], "other.png", { type: "image/png" })] } });
+    expect(screen.getByText(/other\.png/)).toBeTruthy();
+    await press("I tuoi post (1)");
+    await press("Correggi e riproponi");
+    expect(screen.queryByText(/other\.png/)).toBeNull();
+    expect(revoke).toHaveBeenCalledWith("blob:x");
+});
+
+it("Aggiorna reads the collaborator's own posts again, also after a failed read", async () => {
+    let reads = 0;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+        if (url.startsWith("/api/social/submissions")) return ++reads === 1 ? ({ ok: false, status: 500, json: async () => ({}) }) as Response : reply({ submissions: [sub] });
+        if (url.startsWith("/api/social/comments")) return reply({ rows: [] });
+        return reply({ wall: [], desk: [], website: [], calendar: [], generatedAt: "2026-11-26T10:00:00.000Z" });
+    }));
+    render(<ReviewPage />);
+    expect(await screen.findByText("Non riesco a leggere i tuoi post adesso.")).toBeTruthy();
+    await press("Aggiorna");
+    expect(await screen.findByRole("heading", { name: "JJ ti ha rimandato un post" })).toBeTruthy();
+});
