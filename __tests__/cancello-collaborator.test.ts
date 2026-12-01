@@ -138,15 +138,15 @@ describe("JJ's acts are attributed and keep the history", () => {
         expect(notes).toMatch(/· JJ · approved\] Good$/);
     });
 
-    it("leaves the house room: a collaborator's note that would pass 1,600 characters is refused", async () => {
-        retrieve.mockResolvedValue(calendarRow("Review", "x".repeat(1590)));
+    it("refuses a collaborator's note that would pass the ceiling", async () => {
+        retrieve.mockResolvedValue(calendarRow("Review", "x".repeat(19_990)));
         await expect(applyCancelloDecision({ rowId: "r", target: "calendar", decision: "comment", comment: "a note that does not fit" }, diletta))
             .rejects.toThrow(/notes are full/);
         expect(update).not.toHaveBeenCalled();
     });
 
     it("never lets a full notes field stop JJ's decision: the status flips and the skipped note is reported", async () => {
-        retrieve.mockResolvedValue(calendarRow("Review", "x".repeat(1590)));
+        retrieve.mockResolvedValue(calendarRow("Review", "x".repeat(19_990)));
         getRow.mockResolvedValue({ orderedBy: "Team" });
         const result = await applyCancelloDecision({ rowId: "r", target: "calendar", decision: "approve", comment: "fine" }, OWNER);
         expect(result.status).toBe("Approved");
@@ -299,10 +299,30 @@ describe("JJ's acts are attributed and keep the history", () => {
     });
 
     it("refuses JJ's send-back when its instruction cannot be saved: the note is the order", async () => {
-        retrieve.mockResolvedValue(calendarRow("Review", "x".repeat(1590)));
+        retrieve.mockResolvedValue(calendarRow("Review", "x".repeat(19_990)));
         await expect(applyCancelloDecision({ rowId: "r", target: "calendar", decision: "modify", comment: "Recut the hook" }, OWNER))
             .rejects.toThrow(/notes are full/);
         expect(update).not.toHaveBeenCalled();
+    });
+
+    it("sends a post back when a long production entry already fills its notes", async () => {
+        const long = "x".repeat(2400);
+        retrieve.mockResolvedValue(calendarRow("Review", long));
+        const result = await applyCancelloDecision({ rowId: "r", target: "calendar", decision: "modify", comment: "Add some visual" }, OWNER);
+        expect(result.status).toBe("Draft");
+        const elements = update.mock.calls.at(-1)![0].properties.Notes.rich_text as { text: { content: string } }[];
+        expect(elements.every((e) => e.text.content.length <= 2000)).toBe(true);
+        expect(writtenNotes().startsWith(long)).toBe(true);
+        expect(writtenNotes()).toMatch(/· JJ · sent back\] Add some visual$/);
+    });
+
+    it("never writes more elements than Notion takes", async () => {
+        const row = calendarRow("Review");
+        row.properties.Notes.rich_text = Array.from({ length: 100 }, () => ({ plain_text: "n" }));
+        retrieve.mockResolvedValue(row);
+        await applyCancelloDecision({ rowId: "r", target: "calendar", decision: "modify", comment: "Recut" }, OWNER);
+        expect(update.mock.calls.at(-1)![0].properties.Notes.rich_text).toHaveLength(100);
+        expect(writtenNotes()).toMatch(/· JJ · sent back\] Recut$/);
     });
 
     it("keeps the existing elements as they are, links included, and adds the line after them", async () => {
