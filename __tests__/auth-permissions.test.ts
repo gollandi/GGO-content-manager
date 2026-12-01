@@ -90,7 +90,7 @@ describe("the social role's fence", () => {
 });
 
 describe("who may act in the Cancello", () => {
-    const closing: CancelloAct[] = ["approve", "send", "reject", "done", "delete"];
+    const closing: CancelloAct[] = ["approve", "send", "settle", "reject", "done", "delete"];
 
     it("keeps the Desk and every status move for the admin alone", () => {
         for (const role of ["editor", "social", "viewer"] as const) {
@@ -110,6 +110,7 @@ describe("who may act in the Cancello", () => {
         }
         expect(mayAct("admin", "calendar", "approve")).toBe(true);
         expect(mayAct("admin", "calendar", "send")).toBe(true);
+        expect(mayAct("admin", "calendar", "settle")).toBe(true);
     });
 
     it("lets the social role speak on calendar rows only", () => {

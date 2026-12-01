@@ -68,6 +68,15 @@ describe("the Cancello state a role is shown", () => {
         expect([v.wall, v.desk, v.website, v.warnings]).toEqual([[], [], [], []]);
     });
 
+    it("shows a post in doubt, and what Buffer answered, to JJ alone", () => {
+        const row = { rowId: "r", held: [{ sanityId: "social-r-instagram-post", reason: "internal error" }], heldUnreadable: true };
+        const withHeld = { ...(state as object), calendar: [row] } as never;
+        for (const role of ["social", "editor"] as const) {
+            expect(JSON.stringify(viewFor(withHeld, role).calendar)).toBe(JSON.stringify([{ rowId: "r" }]));
+        }
+        expect(viewFor(withHeld, "admin").calendar).toEqual([row]);
+    });
+
     it("leaves the service token and the admin's view unchanged", () => {
         expect(viewFor(state, null)).toBe(state);
         expect(viewFor(state, "admin")).toEqual(state);

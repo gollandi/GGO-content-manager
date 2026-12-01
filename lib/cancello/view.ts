@@ -1,5 +1,5 @@
 import type { CancelloState } from "./state";
-import { visibleCancelloSections } from "../auth/permissions";
+import { mayAct, visibleCancelloSections } from "../auth/permissions";
 import type { Role } from "../auth/roles";
 
 /**
@@ -16,7 +16,9 @@ export function viewFor(state: CancelloState, role: Role | null): CancelloState 
         awaitingStaging: undefined,
         wall: show.wall ? state.wall : [],
         desk: show.desk ? state.desk : [],
-        calendar: show.calendar ? state.calendar : [],
+        // A post in doubt is JJ's to settle; what Buffer answered is not shown.
+        calendar: !show.calendar ? [] : mayAct(role, "calendar", "settle") ? state.calendar
+            : state.calendar.map((row) => ({ ...row, held: undefined, heldUnreadable: undefined })),
         website: show.website ? state.website : [],
         warnings: show.desk && show.website ? state.warnings : [],
     };

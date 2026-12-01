@@ -24,7 +24,8 @@ import { notion } from "../notion/client";
 import { notionConfig } from "../config";
 import { findPatchForAsset } from "./patches";
 import { runHouseScript } from "./house";
-import { alreadySent, liveDeps, sendRow } from "./buffer-send";
+import { liveDeps, sendRow, settlePost, type SettleVerdict } from "./buffer-send";
+import { platformLabel, recordIds, restagePlan, type RestagePlan } from "./post-state";
 import { recordSendOrder, withdrawSendOrder } from "./send-orders";
 import { invalidateCancelloCache } from "./state";
 import { appendNote, formatNote, type NoteKind } from "./notes";
@@ -56,6 +57,9 @@ export interface DecisionInput {
     target?: Target;
     /** Calendar only: JJ edited the proposed publish date before sealing. */
     date?: string;
+    /** `settle` only: the post in doubt, and whether JJ found it on Buffer. */
+    sanityId?: string;
+    verdict?: SettleVerdict;
 }
 
 /** Who is acting. The owner is the default only for callers that predate attribution. */
@@ -194,18 +198,15 @@ async function ownerNotes(
  * Whether the row's staging may be cleared so the house stages it afresh.
  * Only a row still being worked on (Review or Draft): an Approved row is on
  * its way, and a Scheduled or Published one is found by its `Sanity Sync`
- * (social-publish-sync). And never while any of its staged posts is with
- * Buffer, half-sent or sent: re-staging rewrites the draft, and that draft is
- * the only record that stops a second send.
+ * (social-publish-sync). What its staged posts then allow is ./post-state.ts.
  */
-async function mayRestage(rowId: string): Promise<boolean> {
+async function planRestage(rowId: string): Promise<RestagePlan> {
     const page = await notion.pages.retrieve({ page_id: rowId }) as { properties?: Record<string, unknown> } | undefined;
     const status = page ? statusOf(page) : null;
-    if (status !== "Review" && status !== "Draft") return false;
+    if (status !== "Review" && status !== "Draft") return { kind: "none" };
     const facts = await liveDeps.getRow(rowId);
-    if (!facts?.sanityIds?.length) return true;
-    const docs = await liveDeps.fetchDocs(facts.sanityIds.flatMap((id) => [`drafts.${id}`, id]));
-    return !docs.some((d) => alreadySent(d) || d.buffer?.status === "sending");
+    if (!facts?.sanityIds?.length) return { kind: "all" };
+    return restagePlan(facts.sanityIds, await liveDeps.fetchDocs(recordIds(facts.sanityIds)), facts.platforms);
 }
 
 export async function applyCancelloDecision(input: DecisionInput, actor: Actor): Promise<DecisionResult> {
@@ -275,8 +276,32 @@ export async function applyCancelloDecision(input: DecisionInput, actor: Actor):
             return { rowId, status: send.calendarStatus ?? "Approved", send };
         }
 
+        // A send that had no certain answer: JJ looked on Buffer and says what
+        // he found. Nothing is sent and the row's status stays where it is,
+        // unless this was the last post it was waiting for.
+        if (decision === "settle") {
+            const { sanityId, verdict } = input;
+            if (!sanityId || (verdict !== "sent" && verdict !== "not-sent")) throw new Error("settle: servono sanityId e verdict (sent / not-sent)");
+            const settled = await settlePost(rowId, sanityId, verdict, liveDeps);
+            const finding = `${platformLabel(sanityId)}: ${verdict === "sent" ? "è su Buffer" : "non è su Buffer"}`;
+            // The verdict already stands; a note that cannot be saved must not deny it.
+            try {
+                const notes = await appendedNotes(rowId, target, actor, "note", comment ? `${finding}. ${comment}` : finding);
+                await notion.pages.update({ page_id: rowId, properties: { [notes.prop]: notes.value } as never });
+            } catch (err) {
+                noteSkipped = `note not saved: ${(err as Error).message}`;
+            }
+            if (settled.send?.outcome === "handed-off") withdrawSendOrder(rowId);
+            return { rowId, status: settled.send?.calendarStatus ?? "Settled", ...settled, ...(noteSkipped ? { noteSkipped } : {}) };
+        }
+
         const status = map[decision];
         if (!status) throw new Error(`unknown decision: ${decision}`);
+        // What JJ approves must be what goes out. Where his version cannot
+        // reach every unsent platform, approving would send the old one:
+        // refuse, before anything is written, and say what settles it.
+        const restage: RestagePlan = target === "calendar" && actor.role === "admin" ? await planRestage(rowId) : { kind: "none" };
+        if (decision === "approve" && restage.kind === "blocked") throw new DecisionForbiddenError(restage.reason);
         // A YouTube reply row: approving is posting, so the draft is stamped
         // (or the act refused); a rework clears earlier stamps.
         if (target === "desk") {
@@ -309,7 +334,10 @@ export async function applyCancelloDecision(input: DecisionInput, actor: Actor):
         // date change) must not go out in its place, so an approval or a
         // send-back clears the staging and the house stages the row afresh
         // (notion-to-sanity-sync picks rows whose Sanity Sync is empty).
-        if (target === "calendar" && actor.role === "admin" && await mayRestage(rowId)) {
+        // A row some of whose posts are out is restaged only on its approval:
+        // the sent posts stay protected by their published documents, and no
+        // other act needs to let go of the ids that name them.
+        if (restage.kind === "all" || (restage.kind === "unsent" && decision === "approve")) {
             properties["Sanity Sync"] = { rich_text: [] };
         }
         await notion.pages.update({ page_id: rowId, properties: properties as never });

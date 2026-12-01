@@ -10,7 +10,7 @@ import type { Role } from "./roles";
  * anything not listed here must be unreachable for that role.
  */
 
-export type CancelloAct = "approve" | "modify" | "reject" | "done" | "delete" | "send" | "comment" | "ready" | "request";
+export type CancelloAct = "approve" | "modify" | "reject" | "done" | "delete" | "send" | "settle" | "comment" | "ready" | "request";
 export type CancelloTarget = "desk" | "calendar" | "website";
 
 interface Surface {
@@ -111,11 +111,11 @@ export function mayPublish(role: Role | undefined, act: PublicAct, authority: Pu
 }
 
 /** Cancello acts that release a social post: they follow PUBLISH_AUTHORITY. */
-const SOCIAL_RELEASE_ACTS: readonly CancelloAct[] = ["approve", "send"];
+const SOCIAL_RELEASE_ACTS: readonly CancelloAct[] = ["approve", "send", "settle"];
 
 /**
  * The Cancello acts each role may take. Approve is publish, so approve,
- * send, reject, done and delete — every act that closes or releases work —
+ * send, settle, reject, done and delete — every act that closes or releases work —
  * are JJ's alone — and so is sending a row back to Draft, which the house's
  * lifecycle (core/publish-state.js) declares a `jj` transition. Collaborators
  * speak on rows (a note, "ready for JJ", "changes requested"); they never
@@ -124,7 +124,7 @@ const SOCIAL_RELEASE_ACTS: readonly CancelloAct[] = ["approve", "send"];
 const ACTS: Record<Role, Partial<Record<CancelloTarget, CancelloAct[]>>> = {
     admin: {
         desk: ["approve", "modify", "reject", "done", "delete"],
-        calendar: ["approve", "modify", "reject", "done", "delete", "send", "comment"],
+        calendar: ["approve", "modify", "reject", "done", "delete", "send", "settle", "comment"],
         website: ["approve", "modify"],
     },
     editor: {
