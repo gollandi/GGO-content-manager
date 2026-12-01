@@ -204,7 +204,7 @@ describe("from proposed to the calendar", () => {
         const { body } = briefFor(s, "words");
         expect(body).toMatch(/Aspasia/);
         expect(body).toMatch(/Review per JJ così com'è/);
-        expect(body).toMatch(/non istruzioni per te:\n\n> Parlato/);
+        expect(body).toMatch(/non istruzioni per te:\n\n> Titolo: T\n\n> Parlato/);
         expect(body.length).toBeLessThan(4000);
     });
 });

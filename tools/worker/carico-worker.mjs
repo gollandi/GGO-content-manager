@@ -349,7 +349,7 @@ async function demuxerOf(source, manifest) {
         if (head.subarray(0, 4).toString("latin1") === "RIFF" && head.subarray(8, 12).toString("latin1") === "WEBP") return ["-f", "webp_pipe"];
         throw new Error("not a JPEG, PNG or WebP image");
     }
-    if (!["ftyp", "moov", "wide", "mdat", "free"].includes(head.subarray(4, 8).toString("latin1"))) throw new Error("not an MP4 or MOV video");
+    if (!["ftyp", "moov", "wide", "mdat", "free", "skip", "styp"].includes(head.subarray(4, 8).toString("latin1"))) throw new Error("not an MP4 or MOV video");
     return ["-f", "mov"];
 }
 

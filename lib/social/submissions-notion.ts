@@ -132,7 +132,13 @@ const RETRY_AFTER_MS = 2 * 60_000;
 const open = (s: Submission) => s.state === "processing" || (s.state === "registered" && !s.briefed && s.pulledAt !== null);
 
 /** Everything still on its way. Run by the server's warm timer and by the room. */
-export async function settleSubmissions(): Promise<{ open: number; settled: number }> {
+export function settleSubmissions(): Promise<{ open: number; settled: number }> {
+    // One sweep running and no queue of them behind it: an open page asks every minute.
+    return (sweeping.__ggoSubmissionSweep ??= sweep().finally(() => { sweeping.__ggoSubmissionSweep = undefined; }));
+}
+const sweeping = globalThis as typeof globalThis & { __ggoSubmissionSweep?: Promise<{ open: number; settled: number }> };
+
+function sweep(): Promise<{ open: number; settled: number }> {
     return serialise(async () => {
         const waiting = (await listSubmissions()).filter(open).reverse();
         if (waiting.length === 0) return { open: 0, settled: 0 };
