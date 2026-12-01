@@ -78,6 +78,22 @@ export interface Sealable {
      */
     dueDays: number | null;
     priority?: string | null;
+    title?: string;
+}
+
+/** The ISO week of a day, as "2026-W49". */
+export function isoWeek(day: Date): string {
+    const d = new Date(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()));
+    d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+    const year = d.getUTCFullYear();
+    const week = Math.ceil(((d.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7);
+    return `${year}-W${String(week).padStart(2, "0")}`;
+}
+
+/** A weekly reminder ("… promemoria settimanale 2026-W43") whose week is over. */
+export function weekIsOver(title: string | undefined, now = new Date()): boolean {
+    const week = title?.match(/promemoria settimanale (\d{4}-W\d{2})\s*$/)?.[1];
+    return week !== undefined && week < isoWeek(now);
 }
 
 /**
@@ -85,11 +101,12 @@ export interface Sealable {
  * patches already written (they carry clinical fixes), then social posts
  * whose slot is still ahead (nearest first), then the rest of the desk, and
  * last the posts whose slot has passed — a stale slot is the agents' to
- * reschedule, not JJ's to hurry.
+ * reschedule, not JJ's to hurry. A weekly reminder whose week is over
+ * no longer goes first; it waits with the rest of the desk.
  */
-export function sealRank(e: Sealable): [number, number] {
+export function sealRank(e: Sealable, now = new Date()): [number, number] {
     const d = e.dueDays;
-    if (e.family === "Desk" && e.priority === "Urgent") return [0, -(d ?? 0)];
+    if (e.family === "Desk" && e.priority === "Urgent" && !weekIsOver(e.title, now)) return [0, -(d ?? 0)];
     if (e.family === "Website") return [1, 0];
     // A slot still ahead (or today), nearest first.
     if (e.family === "Social" && d !== null && d <= 0) return [2, -d];
@@ -98,9 +115,9 @@ export function sealRank(e: Sealable): [number, number] {
 }
 
 /** Split the register into the acts shown and the acts held in queue. */
-export function capForSeal<T extends Sealable>(entries: T[], cap = SEAL_CAP): { shown: T[]; held: T[] } {
+export function capForSeal<T extends Sealable>(entries: T[], cap = SEAL_CAP, now = new Date()): { shown: T[]; held: T[] } {
     const ranked = entries
-        .map((e, i) => ({ e, i, k: sealRank(e) }))
+        .map((e, i) => ({ e, i, k: sealRank(e, now) }))
         .sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.i - b.i)
         .map((x) => x.e);
     return { shown: ranked.slice(0, cap), held: ranked.slice(cap) };

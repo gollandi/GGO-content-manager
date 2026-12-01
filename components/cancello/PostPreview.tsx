@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../Ui";
 import { proxyUrl } from "./AssetSheet";
+import { videoFrame } from "./VideoFrame";
 import type { PostPreview as Preview, Problem } from "../../lib/cancello/post-preview";
 
 /**
@@ -73,6 +74,7 @@ export function whatItIs(post: Preview, lang: Lang = "it"): string {
 export function PostStage({ post, lang = "it" }: { post: Preview; lang?: Lang }) {
     const [zoomed, setZoomed] = useState<string | null>(null);
     const [at, setAt] = useState(0);
+    const [frame] = useState(videoFrame);
     const strip = useRef<HTMLDivElement>(null);
     useEffect(() => {
         if (!zoomed) return;
@@ -109,6 +111,7 @@ export function PostStage({ post, lang = "it" }: { post: Preview; lang?: Lang })
                     preload="metadata"
                     playsInline
                     src={proxyUrl(post.video.url)}
+                    {...frame}
                     className="mx-auto block max-h-full min-h-0 max-w-full bg-ink object-contain max-lg:max-h-[60vh]"
                 />
             ) : post.images.length > 0 ? (

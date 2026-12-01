@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import MarkdownBlock from "../MarkdownBlock";
 import AssetSheet, { proxyUrl } from "./AssetSheet";
 import { PostStage, PostText, whatItIs } from "./PostPreview";
@@ -106,6 +106,19 @@ function WebsiteChange({ w }: { w: WebsiteArticle }) {
 
 /* ── What comes next ────────────────────────────────────────────────────── */
 
+/** A frame of a clip, over the title; asked for only where the strip is shown. */
+function ClipFrame({ url }: { url: string }) {
+    const [shown, setShown] = useState(false);
+    useEffect(() => {
+        const wide = window.matchMedia("(min-width: 64rem)");
+        const read = () => setShown(wide.matches);
+        read();
+        wide.addEventListener("change", read);
+        return () => wide.removeEventListener("change", read);
+    }, []);
+    return shown ? <video src={`${proxyUrl(url)}#t=1`} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover" /> : null;
+}
+
 /** The queue under the stage: a yellow strip, one small sheet per decision. */
 export function NextStrip({ entries, openKey, acted, decided, onOpen, onAll }: {
     entries: Entry[]; openKey: string; acted: Record<string, { decision: Decision; at: number }>; decided: boolean;
@@ -121,6 +134,8 @@ export function NextStrip({ entries, openKey, acted, decided, onOpen, onAll }: {
             <ol className="relative flex min-w-0 flex-1 gap-2.5 overflow-x-auto p-1 max-lg:hidden">
                 {entries.map((e) => {
                     const still = e.calendar?.media.find((m) => m.kind === "image") ?? e.desk?.media?.find((m) => m.kind === "image");
+                    // A reel has no image of its own: a frame of it stands in.
+                    const clip = still ? undefined : e.calendar?.media.find((m) => m.kind === "video") ?? e.desk?.media?.find((m) => m.kind === "video");
                     const done = acted[e.key];
                     const current = e.key === openKey;
                     return (
@@ -137,6 +152,7 @@ export function NextStrip({ entries, openKey, acted, decided, onOpen, onAll }: {
                                     // eslint-disable-next-line @next/next/no-img-element
                                     ? <img src={proxyUrl(still.url)} alt="" className="h-full w-full object-cover" />
                                     : <span className="block p-1.5 text-[14px] font-bold leading-[1.05] hyphens-auto" lang="it">{e.title}</span>}
+                                {clip && <ClipFrame url={clip.url} />}
                                 {done && <span className="absolute inset-0 flex items-center justify-center bg-leaf text-white"><Icon name="check" /></span>}
                             </button>
                         </li>
