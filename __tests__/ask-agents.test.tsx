@@ -87,6 +87,26 @@ describe("a question about a post", () => {
         expect(screen.queryByText("Chiusa senza risposta")).toBeNull();
     });
 
+    it("reads an answer that comes later, and a failed re-read takes nothing away", async () => {
+        vi.useFakeTimers();
+        try {
+            const t = thread();
+            let answer: () => Response = () => reply({ handle: "diletta", recipients: RECIPIENTS, board: { threads: [t] } });
+            vi.stubGlobal("fetch", vi.fn(async () => answer()));
+            render(<AskAgents post={post} />);
+            await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+            expect(screen.getByText("Ancora nessuna risposta")).toBeTruthy();
+            answer = () => reply({ error: "giù" }, false, 500);
+            await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+            expect(screen.getByText("Ancora nessuna risposta")).toBeTruthy();
+            expect(screen.getByRole("button", { name: "Chiedi agli agenti" })).toBeTruthy();
+            t.events.push({ ...t.events[0], id: "a", from: "ernesto", body: "Fatto.", date: "2026-12-01T13:00:00Z" });
+            answer = () => reply({ handle: "diletta", recipients: RECIPIENTS, board: { threads: [{ ...t }] } });
+            await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+            expect(screen.getByText(/Fatto\./)).toBeTruthy();
+        } finally { vi.useRealTimers(); }
+    });
+
     it("says why when the house is not reachable", async () => {
         vi.stubGlobal("fetch", vi.fn(async () => reply({ error: "I brief non sono ancora attivi per te." }, false, 409)));
         render(<AskAgents post={post} />);

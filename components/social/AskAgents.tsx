@@ -42,7 +42,15 @@ export default function AskAgents({ post }: { post: PostRef }) {
             setState(json as State);
         } catch { setProblem("Adesso non riesco a raggiungere gli agenti."); }
     }, []);
-    useEffect(() => { void load(); }, [load]);
+    // Answers arrive by themselves: read again every minute while someone is
+    // looking, and when they come back. The route reads the server's own copy.
+    useEffect(() => {
+        void load();
+        const again = () => { if (!document.hidden) void load(); };
+        const timer = setInterval(again, 60_000);
+        document.addEventListener("visibilitychange", again);
+        return () => { clearInterval(timer); document.removeEventListener("visibilitychange", again); };
+    }, [load]);
 
     async function send() {
         if (busy) return;
@@ -96,7 +104,7 @@ export default function AskAgents({ post }: { post: PostRef }) {
             )}
             {refused.map((reason, i) => <p key={i} className="notice mb-3" role="alert">La casa non ha accettato una tua domanda: {reason}</p>)}
             {sent && <p className="notice notice-ok mb-3" role="status">Mandato. {sent === "ernesto" ? "Di solito Ernesto risponde in pochi minuti; il lavoro vero si fa al suo turno." : "La risposta arriva al turno dell'agente."} La leggi qui e in Brief.</p>}
-            {problem ? <p className="text-soft" role="status">{problem}</p> : (
+            {problem && !state ? <p className="text-soft" role="status">{problem}</p> : (
                 <button type="button" className="act-quiet" disabled={!state} aria-haspopup="dialog" onClick={() => { setRefusal(""); setOpen(true); }}>Chiedi agli agenti</button>
             )}
             {open && state && (
