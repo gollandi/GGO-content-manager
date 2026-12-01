@@ -13,6 +13,10 @@ describe("readable brief presentation", () => {
         render(<NarrativeAccount narrative={{ paragraphs, status: "ready", generatedAt: "2026-12-01T12:00:00.000Z", olderSource: true }} />);
         expect(screen.getByRole("status")).toHaveTextContent("Lettura preparata il 1 dicembre alle 12:00. Da allora i dati sono cambiati: l’elenco delle run è aggiornato.");
     });
+    it("gives the time in London, summer included", () => {
+        render(<NarrativeAccount narrative={{ paragraphs, status: "ready", generatedAt: "2026-07-01T23:30:00.000Z", olderSource: true }} />);
+        expect(screen.getByRole("status")).toHaveTextContent("Lettura preparata il 2 luglio alle 00:30.");
+    });
     it("says when a newer reading failed or is being prepared, while the earlier one stays", () => {
         const older = { paragraphs, generatedAt: "2026-12-01T12:00:00.000Z", olderSource: true };
         const { rerender } = render(<NarrativeAccount narrative={{ ...older, status: "ready", refreshFailed: true }} />);

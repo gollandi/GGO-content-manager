@@ -200,7 +200,8 @@ describe("a paced account is not paid for at every change of its source", () => 
         await prepareNarrative(at("one", 0));
         for (const f of readdirSync(path.join(dir, "briefings"))) if (!f.endsWith(".latest.json")) rmSync(path.join(dir, "briefings", f));
         await resetModule(); vi.stubEnv("ANTHROPIC_API_KEY", "rotated-key"); vi.stubEnv("COCKPIT_REPORT_MODEL", "another-model");
-        const result = await prepareNarrative(at("one", Date.now() - 4 * HOUR));
+        vi.setSystemTime(Date.now() + 5 * HOUR); // due again, but there is nothing new to read
+        const result = await prepareNarrative({ ...at("one", Date.now() - 4 * HOUR), wait: false });
         expect(result).toMatchObject({ status: "ready", paragraphs });
         expect(result.olderSource).toBeUndefined(); expect(create).toHaveBeenCalledTimes(1);
     });
@@ -220,6 +221,27 @@ describe("a paced account is not paid for at every change of its source", () => 
         await prepareNarrative(at("two", Date.now() - 4 * HOUR));
         expect(create).toHaveBeenCalledTimes(2);
         expect(readdirSync(folder).filter((f) => f.endsWith(".latest.json"))).toEqual([path.basename(file)]);
+    });
+    it("does not pay again because a stored reading has become unusable", async () => {
+        const folder = path.join(dir, "briefings");
+        await prepareNarrative(at("one", 0));
+        const file = path.join(folder, readdirSync(folder).find((f) => f.endsWith(".latest.json"))!);
+        writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), narrative: { status: "ready" } }));
+        await resetModule();
+        expect((await prepareNarrative(at("two", Date.now() - 4 * HOUR))).status).toBe("unavailable");
+        expect(create).toHaveBeenCalledTimes(1);
+    });
+    it("gives every waiter the earlier reading, labelled, when the shared call is rejected", async () => {
+        await prepareNarrative(at("one", 0));
+        vi.setSystemTime(Date.now() + 5 * HOUR);
+        let release!: (value: unknown) => void;
+        create.mockReturnValue(new Promise((resolve) => { release = resolve; }));
+        const due = Date.now() - 4 * HOUR;
+        const waiting = [prepareNarrative(at("two", due)), prepareNarrative(at("three", due))];
+        release({ ...response(), stop_reason: "max_tokens" });
+        for (const result of await Promise.all(waiting))
+            expect(result).toMatchObject({ status: "ready", paragraphs, olderSource: true, refreshFailed: true });
+        expect(create).toHaveBeenCalledTimes(2);
     });
     it("leaves unpaced accounts as they were", async () => {
         const input = { key: "morning", fallback, wait: true };

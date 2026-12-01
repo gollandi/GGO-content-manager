@@ -172,15 +172,17 @@ export async function prepareNarrative(input: {
     };
     const failed = () => kept({ refreshFailed: true }) ?? basic("unavailable");
     if (paced) {
+        const latest = last();
+        if (latest?.narrative && latest.hash === facts) return latest.narrative; // nothing new to read
         if (flight) return input.wait
             ? flight.then((n) => restore(hash) ?? (n.status === "ready" ? { ...n, olderSource: true } : basic(n.status)))
             : kept({ status: "pending" }) ?? basic("pending");
-        const latest = last();
         const settled = latest !== undefined && latest.at >= input.freshSince!;
         if (settled || input.start === false) {
             if (latest?.rejected) return failed();
             const reading = kept({});
             if (reading) return reading;
+            if (settled) return failed();
         }
     }
     if (failedRecently || recentlyRejected(hash)) return failed();
