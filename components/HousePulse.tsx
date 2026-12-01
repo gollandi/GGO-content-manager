@@ -36,10 +36,16 @@ function tone(value: number | null, limits: { amber: number; seal: number }): To
     return "ok";
 }
 
+// Colour never carries the state alone: every card also says it in words.
 const TONE_CLASS: Record<Tone, string> = {
-    ok: "border-paper-edge",
-    amber: "border-[var(--sepia)] text-[var(--sepia)]",
-    seal: "border-seal text-seal",
+    ok: "text-ink",
+    amber: "text-alarm",
+    seal: "text-alarm",
+};
+const TONE_WORD: Record<Tone, string> = {
+    ok: "",
+    amber: "Da guardare: ",
+    seal: "Da controllare: ",
 };
 
 export default function HousePulse() {
@@ -84,21 +90,21 @@ export default function HousePulse() {
 
     return (
         <section className="mb-5">
-            <div className="column-label mb-2">Polso della casa</div>
-            {error && <p className="text-xs text-seal">{error}</p>}
-            {!state && !error && <p className="text-xs text-plate-foreground-soft">Leggo il polso…</p>}
+            <h2 className="mb-2 text-[1.25rem] font-bold">Polso della casa</h2>
+            {error && <p className="notice">{error}</p>}
+            {!state && !error && <p className="text-soft">Leggo il polso…</p>}
             {state && (
                 <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
                     {cards.map((c) => (
-                        <div key={c.label} className={`paper border px-3 py-2 text-paper-foreground ${TONE_CLASS[c.tone]}`}>
-                            <div className="font-condensed text-[10px] uppercase tracking-[0.12em] text-paper-foreground-soft">{c.label}</div>
-                            <div className="mt-0.5 text-sm font-bold">{c.value}</div>
-                            {c.note && <div className="text-[11px] text-paper-foreground-soft">{c.note}</div>}
+                        <div key={c.label} className="field-stone px-4 py-3">
+                            <div className="text-soft">{c.label}</div>
+                            <div className={`mt-0.5 font-bold ${TONE_CLASS[c.tone]}`}>{TONE_WORD[c.tone]}{c.value}</div>
+                            {c.note && <div className="text-soft">{c.note}</div>}
                         </div>
                     ))}
                 </div>
             )}
-            {state?.errors.length ? <p className="mt-1 text-[11px] text-seal">{state.errors.join(" · ")}</p> : null}
+            {state?.errors.length ? <p className="notice mt-2">{state.errors.join(" · ")}</p> : null}
         </section>
     );
 }

@@ -2,37 +2,40 @@
  * The guide for the social media manager — what it shows, what each button
  * does, and what stays with JJ. Static: nothing here reads or writes data.
  */
-export const metadata = { title: "Guida — cockpit GGO Med" };
+import { PageHead } from "../../components/Ui";
 
-const section = "paper mb-5 border border-paper-edge p-5 text-[14px] leading-relaxed text-paper-foreground";
-const h2 = "column-label column-label-paper mb-2";
+export const metadata = { title: "Guida, cockpit GGO Med" };
+
+const section = "border-t border-line py-8";
+const h2 = "document-title mb-3 text-[1.5rem]";
 
 export default function GuidePage() {
     return (
-        <div className="mx-auto max-w-2xl p-8 max-sm:p-4">
-            <header className="page-header">
-                <div>
-                    <h1 className="page-title">Guida</h1>
-                    <p className="page-subtitle">Come scorre il lavoro social di GGO Med in questo cockpit.</p>
-                </div>
-            </header>
-
-            <section className={section}>
+        <div className="pb-12">
+            <PageHead title="Guida" lead="Come scorre il lavoro social di GGO Med in questo cockpit." />
+            <div className="max-w-[46rem] px-10 max-sm:px-5">
+            <section className="field-mint -mx-10 px-10 py-8 max-sm:-mx-5 max-sm:px-5">
                 <h2 className={h2}>Novità</h2>
                 {/* Newest first. Every change the social media manager can see adds an entry here. */}
-                <dl className="space-y-3">
+                <dl className="space-y-4">
                     <div>
-                        <dt className="font-semibold">1 dicembre 2026 — Proponi un post</dt>
+                        <dt className="font-semibold">Dicembre 2026: il cockpit ha un aspetto nuovo</dt>
+                        <dd>
+                            La Coda social ora si chiama <a className="underline" href="/review">Oggi</a> e comincia da quello che tocca a te: prima i post che JJ ti ha rimandato, poi quelli da controllare, poi i tuoi. Un post rimandato si sistema con <strong>Correggi e riproponi</strong>: il testo è già scritto, i file vanno scelti di nuovo. In <a className="underline" href="/posts">Proponi</a> vedi i giorni liberi del calendario e l&apos;anteprima mentre scrivi. Ogni post racconta <strong>Che cosa è successo</strong>. Il rosso vuol dire una cosa sola, «esce al pubblico», e quel pulsante ce l&apos;ha solo JJ. Sul telefono il menu è in basso; Risultati, Carica media, Pagine del sito, Guida ed Esci sono in «Altro».
+                        </dd>
+                    </div>
+                    <div>
+                        <dt className="font-semibold">1 dicembre 2026: Proponi un post</dt>
                         <dd>Il tuo lavoro finito, fatto con Canva, CapCut o altro, si carica da <a className="underline" href="/posts">Proponi un post</a>: immagine, carosello o reel, per Instagram e Facebook. Il server prepara i file, la casa fa il suo controllo e poi decide JJ. Da lì segui a che punto è ogni post e riscarichi i file. TikTok e le storie non passano da qui.</dd>
                     </div>
                     <div>
-                        <dt className="font-semibold">1 dicembre 2026 — Scarica</dt>
-                        <dd>Le immagini e i video dei post si scaricano dall&apos;anteprima, anche nella <a className="underline" href="/review">Coda social</a>.</dd>
+                        <dt className="font-semibold">1 dicembre 2026: Scarica</dt>
+                        <dd>Le immagini e i video dei post si scaricano dall&apos;anteprima, anche aprendo un post da <a className="underline" href="/review">Oggi</a>.</dd>
                     </div>
                 </dl>
             </section>
 
-            <section className={section}>
+            <section className="py-8">
                 <h2 className={h2}>Guida al brand e ai social</h2>
                 <p>Lo standard GGO Med per il lavoro social, approvato da JJ: le quattro regole che non si piegano, la voce, come nominare JJ, loghi e colori, formati e dimensioni, schemi per le didascalie, i canali e la checklist da seguire prima di programmare.</p>
                 <p className="mt-2"><a className="underline" href="/api/social/library/social-media-guide" target="_blank" rel="noopener">Apri la guida interattiva</a> (scelta del formato, colori che si copiano con un clic, una schermata per le didascalie, una checklist che ricorda le tue spunte) oppure <a className="underline" href="/api/social/library/social-media-guide.pdf">scarica il PDF</a>.</p>
@@ -43,9 +46,9 @@ export default function GuidePage() {
                 <h2 className={h2}>Come si muove il lavoro</h2>
                 <ol className="list-decimal space-y-1 pl-5">
                     <li>Gli agenti della casa pianificano e producono ogni post: immagini, didascalia e hashtag.</li>
-                    <li>Quando un post è pronto per essere giudicato entra in <strong>Review</strong> e compare nella tua <a className="underline" href="/review">Coda social</a>.</li>
+                    <li>Quando un post è pronto per essere giudicato <strong>aspetta JJ</strong> e compare in <a className="underline" href="/review">Oggi</a>.</li>
                     <li>Lo controlli e lo segni <strong>Pronto per JJ</strong>, aggiungi una nota, oppure <strong>chiedi modifiche</strong>.</li>
-                    <li>Decide JJ: approva — e <strong>approvare è pubblicare</strong>: la sua approvazione pubblica il post nel Social Planner del sito e lo passa a Buffer, che lo pubblica nel suo slot — oppure lo rimanda al team, di solito con la tua nota.</li>
+                    <li>Decide JJ: approva, e <strong>approvare è pubblicare</strong> (la sua approvazione pubblica il post nel Social Planner del sito e lo passa a Buffer, che lo pubblica nel suo giorno), oppure lo rimanda, di solito con la tua nota.</li>
                 </ol>
             </section>
 
@@ -62,14 +65,14 @@ export default function GuidePage() {
                     </div>
                     <div>
                         <dt className="font-semibold">Chiedi modifiche</dt>
-                        <dd>Il post va rilavorato. Scrivi cosa va cambiato (la nota è obbligatoria). JJ vede &ldquo;Modifiche chieste&rdquo; con il tuo nome sul post e lo rimanda al team; il post resta in coda finché non lo fa.</dd>
+                        <dd>Il post va rilavorato. Scrivi prima cosa va cambiato: la nota è obbligatoria. JJ vede &ldquo;Modifiche chieste&rdquo; con il tuo nome sul post e lo rimanda al team; il post resta in coda finché non lo fa.</dd>
                     </div>
                 </dl>
             </section>
 
             <section className={section}>
                 <h2 className={h2}>Cosa resta a JJ</h2>
-                <p>Pubblicare, in ogni forma — un post, una risposta a un commento, una pagina del sito, una newsletter — spetta a JJ. Approvare, programmare o inviare a Buffer, rimandare un post, rifiutarlo, chiuderlo o eliminarlo, e cambiare una data di pubblicazione spettano solo a lui. Tu agisci sui post in Review — quelli della tua coda. I pulsanti per il resto non ti vengono mostrati, e il server li rifiuta se richiesti. È voluto: GGO Med è uno studio medico, e niente arriva al pubblico senza l&apos;approvazione del clinico.</p>
+                <p>Pubblicare, in ogni forma — un post, una risposta a un commento, una pagina del sito, una newsletter — spetta a JJ. Approvare, programmare o inviare a Buffer, rimandare un post, rifiutarlo, chiuderlo o eliminarlo, e cambiare una data di pubblicazione spettano solo a lui. Tu agisci sui post che aspettano JJ, quelli di Oggi. I pulsanti per il resto non ti vengono mostrati, e il server li rifiuta se richiesti. È voluto: GGO Med è uno studio medico, e niente arriva al pubblico senza l&apos;approvazione del clinico.</p>
             </section>
 
             <section className={section}>
@@ -87,25 +90,25 @@ export default function GuidePage() {
 
             <section className={section}>
                 <h2 className={h2}>Commenti</h2>
-                <p>In <a className="underline" href="/comments">Commenti</a> trovi i commenti YouTube in attesa di risposta, ognuno con la bozza di Samantha. <strong>Suggerisci risposta</strong> le dà le tue parole o cosa dovrebbe dire la risposta: lei riscrive la bozza al giro successivo, e la nuova bozza passa dal controllo clinico e di conformità della casa come tutte le altre. <strong>Pronto per JJ</strong> gli dice che hai controllato la bozza a schermo. Una risposta viene pubblicata solo quando JJ la approva — approvare è pubblicare — e viene pubblicata esattamente la bozza che ha approvato. Se una bozza non ha passato il controllo di conformità, solo JJ può chiederne un&apos;altra.</p>
-                <p className="mt-2"><strong>Dati sanitari.</strong> Se un commento parla della salute di qualcuno, premi <strong>Dati sanitari: gestisci a mano</strong>: nessun agente prepara più bozze, e JJ vede il segno. Non incollare mai dati sanitari in un suggerimento, in un brief o in uno strumento di intelligenza artificiale.</p>
+                <p>In <a className="underline" href="/comments">Commenti</a> trovi i commenti YouTube in attesa di risposta, ognuno con la bozza di Samantha. <strong>Suggerisci una risposta</strong> le dà le tue parole o cosa dovrebbe dire la risposta: lei riscrive la bozza al giro successivo, e la nuova bozza passa dal controllo clinico e di conformità della casa come tutte le altre. <strong>Bozza pronta per JJ</strong> gli dice che hai controllato la bozza a schermo. Una risposta viene pubblicata solo quando JJ la approva — approvare è pubblicare — e viene pubblicata esattamente la bozza che ha approvato. Se una bozza non ha passato il controllo di conformità, solo JJ può chiederne un&apos;altra.</p>
+                <p className="mt-2"><strong>Dati sanitari.</strong> Se un commento parla della salute di qualcuno, premi <strong>Contiene dati sanitari</strong> e conferma: nessun agente prepara più bozze, e JJ vede il segno. Non incollare mai dati sanitari in un suggerimento, in un brief o in uno strumento di intelligenza artificiale.</p>
                 <p className="mt-2">La casa non legge ancora i commenti di Instagram e Facebook.</p>
             </section>
 
             <section className={section}>
                 <h2 className={h2}>Numeri e sito</h2>
-                <p>In <a className="underline" href="/performance">Risultati</a> trovi la lettura settimanale di Natascia e i numeri che la casa raccoglie ogni domenica (ricerca, sito, Instagram e Facebook, YouTube, newsletter). <a className="underline" href="/website">Sito</a> elenca ogni pagina di ggomed.co.uk con il suo stato. Sono entrambi in sola lettura; se lì qualcosa andrebbe cambiato, manda un brief.</p>
+                <p>In <a className="underline" href="/performance">Risultati</a> trovi la lettura settimanale di Natascia e i numeri che la casa raccoglie ogni domenica (ricerca, sito, Instagram e Facebook, YouTube, newsletter). <a className="underline" href="/website">Pagine del sito</a> elenca ogni pagina di ggomed.co.uk con il suo stato. Sono entrambi in sola lettura; se lì qualcosa andrebbe cambiato, manda un brief.</p>
             </section>
 
             <section className={section}>
                 <h2 className={h2}>Proporre un post tuo</h2>
-                <p>In <a className="underline" href="/posts">Proponi un post</a> porti un post fatto con i tuoi strumenti, per esempio Canva o CapCut: immagine, carosello o reel, per Instagram e Facebook. Il server toglie i metadati, converte i file nel formato giusto e trascrive il parlato; il post entra nel calendario in bozza e un brief con il tuo nome chiede a Ernesto il controllo della casa. Se passa, arriva a JJ in Review; se no, trovi la risposta nei Brief.</p>
-                <p className="mt-2">Puoi ritirarlo finché il server non ha preparato i file; dopo, lo chiude JJ. Dalla Coda social e da qui puoi scaricare i file dei post.</p>
+                <p>In <a className="underline" href="/posts">Proponi un post</a> porti un post fatto con i tuoi strumenti, per esempio Canva o CapCut: immagine, carosello o reel, per Instagram e Facebook. Il server toglie i metadati, converte i file nel formato giusto e trascrive il parlato; il post entra nel calendario in bozza e un brief con il tuo nome chiede a Ernesto il controllo della casa. Se passa, arriva a JJ; se no, trovi la risposta nei Brief.</p>
+                <p className="mt-2">Puoi ritirarlo finché il server non ha preparato i file; dopo, lo chiude JJ. Da Oggi e da qui puoi scaricare i file dei post.</p>
             </section>
 
             <section className={section}>
                 <h2 className={h2}>Caricare i media</h2>
-                <p><a className="underline" href="/carico">Carica media</a> accetta video e audio (MP4, MOV, M4V, WebM, MKV, AVI, M4A, MP3, WAV), anche direttamente dal telefono. I file grandi salgono a pezzi e ripartono se il segnale cade: premi <em>Riprendi</em>. Il worker del team prepara il girato per il montaggio. Puoi annullare solo i tuoi caricamenti.</p>
+                <p><a className="underline" href="/carico">Carica media</a> accetta video e audio (MP4, MOV, M4V, WebM, MKV, AVI, M4A, MP3, WAV), anche direttamente dal telefono. I file grandi salgono a pezzi e ripartono se il segnale cade: premi <em>Riprendi</em>. Il server prepara il girato per il montaggio. Puoi annullare solo i tuoi caricamenti.</p>
                 <p className="mt-2">Non caricare mai niente che mostri o renda riconoscibile un paziente.</p>
             </section>
 
@@ -118,6 +121,7 @@ export default function GuidePage() {
                     <li>Il tuo accordo firmato: <a className="underline" href="/api/contract/signed">scarica la tua copia</a> (un PDF di GGO Med con il testo firmato e le firme), oppure guardane lo stato nella <a className="underline" href="/benvenuto">pagina di benvenuto</a>.</li>
                 </ul>
             </section>
+            </div>
         </div>
     );
 }

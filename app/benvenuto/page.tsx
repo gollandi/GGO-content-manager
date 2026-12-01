@@ -28,7 +28,7 @@ export default function WelcomePage() {
             .catch(() => setState({ kind: "error", message: "Non riesco a raggiungere il cockpit." }));
     }, []);
 
-    if (state.kind === "loading") return <p className="column-label p-8">Apro…</p>;
+    if (state.kind === "loading") return <p className="px-10 py-9 text-soft max-sm:px-5" role="status">Apro…</p>;
     if (state.kind === "required") {
         return (
             <Onboarding view={state.view} mode="session" onSigned={async (acceptance) => {
@@ -40,16 +40,17 @@ export default function WelcomePage() {
             }} />
         );
     }
-    const box = "paper mx-auto mt-8 max-w-xl border border-paper-edge p-6 text-[15px] text-paper-foreground";
+    const box = "max-w-2xl px-10 pt-9 max-sm:px-5";
     if (state.kind === "accepted") {
         return (
             <div className={box}>
-                <p>Il tuo accordo (versione {state.version}) è firmato.{state.countersigned ? " GGO Med lo ha controfirmato." : " In attesa della firma di GGO Med."}</p>
-                <p className="mt-3"><a className="underline" href="/api/contract/signed">Scarica la tua copia firmata</a> · <a className="underline" href="/review">Vai alla coda social</a></p>
+                <h1 className="document-title mb-3 text-[2.5rem] max-sm:text-[2rem]">Il tuo accordo è firmato</h1>
+                <p>Versione {state.version}.{state.countersigned ? " GGO Med lo ha controfirmato." : " In attesa della firma di GGO Med."}</p>
+                <p className="mt-6 flex flex-wrap gap-3"><a className="act-primary" href="/review">Vai a Oggi</a><a className="act-outline" href="/api/contract/signed">Scarica la tua copia firmata</a></p>
             </div>
         );
     }
     if (state.kind === "unassigned") return <div className={box}><p>Il tuo accordo è ancora in preparazione. GGO Med ti contatterà; il cockpit si apre quando è firmato.</p></div>;
-    if (state.kind === "owner") return <div className={box}><p>The owner has no agreement to sign here. Collaborators&apos; signatures are in Settings.</p></div>;
-    return <div className={box}><p role="alert">{state.message}</p></div>;
+    if (state.kind === "owner") return <div className={box}><p>Il titolare non ha nessun accordo da firmare qui. Le firme dei collaboratori sono in Impostazioni.</p></div>;
+    return <div className={box}><p role="alert" className="notice">{state.message}</p></div>;
 }

@@ -421,7 +421,7 @@ export default function ValidationHubPage() {
               </button>
             </header>
             <div className={styles.modalBody}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-subtle)', marginBottom: 8, textTransform: 'uppercase' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-subtle)', marginBottom: 8, textTransform: '' }}>
                 Status Details
               </div>
               <div className={styles.notesBox}>{modalData.notes}</div>

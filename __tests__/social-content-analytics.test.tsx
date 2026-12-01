@@ -96,26 +96,26 @@ it("shows native fixtures in the Results room and distinguishes the reporting wi
     vi.stubGlobal("fetch", fetch);
 
     render(<PerformancePage />);
-    const panel = screen.getByRole("region", { name: "Social content performance" });
-    expect(await within(panel).findByText("Reels only")).toBeTruthy();
+    const panel = screen.getByRole("region", { name: "I post, uno per uno" });
+    expect(await within(panel).findByText("Solo per i reel")).toBeTruthy();
     expect(screen.queryByText("Feed fixture")).toBeNull();
-    fireEvent.change(within(panel).getByRole("combobox", { name: "Publication week" }), { target: { value: weekOf } });
+    fireEvent.change(within(panel).getByRole("combobox", { name: "Settimana di pubblicazione" }), { target: { value: weekOf } });
     expect(within(panel).getByText("2%")).toBeTruthy();
-    expect(within(panel).getByText("<0.01%")).toBeTruthy();
+    expect(within(panel).getByText("<0,01%")).toBeTruthy();
     expect(within(panel).getByRole("link", { name: "17900000000000000" }).getAttribute("href")).toBe("https://www.instagram.com/reel/example/");
-    expect(within(panel).getByText(/stored native snapshot/)).toBeTruthy();
+    expect(within(panel).getByText(/come li ha salvati la casa/)).toBeTruthy();
 
-    const platform = within(panel).getByRole("combobox", { name: "Platform" });
+    const platform = within(panel).getByRole("combobox", { name: "Canale" });
     fireEvent.change(platform, { target: { value: "YouTube" } });
-    expect(within(panel).getByRole("combobox", { name: "Requested reporting week" })).toBeTruthy();
+    expect(within(panel).getByRole("combobox", { name: "Settimana dei numeri" })).toBeTruthy();
     expect(within(panel).getByText("42")).toBeTruthy();
     expect(within(panel).getByText("7 s")).toBeTruthy();
     expect(within(panel).getByText("Video fixture")).toBeTruthy();
-    expect(within(panel).getByText(/based on engaged views/)).toBeTruthy();
+    expect(within(panel).getByText(/visualizzazioni con interazione/)).toBeTruthy();
     expect(within(panel).queryByRole("link")).toBeNull();
-    expect(within(panel).getAllByRole("cell", { name: "Unavailable" })).toHaveLength(2);
+    expect(within(panel).getAllByRole("cell", { name: "Non disponibile" })).toHaveLength(2);
     fireEvent.change(platform, { target: { value: "TikTok" } });
-    expect(within(panel).getByText(/TikTok metrics are unavailable/)).toBeTruthy();
+    expect(within(panel).getByText(/numeri di TikTok non arrivano/)).toBeTruthy();
     expect(within(panel).queryByRole("table")).toBeNull();
     expect(fetch.mock.calls.map(([path]) => path).sort()).toEqual(["/api/natascia/weekly", "/api/notion/performance-snapshot"]);
 });

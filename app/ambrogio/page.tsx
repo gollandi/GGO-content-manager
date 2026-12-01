@@ -4,8 +4,7 @@ import {
     getAmbrogioProposals,
 } from "../../lib/notion/editorial";
 import { settle } from "../../lib/settle";
-import StatusBadge from "../../components/StatusBadge";
-import { RoomCrest } from "../../components/Registro";
+import { PageHead } from "../../components/Ui";
 
 /**
  * Module 4 — Lo Studio di Ambrogio (spec §3). READ-ONLY oversight tower:
@@ -17,11 +16,19 @@ import { RoomCrest } from "../../components/Registro";
  */
 export const dynamic = "force-dynamic";
 
-const decisionTone = (d: string | null) =>
-    d === "Approved" || d === "Implemented" ? "success"
-    : d === "Rejected" ? "danger"
-    : d === "Pending" ? "warning"
-    : "secondary";
+/** Raw Notion values stay as they are; only the words shown are Italian. */
+const DECISION_LABEL: Record<string, string> = {
+    Approved: "Approvata",
+    Implemented: "Realizzata",
+    Rejected: "Rifiutata",
+    Pending: "In attesa",
+};
+const SEVERITY_LABEL: Record<string, string> = { High: "Gravità alta", Medium: "Gravità media", Low: "Gravità bassa" };
+const decisionClass = (d: string | null) =>
+    d === "Approved" || d === "Implemented" ? "text-leaf"
+    : d === "Rejected" ? "text-alarm"
+    : d === "Pending" ? "field-sun px-2 py-0.5"
+    : "text-soft";
 
 export default async function AmbrogioPage() {
     const [audits, proposals] = await Promise.all([
@@ -31,76 +38,72 @@ export default async function AmbrogioPage() {
     const pendingProposals = (proposals.data ?? []).filter((p) => p.decision === "Pending").length;
 
     return (
-        <>
-        <div className="p-8 max-lg:p-4">
-            <header className="mb-6 border-b border-plate-rule pb-4">
-                <h1 className="document-title mt-1.5 flex items-center gap-3 text-[30px] text-plate-foreground-strong max-sm:text-[24px]"><RoomCrest room="ambrogio" size={26} className="opacity-80" />Lo Studio di Ambrogio</h1>
-                <p className="mt-2 max-w-[38rem] text-[13px] leading-relaxed text-plate-foreground-soft">
-                    Oversight, read-only. Ambrogio writes his own registers; the Shell only
-                    reads them. Decisions stay in Notion, with JJ.
-                </p>
-            </header>
-
+        <div className="pb-12">
+            <PageHead
+                title="Lo Studio di Ambrogio"
+                lead="Supervisione, sola lettura. Ambrogio scrive i suoi registri; la Shell li legge soltanto. Le decisioni restano su Notion, con JJ."
+            />
+            <div className="px-10 max-sm:px-5">
             {(audits.error || proposals.error) && (
-                <div className="mb-6 p-4  border border-sepia text-sm text-sepia">
-                    {audits.error && <p><strong>Audits:</strong> {audits.error}</p>}
-                    {proposals.error && <p><strong>Proposals:</strong> {proposals.error}</p>}
-                    <p className="mt-1 text-xs">Set the Ambrogio / Activity Log DB ids in .env.local (see .env.example).</p>
+                <div className="notice mb-6" role="alert">
+                    {audits.error && <p><strong>Audit:</strong> {audits.error}</p>}
+                    {proposals.error && <p><strong>Proposte:</strong> {proposals.error}</p>}
+                    <p className="mt-1">Imposta gli id dei DB di Ambrogio e dell&apos;Activity Log in .env.local (vedi .env.example).</p>
                 </div>
             )}
 
-            <div className="mb-6 flex flex-wrap items-baseline gap-x-8 gap-y-2">
+            <div className="mb-8 flex flex-wrap items-baseline gap-x-8 gap-y-2">
                 {[
-                    { label: "Audits", value: audits.data?.length ?? "—" },
-                    { label: "Proposals", value: proposals.data?.length ?? "—" },
-                    { label: "Pending decisions", value: pendingProposals },
+                    { label: "Audit", value: audits.data?.length ?? "—" },
+                    { label: "Proposte", value: proposals.data?.length ?? "—" },
+                    { label: "Decisioni in attesa", value: pendingProposals },
                 ].map((s) => (
                     <div key={s.label} className="flex items-baseline gap-2">
-                        <div className="tabular font-serif text-[26px] font-bold text-plate-foreground-strong">{s.value}</div>
-                        <div className="column-label">{s.label}</div>
+                        <div className="tabular text-[1.75rem] font-bold">{s.value}</div>
+                        <div className="text-soft">{s.label}</div>
                     </div>
                 ))}
             </div>
 
-            <div className="mb-6 flex flex-wrap items-baseline gap-x-8 gap-y-2">
-                <section className="flex items-baseline gap-2">
-                    <h2 className="text-base font-bold mb-3">Proposals</h2>
-                    <ul className="divide-y divide-paper-edge">
+            <div className="mb-8 grid grid-cols-2 gap-x-10 gap-y-8 max-lg:grid-cols-1">
+                <section>
+                    <h2 className="mb-2 text-[1.25rem] font-bold">Proposte</h2>
+                    <ul className="divide-y divide-line border-t border-line">
                         {(proposals.data ?? []).slice(0, 20).map((p) => (
-                            <li key={p.id} className="py-2.5">
-                                <div className="flex items-center justify-between gap-3">
-                                    <div className="text-sm font-medium">{p.proposal || "(untitled)"}</div>
-                                    <div className="flex items-center gap-2 shrink-0">
-                                        {p.severity && <StatusBadge tone={p.severity === "High" ? "danger" : p.severity === "Medium" ? "warning" : "secondary"} label={p.severity} />}
-                                        <StatusBadge tone={decisionTone(p.decision)} label={p.decision ?? "—"} />
-                                        {p.applied && <StatusBadge tone="success" label="Applied" />}
+                            <li key={p.id} className="py-3">
+                                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                                    <div className="font-medium">{p.proposal || "(senza titolo)"}</div>
+                                    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
+                                        {p.severity && <span className={p.severity === "High" ? "text-alarm" : "text-soft"}>{SEVERITY_LABEL[p.severity] ?? p.severity}</span>}
+                                        <span className={decisionClass(p.decision)}>{p.decision ? (DECISION_LABEL[p.decision] ?? p.decision) : "—"}</span>
+                                        {p.applied && <span className="text-leaf">Applicata</span>}
                                     </div>
                                 </div>
-                                <div className="text-xs text-paper-foreground-soft mt-0.5">
+                                <div className="mt-0.5 text-soft">
                                     {[p.type, p.estimatedComplexity, p.createdAt?.slice(0, 10)].filter(Boolean).join(" · ")}
                                 </div>
-                                {p.motivation && <p className="text-xs text-paper-foreground-soft mt-1 line-clamp-2">{p.motivation}</p>}
+                                {p.motivation && <p className="mt-1 line-clamp-2 text-soft">{p.motivation}</p>}
                             </li>
                         ))}
                         {(proposals.data ?? []).length === 0 && !proposals.error && (
-                            <li className="py-6 text-center text-sm text-paper-foreground-soft">No proposals.</li>
+                            <li className="py-6 text-soft">Nessuna proposta.</li>
                         )}
                     </ul>
                 </section>
 
-                <section className="flex items-baseline gap-2">
-                    <h2 className="text-base font-bold mb-3">Audits</h2>
-                    <ul className="divide-y divide-paper-edge">
+                <section>
+                    <h2 className="mb-2 text-[1.25rem] font-bold">Audit</h2>
+                    <ul className="divide-y divide-line border-t border-line">
                         {(audits.data ?? []).slice(0, 12).map((a) => (
-                            <li key={a.id} className="py-2.5">
-                                <div className="text-sm font-medium">{a.title || "(untitled)"}</div>
-                                <div className="text-xs text-paper-foreground-soft mt-0.5">
+                            <li key={a.id} className="py-3">
+                                <div className="font-medium">{a.title || "(senza titolo)"}</div>
+                                <div className="mt-0.5 text-soft">
                                     {Object.entries(a.fields).slice(0, 4).map(([k, v]) => `${k}: ${v}`).join(" · ") || "—"}
                                 </div>
                             </li>
                         ))}
                         {(audits.data ?? []).length === 0 && !audits.error && (
-                            <li className="py-6 text-center text-sm text-paper-foreground-soft">No audits.</li>
+                            <li className="py-6 text-soft">Nessun audit.</li>
                         )}
                     </ul>
                 </section>
@@ -108,14 +111,14 @@ export default async function AmbrogioPage() {
 
             {/* The agents' activity is read in their own room — the study only
                 keeps Ambrogio's registers, which no one else writes. */}
-            <p className="border-t border-plate-rule pt-3 text-[12px] text-plate-foreground-soft">
+            <p className="border-t border-line pt-3 text-soft">
                 Quel che gli agenti hanno fatto si legge da{" "}
-                <Link href="/casa-di-ernesto#attivita" className="font-semibold text-engraving-ink hover:underline">
+                <Link href="/casa-di-ernesto#attivita" className="font-semibold text-ink underline">
                     Gli agenti
                 </Link>
                 .
             </p>
+            </div>
         </div>
-        </>
     );
 }

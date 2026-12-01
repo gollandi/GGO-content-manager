@@ -157,7 +157,7 @@ export default function FeedbackQueuePage() {
 
         <section className="page-section">
           {error && (
-            <div className=" border border-seal  px-4 py-3 mb-4 text-sm text-seal-bright">
+            <div className="border border-seal px-4 py-3 mb-4 text-[15px] text-seal-bright">
               Error loading feedback: {error}
             </div>
           )}

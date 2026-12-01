@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Icon, PageHead, Sheet, useArmed } from "../../components/Ui";
 import type { CommentRow } from "../../lib/social/comments-notion";
 
 /**
@@ -13,73 +14,105 @@ import type { CommentRow } from "../../lib/social/comments-notion";
  * TikTok and Facebook comments are not read by the house at all yet.
  */
 
-const section = "paper mb-5 border border-paper-edge p-5 text-[14px] leading-relaxed text-paper-foreground";
-const h2 = "column-label column-label-paper mb-2";
-const onPaper = { color: "var(--paper-fg)", borderColor: "var(--paper-edge)" };
-
 const STATE: Record<string, string> = {
     Pending: "Aspetta JJ",
-    Approved: "Approvata — esce al prossimo giro",
+    Approved: "Approvata, esce al prossimo giro",
     "In production": "In pubblicazione",
     Done: "Risposta data",
 };
+
+function PublishReply({ row, n, text, busy, onClose, onYes }: { row: CommentRow; n: number; text: string; busy: boolean; onClose: () => void; onYes: () => void }) {
+    const armed = useArmed();
+    return (
+        <Sheet title="Esce al pubblico su YouTube" tone="publish" lead={<p>In risposta a {row.author}, sotto «{row.videoTitle}».</p>} onClose={onClose}>
+            <p className="max-h-72 overflow-y-auto whitespace-pre-wrap">{text}</p>
+            <div className="mt-6 grid gap-2">
+                <button type="button" className="act-publish min-h-14" disabled={!armed || busy} onClick={onYes}>Sì, pubblica la bozza {n}</button>
+                <button type="button" className="act-text" onClick={onClose}>Torna al commento</button>
+            </div>
+        </Sheet>
+    );
+}
 
 function Card({ row, mayApprove, act, busy }: {
     row: CommentRow; mayApprove: boolean; busy: boolean;
     act: (payload: Record<string, unknown>) => Promise<boolean>;
 }) {
     const [text, setText] = useState("");
+    const [writing, setWriting] = useState(false);
+    const [sheet, setSheet] = useState<"publish" | "manual" | null>(null);
     const pending = row.status === "Pending";
     const draft = row.latestDraft;
     return (
-        <article className="border-t border-paper-edge pt-3">
-            <header className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-semibold">{row.videoUrl ? <a className="underline" href={row.videoUrl} target="_blank" rel="noreferrer">{row.videoTitle}</a> : row.videoTitle}</span>
-                <span className="text-[12px] text-paper-foreground-soft">{STATE[row.status ?? ""] ?? row.status}{row.posted ? " · risposta pubblicata" : ""}</span>
-            </header>
-            <p className="mt-1 text-[12px] text-paper-foreground-soft">{row.author}</p>
-            <blockquote className="mt-1 whitespace-pre-wrap border-l-2 border-paper-edge pl-3">{row.comment}</blockquote>
+        <article className="border-t border-line first:border-t-0">
+            <div className="grid grid-cols-2 max-lg:grid-cols-1">
+                <div className="px-10 py-8 max-sm:px-5 max-sm:py-6">
+                    <h3 className="text-[1.25rem] font-bold tracking-[-0.015em]">{row.author}</h3>
+                    <p className="text-soft">
+                        sotto {row.videoUrl ? <a className="underline" href={row.videoUrl} target="_blank" rel="noreferrer">{row.videoTitle}</a> : row.videoTitle}
+                    </p>
+                    <blockquote className="mt-4 max-w-[52ch] whitespace-pre-wrap text-[1.125rem]">{row.comment}</blockquote>
+                </div>
+                <div className={`px-10 py-8 max-sm:px-5 max-sm:py-6 ${pending ? "field-mint" : "field-stone"}`}>
+                    <p className="font-bold">{draft ? `Bozza ${draft.n} di Samantha` : "Ancora nessuna bozza"}</p>
+                    {draft ? <p className="mt-1 max-w-[52ch] whitespace-pre-wrap">{draft.text}</p>
+                        : <p className="mt-1">{row.halted ? "L'ultima bozza non ha passato il controllo di conformità. Solo JJ può chiederne un'altra; un tuo suggerimento non basta." : row.noReply ? "Samantha consiglia di non rispondere." : "La casa prepara la bozza al prossimo giro."}</p>}
+                    {row.staleApproval && <p className="mt-2 font-semibold">JJ ha approvato una bozza precedente; non è uscito niente. Aspetta di nuovo lui.</p>}
+                    {!pending && <p className="mt-3 font-semibold">{STATE[row.status ?? ""] ?? row.status}{row.posted ? ", risposta pubblicata" : ""}</p>}
+                    {row.suggestions.length > 0 && (
+                        <div className="mt-4">
+                            <p className="font-bold">Suggerimenti</p>
+                            {row.suggestions.map((s) => <p key={s.k} className="whitespace-pre-wrap"><span className="text-soft">{s.by}:</span> {s.text}</p>)}
+                        </div>
+                    )}
+                    {row.ready.length > 0 && <p className="mt-3 flex items-center gap-2"><Icon name="check" size={20} className="text-leaf" /> Controllata da {row.ready.map((r) => r.by).join("; ")}</p>}
+                    {row.manual && <p className="notice mt-4">Da gestire a mano ({row.manual.by}): contiene dati sanitari, quindi nessun agente prepara bozze. JJ vede il segno.</p>}
 
-            <div className="mt-3">
-                <div className="column-label column-label-paper">{draft ? `Bozza ${draft.n} di Samantha` : "Ancora nessuna bozza"}</div>
-                {draft ? <p className="whitespace-pre-wrap">{draft.text}</p>
-                    : <p className="text-[13px]">{row.halted ? "L'ultima bozza non ha passato il controllo di conformità. Solo JJ può chiederne un'altra; un tuo suggerimento non basta." : row.noReply ? "Samantha consiglia di non rispondere." : "La casa prepara la bozza al prossimo giro."}</p>}
-                {row.staleApproval && <p className="text-[13px]">JJ ha approvato una bozza precedente; non è uscito niente. Aspetta di nuovo lui.</p>}
+                    {pending && !row.manual && (
+                        <div className="mt-5 space-y-3">
+                            {mayApprove && draft ? (
+                                <button type="button" className="act-publish w-full" disabled={busy} onClick={() => setSheet("publish")}>Approva e pubblica…</button>
+                            ) : draft ? (
+                                <button type="button" className="act-primary w-full" disabled={busy}
+                                    onClick={() => void act({ rowId: row.rowId, act: "ready", draftSeen: draft.n })}>Bozza {draft.n} pronta per JJ</button>
+                            ) : null}
+                            {writing ? (
+                                <div>
+                                    <label className="label">La risposta che suggerisci
+                                        <textarea aria-label={`Suggerisci una risposta a ${row.author}`} autoFocus value={text} onChange={(e) => setText(e.target.value)} rows={4} className="field mt-1.5 font-normal"
+                                            placeholder="La risposta, o cosa dovrebbe dire. Samantha riscrive la bozza da qui." /></label>
+                                    <p className="hint mt-1">Non copiare mai qui dati sanitari.</p>
+                                    <div className="mt-2 flex flex-wrap gap-2">
+                                        <button type="button" className="act-outline" disabled={busy || !text.trim() || row.halted}
+                                            onClick={async () => { if (await act({ rowId: row.rowId, act: "suggest", text })) { setText(""); setWriting(false); } }}>Manda a Samantha</button>
+                                        <button type="button" className="act-text" onClick={() => setWriting(false)}>Annulla</button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="flex flex-wrap gap-2">
+                                    <button type="button" className="act-outline flex-1" disabled={busy || row.halted} onClick={() => setWriting(true)}>Suggerisci una risposta</button>
+                                    {mayApprove && draft && (
+                                        <button type="button" className="act-outline" disabled={busy}
+                                            onClick={() => void act({ rowId: row.rowId, act: "ready", draftSeen: draft.n })}>Segna controllata</button>
+                                    )}
+                                </div>
+                            )}
+                            <button type="button" className="act-text -ml-2" disabled={busy} onClick={() => setSheet("manual")}>Contiene dati sanitari…</button>
+                        </div>
+                    )}
+                </div>
             </div>
-
-            {row.suggestions.length > 0 && (
-                <div className="mt-3 text-[13px]">
-                    <div className="column-label column-label-paper">Suggerimenti</div>
-                    {row.suggestions.map((s) => <p key={s.k} className="whitespace-pre-wrap"><span className="text-paper-foreground-soft">{s.by}:</span> {s.text}</p>)}
-                </div>
+            {sheet === "publish" && draft && (
+                <PublishReply row={row} n={draft.n} text={draft.text} busy={busy} onClose={() => setSheet(null)}
+                    onYes={async () => { await act({ rowId: row.rowId, act: "approve", draftSeen: draft.n }); setSheet(null); }} />
             )}
-            {row.ready.length > 0 && <p className="mt-2 text-[13px]">Controllato: {row.ready.map((r) => r.by).join("; ")}</p>}
-
-            {row.manual && <p className="mt-3 text-[13px]">🔒 Da gestire a mano ({row.manual.by}): contiene dati sanitari, quindi nessun agente prepara bozze. JJ vede il segno.</p>}
-            {pending && !row.manual && (
-                <div className="mt-3 space-y-2">
-                    <textarea aria-label={`Suggerisci una risposta a ${row.author}`} value={text} onChange={(e) => setText(e.target.value)} rows={3}
-                        className="w-full border border-paper-edge bg-transparent p-2"
-                        placeholder="La risposta che suggerisci, o cosa dovrebbe dire. Samantha riscrive la bozza da qui. Non copiare mai qui dati sanitari." />
-                    <div className="flex flex-wrap gap-2">
-                        <button type="button" className="act-void" style={onPaper} disabled={busy || !text.trim() || row.halted}
-                            onClick={async () => { if (await act({ rowId: row.rowId, act: "suggest", text })) setText(""); }}>Suggerisci risposta</button>
-                        {draft && (
-                            <button type="button" className="act-void" style={onPaper} disabled={busy}
-                                onClick={() => act({ rowId: row.rowId, act: "ready", draftSeen: draft.n })}>Bozza {draft.n} pronta per JJ</button>
-                        )}
-                        <button type="button" className="act-quiet" style={onPaper} disabled={busy}
-                            onClick={() => window.confirm("Segnare questo commento come contenente dati sanitari? Nessun agente preparerà più bozze; va gestito a mano con una risposta approvata, e JJ vede il segno.") && act({ rowId: row.rowId, act: "manual" })}>
-                            Dati sanitari: gestisci a mano
-                        </button>
-                        {mayApprove && draft && (
-                            <button type="button" className="act-seal" disabled={busy}
-                                onClick={() => window.confirm(`Pubblicare la bozza ${draft.n} su YouTube? Approvare è pubblicare.`) && act({ rowId: row.rowId, act: "approve", draftSeen: draft.n })}>
-                                Approva e pubblica la bozza {draft.n}
-                            </button>
-                        )}
+            {sheet === "manual" && (
+                <Sheet title="Il commento contiene dati sanitari?" lead={<p>Nessun agente preparerà più bozze: va gestito a mano, con una risposta approvata. JJ vede il segno.</p>} onClose={() => setSheet(null)}>
+                    <div className="grid gap-2">
+                        <button type="button" className="act-primary min-h-14" disabled={busy} onClick={async () => { await act({ rowId: row.rowId, act: "manual" }); setSheet(null); }}>Sì, da gestire a mano</button>
+                        <button type="button" className="act-text" onClick={() => setSheet(null)}>Annulla</button>
                     </div>
-                </div>
+                </Sheet>
             )}
         </article>
     );
@@ -91,6 +124,7 @@ export default function CommentsPage() {
     const [unreadable, setUnreadable] = useState(0);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
+    const [refused, setRefused] = useState(false);
     const [busy, setBusy] = useState(false);
 
     const load = useCallback(async () => {
@@ -102,11 +136,11 @@ export default function CommentsPage() {
     useEffect(() => { void load(); }, [load]);
 
     const act = useCallback(async (payload: Record<string, unknown>) => {
-        setBusy(true); setNotice("");
+        setBusy(true); setNotice(""); setRefused(false);
         try {
             const res = await fetch("/api/social/comments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
             const json = await res.json().catch(() => ({}));
-            if (!res.ok) { setNotice(json.error || "Non salvato."); return false; }
+            if (!res.ok) { setRefused(true); setNotice(json.error || "Non salvato."); return false; }
             setNotice(payload.act === "suggest" ? "Salvato. Samantha riscrive la bozza al prossimo giro." : payload.act === "approve" ? "Approvata: la risposta esce al prossimo giro." : "Segnato per JJ.");
             await load();
             return true;
@@ -117,28 +151,26 @@ export default function CommentsPage() {
     const rest = useMemo(() => (rows ?? []).filter((r) => r.status !== "Pending"), [rows]);
 
     return (
-        <div className="mx-auto max-w-3xl p-8 max-sm:p-4">
-            <header className="page-header">
-                <div>
-                    <h1 className="page-title">Commenti</h1>
-                    <p className="page-subtitle">I commenti su YouTube e le risposte che la casa prepara. Una risposta diventa pubblica solo con l&apos;approvazione di JJ.</p>
-                </div>
-            </header>
-            {notice && <p className="mb-3 text-[13px]" role="status">{notice}</p>}
-            {error ? <section className={section}><p role="alert">{error}</p></section> : rows === null ? <p className="p-4">Apro…</p> : (
+        <div className="pb-12">
+            <PageHead
+                title={rows === null ? "Commenti" : waiting.length === 0 ? "Nessun commento aspetta una risposta" : waiting.length === 1 ? "Un commento aspetta una risposta" : `${waiting.length} commenti aspettano una risposta`}
+                lead="Solo YouTube: la casa non legge ancora Instagram e Facebook. Una risposta esce solo con l'approvazione di JJ."
+            />
+            {notice && <p className={`notice mx-10 mb-5 max-sm:mx-5 ${refused ? "" : "notice-ok"}`} role={refused ? "alert" : "status"}>{notice}</p>}
+            {error ? <p className="notice mx-10 max-sm:mx-5" role="alert">{error}</p> : rows === null ? <p className="px-10 text-soft max-sm:px-5">Apro…</p> : (
                 <>
-                    {unreadable > 0 && <p className="mb-3 text-[13px]" role="alert">{unreadable === 1 ? "Un commento non si è potuto leggere e non è mostrato." : `${unreadable} commenti non si sono potuti leggere e non sono mostrati.`}</p>}
-                    <section className={section}>
-                        <h2 className={h2}>In attesa di risposta ({waiting.length})</h2>
-                        {waiting.length === 0 ? <p>Niente in attesa.</p> : waiting.map((r) => <Card key={r.rowId} row={r} mayApprove={mayApprove} act={act} busy={busy} />)}
-                    </section>
-                    {rest.length > 0 && (
-                        <section className={section}>
-                            <h2 className={h2}>Approvati e con risposta, ultime due settimane ({rest.length})</h2>
-                            {rest.map((r) => <Card key={r.rowId} row={r} mayApprove={false} act={act} busy={busy} />)}
+                    {unreadable > 0 && <p className="notice mx-10 mb-5 max-sm:mx-5" role="alert">{unreadable === 1 ? "Un commento non si è potuto leggere e non è mostrato." : `${unreadable} commenti non si sono potuti leggere e non sono mostrati.`}</p>}
+                    {waiting.length > 0 && (
+                        <section className="border-y border-line" aria-label="In attesa di risposta">
+                            {waiting.map((r) => <Card key={r.rowId} row={r} mayApprove={mayApprove} act={act} busy={busy} />)}
                         </section>
                     )}
-                    <p className="text-[12px] text-paper-foreground-soft">La casa non legge ancora i commenti di Instagram e Facebook.</p>
+                    {rest.length > 0 && (
+                        <details className="px-10 pt-6 max-sm:px-5">
+                            <summary className="flex min-h-12 cursor-pointer items-center font-semibold">Approvati e con risposta, ultime due settimane ({rest.length})</summary>
+                            <div className="-mx-10 max-sm:-mx-5">{rest.map((r) => <Card key={r.rowId} row={r} mayApprove={false} act={act} busy={busy} />)}</div>
+                        </details>
+                    )}
                 </>
             )}
         </div>

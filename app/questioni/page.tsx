@@ -7,7 +7,8 @@ import Link from "next/link";
 import PipelineHealthPanel from "../../components/PipelineHealthPanel";
 import MarkdownBlock from "../../components/MarkdownBlock";
 import AssetSheet from "../../components/cancello/AssetSheet";
-import { Guilloche, Mark, AgeBar } from "../../components/Registro";
+import { Icon, PageHead, Sheet, useArmed } from "../../components/Ui";
+import { dayLabel } from "../../lib/social/submission-state";
 import { deskFamily, QUESTION_KINDS } from "../../lib/house/families";
 
 /**
@@ -75,82 +76,118 @@ function QuestionRow({
 }) {
     const [open, setOpen] = useState(false);
     const [answer, setAnswer] = useState(row.correction ?? "");
+    const [more, setMore] = useState(false);
     const overdue = daysOverdue(row.due);
     const urgent = row.priority === "Urgent" || row.priority === "High";
     return (
-        <li className="border-b border-paper-edge">
+        <li className="border-t border-line">
             <button
                 type="button"
                 onClick={() => setOpen((v) => !v)}
                 aria-expanded={open}
-                className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-paper-shade"
+                className="flex min-h-16 w-full items-center gap-4 py-3 text-left"
             >
                 <span className="min-w-0 flex-1">
-                    <span className="block text-[14px] font-semibold text-paper-foreground">{row.title}</span>
-                    <span className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-paper-foreground-soft">
-                        <Mark tone={urgent ? "pending" : "quiet"} onPaper>{row.priority}</Mark>
-                        {row.due && <span>scadenza {row.due.slice(0, 10)}</span>}
-                        {row.videos.length > 0 && <span>{row.videos.length} video</span>}
-                        {row.correction && !open && <span className="italic">risposta abbozzata</span>}
+                    <span className="block text-[1.125rem] font-semibold">{row.title}</span>
+                    <span className="block text-soft">
+                        {[
+                            urgent ? (row.priority === "Urgent" ? "Urgente" : "Priorità alta") : null,
+                            row.due ? (overdue !== null ? `scaduta da ${overdue === 1 ? "un giorno" : `${overdue} giorni`}` : `entro ${dayLabel(row.due.slice(0, 10))}`) : null,
+                            row.videos.length > 0 ? (row.videos.length === 1 ? "un video" : `${row.videos.length} video`) : null,
+                            row.correction && !open ? "risposta abbozzata" : null,
+                        ].filter(Boolean).join(", ")}
                     </span>
                 </span>
-                {overdue !== null && (
-                    <span className="flex flex-none items-center gap-2">
-                        <AgeBar days={overdue} />
-                        <span className="serial text-seal-deep">{overdue}d</span>
-                    </span>
-                )}
-                <span aria-hidden="true" className="serial flex-none text-paper-foreground-soft">{open ? "−" : "+"}</span>
+                {(urgent || overdue !== null) && <Icon name={overdue !== null ? "clock" : "alert"} className="text-alarm" />}
+                <Icon name="arrow" size={20} className={open ? "-rotate-90" : "rotate-90"} />
             </button>
             {open && (
-                <div className="border-t border-dashed border-paper-edge px-3 pb-4 pt-3">
+                <div className="pb-7 pt-1">
                     {row.body ? (
-                        <MarkdownBlock content={row.body} className="text-[13px] text-paper-foreground" />
+                        <MarkdownBlock content={row.body} className="max-w-[70ch]" />
                     ) : (
-                        <p className="text-[12px] italic text-paper-foreground-soft">Nessun testo nella pagina: si legge in Notion.</p>
+                        <p className="text-soft">Nessun testo nella pagina: si legge in Notion.</p>
                     )}
                     {/* A row with a clip is an editorial proposal and stands at the
                         gate; this is kept for the rare row that still carries one. */}
                     {(row.videos.length > 0 || (row.media?.length ?? 0) > 0) && <AssetSheet videos={row.videos} media={row.media} />}
-                    <a href={row.url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-[12px] text-engraving-ink hover:underline">
-                        Apri in Notion
-                    </a>
-                    <label className="mt-3 block">
-                        <span className="column-label column-label-paper">La tua risposta</span>
+                    <label className="label mt-5 max-w-[46rem]">
+                        La tua risposta
                         <textarea
                             value={answer}
                             onChange={(e) => setAnswer(e.target.value)}
                             rows={3}
-                            placeholder="Una riga basta: va scritta nel campo Correction e letta dalla casa."
-                            className="mt-1 w-full border border-paper-edge bg-paper px-3 py-2 text-[13px] text-paper-foreground"
+                            placeholder="Una riga basta"
+                            className="field mt-1.5 font-normal"
                         />
                     </label>
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <button type="button" disabled={busy} onClick={() => void onDecide(row, "approve", answer)} className="act-stamp">
+                    <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                        <button type="button" disabled={busy} onClick={() => void onDecide(row, "approve", answer)} className="act-primary">
                             Approva
                         </button>
                         <button
                             type="button"
                             disabled={busy || answer.trim().length === 0}
                             onClick={() => void onDecide(row, "modify", answer)}
-                            className="act-quiet"
+                            className="act-outline"
                             title="Resta in sospeso: la risposta torna a chi ha chiesto"
                         >
                             Rispondi e rimanda
                         </button>
-                        <button type="button" disabled={busy} onClick={() => void onDecide(row, "reject", answer)} className="act-quiet">
-                            Rifiuta
+                        <button type="button" disabled={busy} onClick={() => setMore(true)} className="act-outline" aria-haspopup="dialog">
+                            Altro…
                         </button>
-                        <button type="button" disabled={busy} onClick={() => void onDecide(row, "done", answer)} className="act-quiet">
-                            Già fatto
-                        </button>
-                        <button type="button" disabled={busy} onClick={() => void onDecide(row, "delete", answer)} className="act-void ml-auto">
-                            Elimina
-                        </button>
+                        <a href={row.url} target="_blank" rel="noreferrer" className="act-text">Apri in Notion</a>
                     </div>
                 </div>
             )}
+            {more && (
+                <MoreActs row={row} busy={busy} onClose={() => setMore(false)}
+                    onDecide={async (decision) => { await onDecide(row, decision, answer); setMore(false); }} />
+            )}
         </li>
+    );
+}
+
+const CLOSINGS: { decision: Decision; label: string; what: string; ask: string; yes: string }[] = [
+    { decision: "reject", label: "Rifiuta", what: "Non si fa. La riga si chiude con la tua risposta, se l'hai scritta.", ask: "Rifiutare?", yes: "Sì, rifiuta" },
+    { decision: "done", label: "Già fatto", what: "Fatto altrove: chiude la riga e non torna a chiedere.", ask: "Segnare come già fatto?", yes: "Sì, è già fatto" },
+    { decision: "delete", label: "Elimina", what: "La toglie dalla scrivania. Non è reversibile.", ask: "Eliminare dalla scrivania?", yes: "Sì, elimina" },
+];
+
+/** The closings used now and then: chosen, then confirmed. */
+function MoreActs({ row, busy, onClose, onDecide }: {
+    row: DeskRow; busy: boolean; onClose: () => void; onDecide: (decision: Decision) => Promise<void>;
+}) {
+    const [chosen, setChosen] = useState<Decision | null>(null);
+    const c = CLOSINGS.find((x) => x.decision === chosen);
+    return (
+        <Sheet title={c ? c.ask : "Altro"} lead={<p className="text-soft">{row.title}</p>} onClose={onClose}>
+            {c ? <Confirm key={c.decision} what={c.what} yes={c.yes} busy={busy} onYes={() => void onDecide(c.decision)} onBack={() => setChosen(null)} /> : CLOSINGS.map((x) => (
+                <button
+                    key={x.decision}
+                    type="button"
+                    onClick={() => setChosen(x.decision)}
+                    className={`-mx-3 block w-[calc(100%+1.5rem)] rounded-xl px-3 py-3 text-left hover:bg-stone ${x.decision === "delete" ? "mt-5" : ""}`}
+                >
+                    <span className={`block font-semibold ${x.decision === "delete" ? "text-alarm" : ""}`}>{x.label}</span>
+                    <span className="block text-soft">{x.what}</span>
+                </button>
+            ))}
+        </Sheet>
+    );
+}
+
+function Confirm({ what, yes, busy, onYes, onBack }: { what: string; yes: string; busy: boolean; onYes: () => void; onBack: () => void }) {
+    const armed = useArmed();
+    return (
+        <>
+            <p>{what}</p>
+            <div className="mt-6 grid gap-2">
+                <button type="button" className="act-primary min-h-14" disabled={!armed || busy} onClick={onYes}>{busy ? "Un momento…" : yes}</button>
+                <button type="button" className="act-text" onClick={onBack}>Torna indietro</button>
+            </div>
+        </>
     );
 }
 
@@ -259,8 +296,6 @@ export default function QuestioniPage() {
                 setToast("Per rimandare serve una risposta.");
                 return;
             }
-            if (decision === "reject" && comment.trim().length === 0 && !window.confirm(`Rifiutare “${row.title}” senza una riga di motivo?`)) return;
-            if (decision === "delete" && !window.confirm(`Eliminare “${row.title}” dalla scrivania? Non è reversibile.`)) return;
             setBusyId(row.rowId);
             try {
                 const res = await fetch("/api/review-dashboard/decision", {
@@ -298,119 +333,56 @@ export default function QuestioniPage() {
         if (n && n.attention > 0) {
             out.push({
                 key: "night",
-                text: `${n.attention} run da guardare nelle ultime 24 ore: ${n.failed.map((f) => `${f.job ?? "run"} (${fmtWhen(f.startedAt)})`).slice(0, 4).join(", ")}`,
-                href: "/casa-di-ernesto#attivita",
+                text: `${n.attention === 1 ? "Un lavoro da guardare" : `${n.attention} lavori da guardare`} nelle ultime 24 ore: ${n.failed.map((f) => `${f.job ?? "lavoro"} (${fmtWhen(f.startedAt)})`).slice(0, 4).join(", ")}`,
+                href: "/#stanotte",
                 tone: "seal",
             });
         }
         if (house.runs.failed > 0) {
-            out.push({ key: "runs", text: `${house.runs.failed} run interattive fallite dietro la porta`, href: "/casa-di-ernesto", tone: "seal" });
+            out.push({ key: "runs", text: house.runs.failed === 1 ? "Un lavoro avviato a mano è fallito" : `${house.runs.failed} lavori avviati a mano sono falliti`, href: "/casa-di-ernesto", tone: "seal" });
         }
         if (n && n.zeroOutputStreak >= 3) {
-            out.push({ key: "zero", text: `${n.zeroOutputStreak} slot di produzione consecutivi a zero: la casa gira ma non produce`, href: "/casa-di-ernesto#attivita", tone: "sepia" });
+            out.push({ key: "zero", text: `${n.zeroOutputStreak} turni di produzione di fila senza risultato: la casa gira ma non produce`, href: "/#stanotte", tone: "sepia" });
         }
         if (house.pif && house.pif.overdue > 0) {
-            out.push({ key: "pif", text: `${house.pif.overdue} review PIF scadute`, href: "/pif-tick?source=all&state=overdue", tone: "seal" });
+            out.push({ key: "pif", text: house.pif.overdue === 1 ? "Una revisione PIF scaduta" : `${house.pif.overdue} revisioni PIF scadute`, href: "/pif-tick?source=all&state=overdue", tone: "seal" });
         }
         if (house.snapshot && house.snapshot.ageDays !== null && house.snapshot.ageDays >= 15) {
-            out.push({ key: "snap", text: `Snapshot performance fermo da ${house.snapshot.ageDays} giorni`, href: "/portineria", tone: "sepia" });
+            out.push({ key: "snap", text: `I numeri sono fermi da ${house.snapshot.ageDays} giorni`, href: "/portineria", tone: "sepia" });
         }
         for (const e of house.errors) out.push({ key: `err:${e}`, text: `Una fonte non risponde: ${e}`, href: "/", tone: "sepia" });
         return out;
     }, [house]);
 
     return (
-        <div className="relative min-h-screen overflow-hidden">
-            <Guilloche size={860} rings={4} opacity={0.14} className="pointer-events-none absolute -right-64 -top-56 h-[860px] w-[860px]" />
+        <div className="pb-12">
+            <PageHead
+                title={!state ? "Apro la scrivania…" : total === 0 ? "Nessuna questione in sospeso" : total === 1 ? "Una questione aspetta una risposta" : `${total} questioni aspettano una risposta`}
+                lead={state ? <>Letto alle {new Date(state.generatedAt).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}<SnapshotFreshness value={state.readModel} /></> : undefined}
+                action={<button onClick={() => void load(true)} className="act-quiet" type="button">Rileggi da Notion</button>}
+            />
 
-            <header className="relative border-b border-plate-rule px-8 pb-4 pt-7 max-sm:px-4">
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                        <p className="column-label">Le Questioni · tecniche e organizzative</p>
-                        <h1 className="document-title mt-1.5 text-[30px] text-plate-foreground-strong max-sm:text-[24px]">
-                            {!state ? "Apro la scrivania…" : total === 0 ? "Nessuna questione in sospeso" : total === 1 ? "Una questione aspetta una risposta" : `${total} questioni aspettano una risposta`}
-                        </h1>
-                        {state && total > 0 && (
-                            <p className="mt-2 max-w-[36rem] text-[13px] italic leading-relaxed text-plate-foreground-soft">
-                                {groups.map((g) => `${g.rows.length} ${g.label.toLowerCase()}`).join(", ")}. Le proposte editoriali sono al Cancello.
-                            </p>
-                        )}
-                        {state && (
-                            <p className="mt-1.5 font-condensed text-[10px] uppercase tracking-[0.14em] text-plate-foreground-soft">
-                                aggiornato {new Date(state.generatedAt).toLocaleTimeString("it-IT")}{state.cached ? " · cache" : ""}<SnapshotFreshness value={state.readModel} />
-                            </p>
-                        )}
-                    </div>
-                    <div className="flex items-center gap-3">
-                        <Link href="/review" className="text-[12px] text-plate-foreground-soft hover:text-plate-foreground hover:underline">
-                            Proposte editoriali → Il Cancello
-                        </Link>
-                        <button onClick={() => void load(true)} className="act-quiet" type="button">
-                            Rileggi da Notion
-                        </button>
-                    </div>
-                </div>
-            </header>
-
-            {error && <p className="mx-8 mt-4 border border-seal px-4 py-3 text-sm text-seal-bright max-sm:mx-4">{error}{retry !== null && ` Nuovo tentativo automatico tra ${retry.seconds} s.`}</p>}
+            {error && <p className="notice mx-10 mb-5 max-sm:mx-5" role="alert">{error}{retry !== null && ` Nuovo tentativo automatico tra ${retry.seconds} s.`}</p>}
             {toast && (
-                <div role="status" className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 border border-plate-rule bg-plate-raised px-4 py-2 text-[13px] text-plate-foreground-strong">
+                <div role="status" className="fixed inset-x-4 bottom-6 z-[80] mx-auto w-fit max-w-xl rounded-xl bg-ink px-5 py-3.5 font-semibold text-white max-lg:bottom-[calc(5.5rem+env(safe-area-inset-bottom))]">
                     {toast}
                 </div>
             )}
 
-            {/* Signals: the technical side, read-only. */}
-            <section className="relative px-8 pt-6 max-sm:px-4" aria-labelledby="questioni-segnali">
-                <h2 id="questioni-segnali" className="column-label">Segnali tecnici</h2>
-                {houseError ? (
-                    <p role="status" className="mt-2 text-sm text-seal">{houseError}</p>
-                ) : !house ? (
-                    <p className="mt-2 text-[12px] text-plate-foreground-soft">Leggo lo stato della casa…</p>
-                ) : signals.length === 0 ? (
-                    <p className="mt-2 text-[13px] text-plate-foreground-soft">Nessun segnale: run pulite, review PIF in regola, snapshot fresco.</p>
-                ) : (
-                    <ul className="mt-2 border-t border-plate-rule">
-                        {signals.map((sig) => (
-                            <li key={sig.key} className="border-b border-plate-rule">
-                                <Link href={sig.href} className={`block px-2 py-2 text-[13px] hover:bg-plate-raised ${sig.tone === "seal" ? "text-seal-deep" : "text-[var(--sepia)]"}`}>
-                                    {sig.text} <span aria-hidden="true">→</span>
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-                {house?.ambrogioPending ? (
-                    <p className="mt-3 text-[12px] text-plate-foreground-soft">
-                        {house.ambrogioPending} {house.ambrogioPending === 1 ? "proposta" : "proposte"} di Ambrogio in attesa: si decidono nel{" "}
-                        <Link href="/ambrogio" className="font-semibold text-engraving-ink hover:underline">suo studio</Link>, mai da qui.
-                    </p>
-                ) : null}
-            </section>
-
-            <PipelineHealthPanel />
-
-            {/* Questions, by kind. */}
-            <section className="relative px-8 pb-12 pt-8 max-sm:px-4" aria-labelledby="questioni-scrivania">
-                <h2 id="questioni-scrivania" className="column-label">Dalla scrivania degli agenti</h2>
+            {/* Questions first, by kind: they are what waits for an answer. */}
+            <section aria-label="Dalla scrivania degli agenti">
                 {!state ? (
-                    <p className="mt-2 text-[12px] text-plate-foreground-soft">Leggo la scrivania…</p>
+                    <p className="px-10 text-soft max-sm:px-5">Leggo la scrivania…</p>
                 ) : groups.length === 0 ? (
-                    <p className="mt-3 border border-dashed border-plate-rule px-4 py-5 text-[13px] text-plate-foreground-soft">
-                        Nessuna domanda, piano, richiesta o raccomandazione in sospeso.
-                    </p>
+                    <p className="field-mint px-10 py-9 max-sm:px-5">Nessuna domanda, piano, richiesta o raccomandazione in sospeso.</p>
                 ) : (
-                    <div className="mt-3 grid grid-cols-2 gap-6 max-xl:grid-cols-1">
-                        {groups.map((g) => {
-                            const isOpen = !!unfolded[g.type];
-                            const visible = isOpen ? g.rows : g.rows.slice(0, FOLD_AFTER);
-                            return (
-                                <section key={g.type} className="paper border border-paper-edge text-paper-foreground">
-                                    <header className="flex items-baseline justify-between gap-3 border-b-[3px] border-double border-paper-edge px-3 py-2.5">
-                                        <h3 className="font-condensed text-[12px] font-bold uppercase tracking-[0.14em]">{g.label}</h3>
-                                        <span className="serial text-paper-foreground-soft">
-                                            {g.rows.length} {g.verb}
-                                        </span>
-                                    </header>
+                    groups.map((g) => {
+                        const isOpen = !!unfolded[g.type];
+                        const visible = isOpen ? g.rows : g.rows.slice(0, FOLD_AFTER);
+                        return (
+                            <section key={g.type} className="field-rose px-10 pb-8 max-sm:px-5 first:pt-9">
+                                <div className="max-w-4xl">
+                                    <h2 className="document-title mb-3 text-[1.75rem]">{g.label} <span className="font-normal text-soft">{g.rows.length} {g.verb}</span></h2>
                                     <ul>
                                         {visible.map((row) => (
                                             <QuestionRow key={row.rowId} row={row} busy={busyId === row.rowId} onDecide={decide} />
@@ -420,17 +392,48 @@ export default function QuestioniPage() {
                                         <button
                                             type="button"
                                             onClick={() => setUnfolded((u) => (isOpen ? (({ [g.type]: _, ...rest }) => rest)(u) : { ...u, [g.type]: true }))}
-                                            className="w-full px-3 py-2 text-left text-[11px] font-semibold text-engraving-ink hover:underline"
+                                            className="act-text -ml-2"
                                         >
                                             {isOpen ? `Mostra solo le prime ${FOLD_AFTER}` : `Mostra tutte (${g.rows.length})`}
                                         </button>
                                     )}
-                                </section>
-                            );
-                        })}
-                    </div>
+                                </div>
+                            </section>
+                        );
+                    })
                 )}
             </section>
+
+            {/* Signals: the technical side, read-only. */}
+            <section className="max-w-4xl px-10 pt-9 max-sm:px-5" aria-labelledby="questioni-segnali">
+                <h2 id="questioni-segnali" className="document-title mb-3 text-[1.75rem]">Segnali tecnici</h2>
+                {houseError ? (
+                    <p role="status" className="notice">{houseError}</p>
+                ) : !house ? (
+                    <p className="text-soft">Leggo lo stato della casa…</p>
+                ) : signals.length === 0 ? (
+                    <p className="text-soft">Nessun segnale: lavori puliti, revisioni in regola, numeri freschi.</p>
+                ) : (
+                    <ul>
+                        {signals.map((sig) => (
+                            <li key={sig.key} className="border-t border-line">
+                                <Link href={sig.href} className="flex min-h-12 items-center gap-3 py-2.5 hover:underline">
+                                    <Icon name="alert" className={sig.tone === "seal" ? "text-alarm" : "text-soft"} />
+                                    <span className="min-w-0">{sig.text}</span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+                {house?.ambrogioPending ? (
+                    <p className="mt-3 text-soft">
+                        {house.ambrogioPending === 1 ? "Una proposta" : `${house.ambrogioPending} proposte`} di Ambrogio in attesa: si decidono nel{" "}
+                        <Link href="/ambrogio" className="underline">suo studio</Link>, mai da qui.
+                    </p>
+                ) : null}
+            </section>
+
+            <PipelineHealthPanel />
         </div>
     );
 }

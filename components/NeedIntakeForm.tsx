@@ -3,10 +3,19 @@
 import { useState } from "react";
 
 /**
- * Patient/clinical need intake — il primum movens del ciclo contenuti.
+ * Patient/clinical need intake — the first move of the content cycle.
  * Creates a Content Needs row (Action Status: To do) that Berenice and
  * La Casa di Ernesto pick up downstream.
  */
+// Values go to Notion as they are; only the words shown are Italian.
+const SOURCE_OPTIONS = [
+    ["Patient", "Paziente"],
+    ["Clinical", "Clinica"],
+    ["Search", "Ricerca"],
+    ["Internal", "Interno"],
+    ["Compliance", "Conformità"],
+] as const;
+
 export default function NeedIntakeForm() {
     const [need, setNeed] = useState("");
     const [source, setSource] = useState("Patient");
@@ -43,48 +52,61 @@ export default function NeedIntakeForm() {
     }
 
     return (
-        <div className="p-3 rounded-xl bg-paper-shade border border-paper-edge mb-3">
-            <div className="text-xs font-bold uppercase tracking-widest text-paper-foreground-soft mb-2">
-                + Registra un need (paziente/clinica)
-            </div>
-            <div className="flex gap-2 max-lg:flex-col">
-                <input
-                    value={need}
-                    onChange={(e) => setNeed(e.target.value)}
-                    placeholder='Es. "I pazienti chiedono se la BNI compromette la fertilità"'
-                    className="flex-1 px-3 py-2 rounded-lg border border-border-default bg-white text-sm"
-                />
-                <select
-                    value={source}
-                    onChange={(e) => setSource(e.target.value)}
-                    className="px-3 py-2 rounded-lg border border-border-default bg-white text-xs"
-                >
-                    {["Patient", "Clinical", "Search", "Internal", "Compliance"].map((s) => (
-                        <option key={s} value={s}>{s}</option>
-                    ))}
-                </select>
+        <div className="field-stone mb-4 p-4">
+            <h3 className="mb-3 font-bold">Registra un need (paziente o clinica)</h3>
+            <div className="flex gap-3 max-lg:flex-col lg:items-end">
+                <div className="flex-1">
+                    <label htmlFor="need-text" className="label">Il need</label>
+                    <input
+                        id="need-text"
+                        value={need}
+                        onChange={(e) => setNeed(e.target.value)}
+                        placeholder='Es. "I pazienti chiedono se la BNI compromette la fertilità"'
+                        className="field mt-1.5"
+                    />
+                </div>
+                <div>
+                    <label htmlFor="need-source" className="label">Da dove arriva</label>
+                    <select
+                        id="need-source"
+                        value={source}
+                        onChange={(e) => setSource(e.target.value)}
+                        className="field mt-1.5"
+                    >
+                        {SOURCE_OPTIONS.map(([value, label]) => (
+                            <option key={value} value={value}>{label}</option>
+                        ))}
+                    </select>
+                </div>
                 <button
                     onClick={() => void submit()}
                     disabled={state === "saving" || !need.trim()}
-                    className="px-4 py-2 rounded-lg bg-engraving-ink text-paper text-xs font-semibold disabled:opacity-50 whitespace-nowrap"
+                    className="act-primary whitespace-nowrap"
                 >
                     {state === "saving" ? "…" : "Registra"}
                 </button>
             </div>
-            <input
-                value={details}
-                onChange={(e) => setDetails(e.target.value)}
-                placeholder="Dettagli/contesto (opzionale)"
-                className="w-full mt-2 px-3 py-2 rounded-lg border border-border-default bg-white text-xs"
-            />
-            <input
-                value={successDefinition}
-                onChange={(e) => setSuccessDefinition(e.target.value)}
-                placeholder='Definizione di successo — es. "i pazienti smettono di chiederlo in clinica" (imposta la review a +3 mesi)'
-                className="w-full mt-2 px-3 py-2 rounded-lg border border-ggo-teal/40 bg-white text-xs"
-            />
-            {state === "saved" && <div className="text-xs text-emerald-600 mt-1.5">✓ Registrato — entra nel ciclo</div>}
-            {state === "error" && <div className="text-xs text-red-600 mt-1.5">Errore — riprova (o controlla i log)</div>}
+            <div className="mt-3">
+                <label htmlFor="need-details" className="label">Dettagli e contesto (facoltativo)</label>
+                <input
+                    id="need-details"
+                    value={details}
+                    onChange={(e) => setDetails(e.target.value)}
+                    className="field mt-1.5"
+                />
+            </div>
+            <div className="mt-3">
+                <label htmlFor="need-success" className="label">Definizione di successo (fissa la verifica a +3 mesi)</label>
+                <input
+                    id="need-success"
+                    value={successDefinition}
+                    onChange={(e) => setSuccessDefinition(e.target.value)}
+                    placeholder='Es. "i pazienti smettono di chiederlo in clinica"'
+                    className="field mt-1.5"
+                />
+            </div>
+            {state === "saved" && <div className="notice notice-ok mt-3" role="status">Registrato: entra nel ciclo.</div>}
+            {state === "error" && <div className="notice mt-3" role="alert">Non registrato. Riprova o controlla i log.</div>}
         </div>
     );
 }

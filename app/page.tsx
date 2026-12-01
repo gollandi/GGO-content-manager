@@ -1,52 +1,34 @@
 import { SnapshotFreshness } from "../components/SnapshotFreshness";
 import Link from "next/link";
-import { Guilloche, AgeBar, RoomCrest, ROOM_INK, type RoomId } from "../components/Registro";
+import { Icon } from "../components/Ui";
 import { getHouseState, type HouseState } from "../lib/house/state";
 import { QUESTION_KINDS } from "../lib/house/families";
 
 export const dynamic = "force-dynamic";
 
 /**
- * The Atrio — the first page, and the one that has to answer in five
+ * Oggi (the Atrio): the first page, and the one that has to answer in five
  * seconds: what waits for me, what broke overnight, where is the week.
  *
  * Every number here comes from the house state (lib/house/state.ts), the
- * same read model the Sidebar's margin count and Il Cancello's register are
- * built from. The Atrio ranks; it never recomputes.
+ * same read model the menu's counts and Il Cancello are built from. This
+ * page ranks; it never recomputes, and it says each thing once.
  */
-
-type Tone = "seal" | "sepia" | "quiet" | "mute";
-
-interface Tile {
-  href: string;
-  label: string;
-  value: string;
-  note: string;
-  tone: Tone;
-}
 
 interface Call {
   href: string;
-  room: RoomId;
   title: string;
   fact: string;
   days?: number | null;
 }
 
-interface RoomLine {
+interface Fact {
   href: string;
-  room: RoomId;
-  name: string;
-  fact: string;
-  tone: Tone;
+  label: string;
+  value: string;
+  /** Needs a look. Said in words too, never by colour alone. */
+  look?: boolean;
 }
-
-const TILE_TONE: Record<Tone, string> = {
-  seal: "border-seal text-seal-deep",
-  sepia: "border-[var(--sepia)] text-[var(--sepia)]",
-  quiet: "border-plate-rule text-plate-foreground",
-  mute: "border-dashed border-plate-rule text-plate-foreground-soft",
-};
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "";
@@ -71,173 +53,36 @@ function daysAgo(iso: string | null): number | null {
 
 /* ── Deriving the page from the state ───────────────────────────────────── */
 
-function tiles(s: HouseState): Tile[] {
-  const a = s.awaiting;
-  const n = s.night;
-  const w = s.week;
-  const e = s.editorial;
-  const p = s.pif;
-  const produceDays = daysAgo(n?.lastProductiveAt ?? null);
-  return [
-    {
-      href: "/review",
-      label: "Al Cancello",
-      value: a ? String(a.total) : "—",
-      note: !a
-        ? "la dashboard non risponde"
-        : a.total === 0
-          ? "niente aspetta il tuo sigillo"
-          : [
-              a.held ? `altri ${a.held} in coda, tenuti dagli agenti` : null,
-              a.oldestDays ? `la più vecchia da ${a.oldestDays} gg` : null,
-            ]
-              .filter(Boolean)
-              .join(" · "),
-      tone: !a ? "mute" : a.total > 0 ? "seal" : "quiet",
-    },
-    {
-      href: "/questioni",
-      label: "Le Questioni",
-      value: a ? String(a.questions) : "—",
-      note: !a
-        ? "la scrivania non risponde"
-        : a.questions === 0
-          ? "nessuna domanda, piano o raccomandazione in sospeso"
-          : QUESTION_KINDS.filter((k) => a.questionsByKind[k.type])
-              .map((k) => `${a.questionsByKind[k.type]} ${k.label.toLowerCase()}`)
-              .join(" · "),
-      tone: !a ? "mute" : a.questions > 0 ? "sepia" : "quiet",
-    },
-    {
-      href: "/casa-di-ernesto#attivita",
-      label: "Gli agenti · 24 ore",
-      value: n ? String(n.attention) : "—",
-      note: !n
-        ? "il registro delle run non risponde"
-        : [
-            n.runs === 0 ? "nessuna run" : n.attention === 0 ? `${n.runs} run, tutte bene` : `da guardare su ${n.runs} run`,
-            produceDays === null ? "mai prodotto" : produceDays === 0 ? "prodotto oggi" : `ultima produzione ${produceDays} gg fa`,
-            n.zeroOutputStreak > 0 ? `${n.zeroOutputStreak} slot a zero` : null,
-          ]
-            .filter(Boolean)
-            .join(" · "),
-      tone: !n
-        ? "mute"
-        : n.attention > 0 || produceDays === null || produceDays >= 7
-          ? "seal"
-          : n.runs === 0 || produceDays >= 3
-            ? "sepia"
-            : "quiet",
-    },
-    {
-      href: "/casa-di-ernesto",
-      label: "Questa settimana",
-      value: w ? (w.target ? `${w.published}/${w.target}` : String(w.published)) : "—",
-      note: !w
-        ? "il calendario non risponde"
-        : w.total === 0
-          ? `nessuna uscita in calendario dal ${fmtDate(w.weekOf)}`
-          : w.target
-            ? `pubblicate su obiettivo · ${w.total} in calendario`
-            : `pubblicate · ${w.total} in calendario · obiettivo non impostato`,
-      tone: !w ? "mute" : w.total === 0 ? "sepia" : "quiet",
-    },
-    {
-      href: "/editorial",
-      label: "Sito da rivedere",
-      value: e ? String(e.stale) : "—",
-      note: !e
-        ? "Sanity non risponde"
-        : e.stale === 0
-          ? `${e.live} pagine vive, nessuna oltre i sei mesi`
-          : `su ${e.live} pagine vive${e.oldestStaleDays ? ` · la più vecchia da ${e.oldestStaleDays} gg` : ""}`,
-      tone: !e ? "mute" : e.stale > 0 ? "sepia" : "quiet",
-    },
-    {
-      href: "/pif-tick",
-      label: "PIF Tick",
-      value: p ? String(p.unlit) : "—",
-      note: !p
-        ? "i criteri non rispondono"
-        : [
-            p.unlit === 0 ? "ogni badge sigillato" : "badge senza sigillo",
-            p.overdue ? `${p.overdue} review scadute` : null,
-            p.nextReviewDate
-              ? p.nextReviewInDays !== null && p.nextReviewInDays >= 0
-                ? `prossima review fra ${p.nextReviewInDays} gg`
-                : `review del ${fmtDate(p.nextReviewDate)} passata`
-              : null,
-          ]
-            .filter(Boolean)
-            .join(" · "),
-      tone: !p ? "mute" : p.overdue > 0 ? "seal" : p.unlit > 0 ? "sepia" : "quiet",
-    },
-  ];
-}
-
-/** What wants JJ, ranked: decisions first, then breakage, then staleness. */
+/** What else wants a look, ranked: breakage first, then staleness. The gate, the questions
+ * and the night have their own places. */
 function calls(s: HouseState): Call[] {
   const out: Call[] = [];
   const a = s.awaiting;
-  if (a && a.total > 0) {
-    out.push({
-      href: "/review",
-      room: "cancello",
-      title: `${a.total} ${a.total === 1 ? "atto aspetta" : "atti aspettano"} il tuo sigillo`,
-      fact: [a.held ? `altri ${a.held} in coda` : null]
-        .filter(Boolean)
-        .join(" · "),
-      days: a.oldestDays,
-    });
-  }
-  if (a && a.questions > 0) {
-    out.push({
-      href: "/questioni",
-      room: "questioni",
-      title: `${a.questions} ${a.questions === 1 ? "questione aspetta" : "questioni aspettano"} una risposta`,
-      fact: QUESTION_KINDS.filter((k) => a.questionsByKind[k.type])
-        .map((k) => `${a.questionsByKind[k.type]} ${k.label.toLowerCase()}`)
-        .join(" · "),
-      days: a.questionsOldestDays,
-    });
-  }
   if (a && a.impact > 0) {
     out.push({
       href: "/editorial#impact",
-      room: "editorial",
       title: `${a.impact} ${a.impact === 1 ? "verdetto d'impatto dovuto" : "verdetti d'impatto dovuti"}`,
-      fact: "bisogni con data di review raggiunta e senza esito",
-    });
-  }
-  if (s.night && s.night.attention > 0) {
-    out.push({
-      href: "/casa-di-ernesto#attivita",
-      room: "ernesto",
-      title: `${s.night.attention} run da guardare nelle ultime 24 ore`,
-      fact: s.night.failed.map((f) => f.job ?? "run").slice(0, 3).join(" · "),
+      fact: "bisogni arrivati alla data di revisione senza un esito",
     });
   }
   if (s.runs.failed > 0) {
     out.push({
       href: "/casa-di-ernesto",
-      room: "ernesto",
       title: `${s.runs.failed} run ${s.runs.failed === 1 ? "interattiva fallita" : "interattive fallite"}`,
-      fact: "dietro la porta della Casa di Ernesto",
+      fact: "nella Casa di Ernesto",
     });
   }
   if (s.pif && s.pif.overdue > 0) {
     out.push({
       href: "/pif-tick?source=all&state=overdue",
-      room: "pif",
-      title: `${s.pif.overdue} review PIF ${s.pif.overdue === 1 ? "scaduta" : "scadute"}`,
-      fact: "la data di prossima review è passata",
+      title: `${s.pif.overdue} ${s.pif.overdue === 1 ? "revisione PIF scaduta" : "revisioni PIF scadute"}`,
+      fact: "la data della prossima revisione è passata",
     });
   }
   if (s.night && s.night.zeroOutputStreak >= 3) {
     out.push({
       href: "/casa-di-ernesto",
-      room: "ernesto",
-      title: `${s.night.zeroOutputStreak} slot di produzione consecutivi a zero`,
+      title: `${s.night.zeroOutputStreak} turni di produzione di fila senza risultato`,
       fact: "la casa gira ma non produce",
       days: daysAgo(s.night.lastProductiveAt),
     });
@@ -245,8 +90,7 @@ function calls(s: HouseState): Call[] {
   if (s.snapshot && s.snapshot.ageDays !== null && s.snapshot.ageDays >= 15) {
     out.push({
       href: "/portineria",
-      room: "portineria",
-      title: "Snapshot performance fermo",
+      title: "I numeri sono fermi",
       fact: `l'ultima settimana letta è del ${fmtDate(s.snapshot.latestWeekOf)}`,
       days: s.snapshot.ageDays,
     });
@@ -254,85 +98,61 @@ function calls(s: HouseState): Call[] {
   return out;
 }
 
-function rooms(s: HouseState): RoomLine[] {
-  const a = s.awaiting;
-  const e = s.editorial;
-  const p = s.pif;
+/** The house in brief: one line each, quiet unless something is off. */
+function facts(s: HouseState): Fact[] {
+  const n = s.night, w = s.week, e = s.editorial, p = s.pif, a = s.awaiting;
+  const produced = daysAgo(n?.lastProductiveAt ?? null);
   return [
     {
+      href: "/casa-di-ernesto",
+      label: "Questa settimana",
+      value: !w ? "il calendario non risponde"
+        : w.total === 0 ? `nessuna uscita in calendario dal ${fmtDate(w.weekOf)}`
+        : w.target ? `${w.published} pubblicate su ${w.target}, ${w.total} in calendario` : `${w.published} pubblicate, ${w.total} in calendario`,
+      look: !w || w.total === 0,
+    },
+    {
       href: "/review",
-      room: "cancello",
-      name: "Il Cancello",
-      fact: !a
-        ? "nessun riporto"
-        : a.total === 0
-          ? `niente in attesa · ${a.scheduled} programmati`
-          : `${a.total} in attesa · ${a.scheduled} programmati`,
-      tone: !a ? "mute" : a.total > 0 ? "seal" : "quiet",
-    },
-    {
-      href: "/questioni",
-      room: "questioni",
-      name: "Le Questioni",
-      fact: !a
-        ? "nessun riporto"
-        : a.questions === 0
-          ? "nessuna questione in sospeso"
-          : `${a.questions} in sospeso${s.ambrogioPending ? ` · ${s.ambrogioPending} proposte di Ambrogio nel suo studio` : ""}`,
-      tone: !a ? "mute" : a.questions > 0 ? "sepia" : "quiet",
-    },
-    {
-      href: "/editorial",
-      room: "editorial",
-      name: "Editorial",
-      fact: !e ? "nessun riporto" : `${e.live} pagine vive · ${e.stale} da rivedere · ${e.pifLit} con badge PIF`,
-      tone: !e ? "mute" : e.stale > 0 ? "sepia" : "quiet",
-    },
-    {
-      href: "/pif-tick",
-      room: "pif",
-      name: "PIF Tick",
-      fact: !p ? "nessun riporto" : `${p.lit} di ${p.rows} badge sigillati · ${p.overdue} scaduti`,
-      tone: !p ? "mute" : p.overdue > 0 ? "seal" : p.unlit > 0 ? "sepia" : "quiet",
+      label: "Programmati",
+      value: !a ? "Il Cancello non risponde" : a.scheduled === 0 ? "nessun post" : a.scheduled === 1 ? "un post" : `${a.scheduled} post`,
+      look: !a,
     },
     {
       href: "/casa-di-ernesto",
-      room: "ernesto",
-      name: "Gli agenti",
-      fact:
-        s.runs.active > 0
-          ? `${s.runs.active} run in corso dietro la porta`
-          : s.runs.failed > 0
-            ? `${s.runs.failed} run fallite`
-            : "la porta è chiusa, nessuna run in corso",
-      tone: s.runs.failed > 0 ? "seal" : "quiet",
+      label: "Gli agenti, 24 ore",
+      value: !n ? "il registro non risponde"
+        : [
+            n.runs === 0 ? "nessun lavoro" : `${n.runs === 1 ? "un lavoro" : `${n.runs} lavori`}`,
+            s.runs.active > 0 ? `${s.runs.active} in corso` : null,
+            produced === null ? "mai prodotto" : produced === 0 ? "prodotto oggi" : `ultima produzione ${produced === 1 ? "ieri" : `${produced} giorni fa`}`,
+          ].filter(Boolean).join(", "),
+      look: !n || n.runs === 0 || produced === null || produced >= 3,
     },
     {
-      href: "/portineria",
-      room: "portineria",
-      name: "La Portineria",
-      fact: !s.snapshot
-        ? "nessun riporto"
-        : s.snapshot.latestWeekOf
-          ? `snapshot della settimana del ${fmtDate(s.snapshot.latestWeekOf)}`
-          : "nessuna settimana letta",
-      tone: !s.snapshot ? "mute" : (s.snapshot.ageDays ?? 0) >= 15 ? "seal" : (s.snapshot.ageDays ?? 0) >= 8 ? "sepia" : "quiet",
-    },
-    { href: "/carico", room: "carico", name: "Il Carico", fact: "ingresso dei girati dal telefono", tone: "quiet" },
-    {
-      href: "/soffitta",
-      room: "soffitta",
-      name: "La Soffitta",
-      fact: s.retros === 0 ? "nessun retro archiviato" : `${s.retros} retro fra i bauli`,
-      tone: "quiet",
+      href: "/editorial",
+      label: "Sito",
+      value: !e ? "Sanity non risponde"
+        : e.stale === 0 ? `${e.live} pagine vive, nessuna da rivedere`
+        : `${e.stale} da rivedere su ${e.live} pagine vive${e.oldestStaleDays ? `, la più vecchia da ${e.oldestStaleDays} giorni` : ""}`,
+      look: !e || e.stale > 0,
     },
     {
-      href: "/ambrogio",
-      room: "ambrogio",
-      name: "Lo Studio di Ambrogio",
-      fact: "le relazioni si leggono dentro: lo studio non riporta in atrio",
-      tone: "mute",
+      href: "/pif-tick",
+      label: "PIF Tick",
+      value: !p ? "i criteri non rispondono"
+        : [
+            p.unlit === 0 ? "ogni badge sigillato" : `${p.unlit} badge senza sigillo`,
+            p.nextReviewDate
+              ? p.nextReviewInDays !== null && p.nextReviewInDays >= 0
+                ? `prossima revisione fra ${p.nextReviewInDays} giorni`
+                : `revisione del ${fmtDate(p.nextReviewDate)} passata`
+              : null,
+          ].filter(Boolean).join(", "),
+      look: !p || p.unlit > 0,
     },
+    ...(s.ambrogioPending
+      ? [{ href: "/ambrogio", label: "Studio di Ambrogio", value: s.ambrogioPending === 1 ? "una proposta" : `${s.ambrogioPending} proposte` }]
+      : []),
   ];
 }
 
@@ -340,184 +160,128 @@ function rooms(s: HouseState): RoomLine[] {
 
 export default async function AtrioPage() {
   const state = await getHouseState();
-  const strip = tiles(state);
-  const wanting = calls(state);
-  const lines = rooms(state);
-  const awaiting = state.awaiting?.total ?? null;
+  const a = state.awaiting;
+  const others = calls(state);
+  const brief = facts(state);
+  const gate = a?.total ?? 0;
+  const questions = a?.questions ?? 0;
+
+  const night = state.night && state.night.attention > 0 ? state.night : null;
+  const look = others.length + (night ? 1 : 0);
 
   const headline =
-    awaiting === null
-      ? "Il registro non risponde"
-      : wanting.length === 0
+    a === null
+      ? "Il Cancello non risponde"
+      : gate + questions + look === 0
         ? "La casa è in ordine"
-        : awaiting > 0
-          ? `${awaiting} ${awaiting === 1 ? "atto aspetta" : "atti aspettano"} il tuo sigillo`
-          : `${wanting.length} ${wanting.length === 1 ? "cosa ti aspetta" : "cose ti aspettano"}`;
+        : gate > 0
+          ? gate === 1 ? "Una cosa aspetta la tua decisione" : `${gate} cose aspettano la tua decisione`
+          : questions > 0
+            ? questions === 1 ? "Una questione aspetta una risposta" : `${questions} questioni aspettano una risposta`
+            : look === 1 ? "C'è una cosa da guardare" : `Ci sono ${look} cose da guardare`;
 
   return (
-    <>
-      <div className="relative min-h-screen overflow-hidden">
-        <Guilloche
-          size={1100}
-          rings={4}
-          opacity={0.2}
-          className="pointer-events-none absolute -right-80 -top-72 h-[1100px] w-[1100px]"
-        />
+    <div className="flex min-h-[100dvh] flex-col">
+      <header className="px-10 pb-8 pt-9 max-sm:px-5 max-sm:pb-6 max-sm:pt-6">
+        <h1 className="document-title text-[2.75rem] max-sm:text-[2rem]">{headline}</h1>
+        <p className="mt-2 text-soft">
+          Letto {fmtWhen(state.generatedAt)}
+          <SnapshotFreshness value={state.readModel} />
+        </p>
+        {state.errors.length > 0 && (
+          <p className="notice mt-4 w-fit">
+            {state.errors.length === 1 ? "Una fonte non risponde" : `${state.errors.length} fonti non rispondono`}: i numeri che mancano sono detti qui sotto.
+          </p>
+        )}
+      </header>
 
-        {/* The masthead: one headline, one act. */}
-        <header className="relative border-b border-plate-rule px-10 pb-5 pt-9 max-sm:px-4">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="column-label">Casa GGOMed · l’ingresso</p>
-              <h1 className="document-title mt-2 text-[34px] text-plate-foreground-strong max-sm:text-[26px]">
-                {headline}
-              </h1>
-              <p className="mt-2 text-[12px] text-plate-foreground-soft">
-                Letto alle {fmtWhen(state.generatedAt)}
-                <SnapshotFreshness value={state.readModel} />
-                {state.errors.length > 0 && (
-                  <span className="text-seal"> · {state.errors.length} {state.errors.length === 1 ? "fonte non risponde" : "fonti non rispondono"}</span>
-                )}
-              </p>
-            </div>
-            <Link href="/review" className={awaiting && awaiting > 0 ? "act-seal" : "act-quiet"}>
-              {awaiting && awaiting > 0 ? `Apri Il Cancello · ${awaiting}` : "Apri Il Cancello"}
-            </Link>
-          </div>
-        </header>
-
-        {/* The strip: six numbers, each a decision. */}
-        <section className="relative px-10 pt-6 max-sm:px-4" aria-label="Oggi">
-          <div className="grid grid-cols-7 gap-px border border-plate-rule bg-plate-rule max-2xl:grid-cols-4 max-md:grid-cols-2">
-            {strip.map((t) => (
-              <Link
-                key={t.label}
-                href={t.href}
-                className={`block border-t-2 bg-plate-raised px-4 py-4 transition-colors hover:bg-plate ${TILE_TONE[t.tone]}`}
-              >
-                <div className="column-label">{t.label}</div>
-                <div className="tabular mt-1 font-serif text-[30px] font-bold leading-none">{t.value}</div>
-                <div className="mt-2 text-[11px] leading-snug text-plate-foreground-soft">{t.note}</div>
-              </Link>
-            ))}
-          </div>
+      <div className="grid flex-1 grid-cols-[1.35fr_1fr] max-lg:grid-cols-1">
+        <section className={`relative flex min-h-64 flex-col items-start overflow-hidden px-10 py-9 max-sm:min-h-0 max-sm:px-5 max-sm:py-7 ${gate > 0 ? "field-sun" : "field-mint"}`} aria-labelledby="oggi-cancello">
+          {gate > 0 && (
+            <svg aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 h-56 w-56 max-sm:hidden" viewBox="0 0 160 160">
+              <path d="M160 0v160H0A160 160 0 0 1 160 0Z" fill="var(--tangerine)" />
+            </svg>
+          )}
+          <h2 id="oggi-cancello" className="document-title text-[2rem] max-sm:text-[1.75rem]">Il Cancello</h2>
+          <p className="relative mb-6 mt-1 max-w-[40ch]">
+            {!a ? "Non riesco a leggere che cosa ti aspetta."
+              : gate === 0 ? "Niente aspetta una tua decisione."
+              : [
+                  a.oldestDays ? `La più vecchia aspetta da ${a.oldestDays === 1 ? "un giorno" : `${a.oldestDays} giorni`}.` : null,
+                  a.held ? `Altre ${a.held} in coda.` : null,
+                ].filter(Boolean).join(" ") || "Da pubblicare, correggere o rimandare."}
+          </p>
+          <Link href="/review" className={`relative mt-auto ${gate > 0 ? "act-primary" : "act-outline"}`}>Apri Il Cancello</Link>
         </section>
 
-        {/* What wants JJ, ranked. */}
-        <section className="relative px-10 pt-8 max-sm:px-4" aria-labelledby="atrio-calls">
-          <h2 id="atrio-calls" className="column-label">Ti aspettano</h2>
-          {wanting.length === 0 ? (
-            <p className="mt-3 border border-dashed border-plate-rule px-4 py-5 text-[13px] text-plate-foreground-soft">
-              Niente aspetta il tuo sigillo, nessuna run da guardare, nessuna review scaduta.
-            </p>
+        <section className={`flex min-h-64 flex-col items-start px-10 py-9 max-sm:min-h-0 max-sm:px-5 max-sm:py-7 ${questions > 0 ? "field-rose" : "field-mint"}`} aria-labelledby="oggi-questioni">
+          <h2 id="oggi-questioni" className="document-title text-[2rem] max-sm:text-[1.75rem]">Le Questioni</h2>
+          <p className="mb-6 mt-1">
+            {!a ? "Non riesco a leggere la scrivania."
+              : questions === 0 ? "Nessuna domanda in sospeso."
+              : QUESTION_KINDS.filter((k) => a.questionsByKind[k.type]).map((k) => `${k.label}: ${a.questionsByKind[k.type]}`).join(", ")}
+          </p>
+          <Link href="/questioni" className="act-outline mt-auto">Apri Le Questioni</Link>
+        </section>
+
+        <section className="field-stone px-10 py-9 max-sm:px-5 max-sm:py-7" aria-labelledby="oggi-guardare">
+          <h2 id="oggi-guardare" className="document-title mb-3 text-[1.75rem]">{look === 0 ? "Niente da guardare" : "Da guardare"}</h2>
+          {look === 0 ? (
+            <p className="text-soft">{state.night ? "Nessun lavoro è andato storto nelle ultime 24 ore e nessuna data è scaduta." : "Il registro dei lavori non risponde; per il resto nessuna data è scaduta."}</p>
           ) : (
-            <ol className="mt-3 border-t border-plate-rule">
-              {wanting.map((c, i) => (
-                <li key={`${c.href}-${i}`} className="border-b border-plate-rule">
-                  <Link
-                    href={c.href}
-                    className="group flex items-center gap-4 px-2 py-3 transition-colors hover:bg-plate-raised max-sm:gap-3"
-                  >
-                    <span className="serial w-6 flex-none text-plate-foreground-soft">{String(i + 1).padStart(2, "0")}</span>
-                    <span style={{ color: ROOM_INK[c.room].accent }}>
-                      <RoomCrest room={c.room} size={18} className="flex-none opacity-80" />
-                    </span>
+            <ul>
+              {/* What broke, with the house's own line on it. */}
+              {night && (
+                <li id="stanotte" className="border-t border-line">
+                  <details>
+                    <summary className="flex min-h-16 cursor-pointer items-center py-3 font-semibold">
+                      <span>{night.attention === 1 ? "Un lavoro degli agenti da guardare" : `${night.attention} lavori degli agenti da guardare`}, ultime 24 ore</span>
+                    </summary>
+                    <ul className="space-y-3 pb-4 pl-6">
+                      {night.failed.map((f) => (
+                        <li key={f.id}>
+                          <p className="font-semibold">{f.job ?? "Lavoro senza nome"} <span className="font-normal text-soft">{f.status}, {fmtWhen(f.startedAt)}</span></p>
+                          {f.summary && <p className="text-soft">{f.summary}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </li>
+              )}
+              {others.map((c, i) => (
+                <li key={`${c.href}-${i}`} className="border-t border-line">
+                  <Link href={c.href} className="group flex min-h-16 items-center gap-4 py-3">
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] font-semibold text-plate-foreground-strong group-hover:underline">
-                        {c.title}
-                      </span>
-                      {c.fact && <span className="block text-[12px] text-plate-foreground-soft">{c.fact}</span>}
+                      <span className="block font-semibold group-hover:underline">{c.title}</span>
+                      {(c.fact || c.days) && (
+                        <span className="block text-soft">{[c.fact, c.days ? `da ${c.days === 1 ? "un giorno" : `${c.days} giorni`}` : null].filter(Boolean).join(", ")}</span>
+                      )}
                     </span>
-                    {c.days !== undefined && c.days !== null && c.days > 0 && (
-                      <span className="flex flex-none items-center gap-2">
-                        <AgeBar days={c.days} />
-                        <span className="serial text-seal-deep">{c.days}d</span>
-                      </span>
-                    )}
-                    <span aria-hidden="true" className="flex-none text-plate-foreground-soft">→</span>
+                    <Icon name="arrow" size={20} />
                   </Link>
                 </li>
               ))}
-            </ol>
+            </ul>
           )}
         </section>
 
-        {/* The rooms: one line each, one fact each. */}
-        <section className="relative px-10 pt-8 max-sm:px-4" aria-labelledby="atrio-rooms">
-          <h2 id="atrio-rooms" className="column-label">Le stanze</h2>
-          <ul className="mt-3 grid grid-cols-2 gap-x-8 border-t border-plate-rule max-lg:grid-cols-1">
-            {lines.map((r) => (
-              <li key={r.href} className="border-b border-plate-rule">
-                <Link
-                  href={r.href}
-                  className="group flex items-center gap-3 px-2 py-2.5 transition-colors hover:bg-plate-raised"
-                >
-                  <span style={{ color: r.tone === "mute" ? undefined : ROOM_INK[r.room].accent }}>
-                    <RoomCrest room={r.room} size={16} className={r.tone === "mute" ? "opacity-40" : "opacity-80"} />
-                  </span>
-                  <span className="w-[11rem] flex-none font-condensed text-[12px] font-bold uppercase tracking-[0.14em] text-plate-foreground max-sm:w-auto">
-                    {r.name}
-                  </span>
-                  <span
-                    className={[
-                      "min-w-0 flex-1 truncate text-[12px]",
-                      r.tone === "seal"
-                        ? "text-seal-deep"
-                        : r.tone === "sepia"
-                          ? "text-[var(--sepia)]"
-                          : "text-plate-foreground-soft",
-                    ].join(" ")}
-                  >
-                    {r.fact}
+        <section className="px-10 py-9 max-sm:px-5 max-sm:py-7" aria-labelledby="oggi-casa">
+          <h2 id="oggi-casa" className="document-title mb-3 text-[1.75rem]">La casa in breve</h2>
+          <ul>
+            {brief.map((f) => (
+              <li key={f.label} className="border-t border-line">
+                <Link href={f.href} className="group block py-3">
+                  <span className="block font-semibold group-hover:underline">{f.label}</span>
+                  <span className={`flex items-start gap-2 ${f.look ? "text-alarm" : "text-soft"}`}>
+                    {f.look && <Icon name="alert" size={20} className="mt-0.5" />}
+                    <span>{f.look && <span className="sr-only">Da guardare: </span>}{f.value}</span>
                   </span>
                 </Link>
               </li>
             ))}
           </ul>
         </section>
-
-        {/* Overnight: what broke, then the chronicler's week. */}
-        <section id="stanotte" className="relative px-10 pt-8 max-sm:px-4" aria-labelledby="atrio-night">
-          <h2 id="atrio-night" className="column-label">Stanotte</h2>
-          {!state.night ? (
-            <p className="mt-3 text-[13px] text-plate-foreground-soft">Il registro delle run non risponde.</p>
-          ) : state.night.failed.length === 0 ? (
-            <p className="mt-3 text-[13px] text-plate-foreground-soft">
-              {state.night.runs === 0
-                ? "Nessuna run nelle ultime 24 ore."
-                : `${state.night.runs} run nelle ultime 24 ore, nessuna da guardare.`}
-            </p>
-          ) : (
-            <ul className="mt-3 border-t border-seal/40">
-              {state.night.failed.map((f) => (
-                <li key={f.id} className="flex items-start gap-4 border-b border-seal/40 px-2 py-2.5">
-                  <span className="serial w-[5.5rem] flex-none text-plate-foreground-soft">{fmtWhen(f.startedAt)}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-semibold text-seal-deep">
-                      {f.job ?? "run"} · {f.status}
-                    </span>
-                    {f.summary && <span className="block text-[12px] text-plate-foreground-soft">{f.summary}</span>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="mt-4 text-[12px] text-plate-foreground-soft">
-            Tutto quello che gli agenti hanno fatto, giorno per giorno, si legge da{" "}
-            <Link href="/casa-di-ernesto#attivita" className="font-semibold text-engraving-ink hover:underline">
-              Gli agenti
-            </Link>
-            .
-          </p>
-        </section>
-
-        <footer className="relative mt-10 border-t border-plate-rule px-10 py-6 max-sm:px-4">
-          <p className="text-[12px] text-plate-foreground-soft">
-            Ogni numero di questa pagina viene dallo stesso registro che alimenta Il Cancello. Nessun numero è
-            stato inventato per riempire una casella: una fonte muta scrive “nessun riporto”.
-          </p>
-        </footer>
       </div>
-    </>
+    </div>
   );
 }

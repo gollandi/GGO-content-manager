@@ -4,20 +4,21 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import { useEffect, useState } from "react";
-import * as Icons from "./Icons";
-import { Socket, Guilloche, RoomCrest, ROOM_INK, type RoomId } from "./Registro";
+import { Icon, Sheet, type IconName } from "./Ui";
 
 /**
- * The margin of the register. Three ranks, top to bottom:
- *   1. Il Cancello — the one gate, the only oxblood in the margin.
- *   2. The rooms — eight surfaces, each owning one class of fact.
- *   3. The old archive — the mirror pages, folded away until asked for.
+ * The navigation: a rail on a wide screen, a bar of five places under the
+ * thumb on a phone. Everything else sits behind "Altro", one tap away, so
+ * the places used every day are never off the edge of the screen.
  */
 
-interface NavEntry {
+interface Place {
   href: string;
   label: string;
-  room: RoomId;
+  /** The phone bar's shorter word, where the name does not fit. */
+  short?: string;
+  icon: IconName;
+  count?: "editorial" | "questions";
 }
 
 interface Counts {
@@ -25,56 +26,95 @@ interface Counts {
   questions: number;
 }
 
-const ROOMS: NavEntry[] = [
-  { href: "/", label: "Atrio", room: "atrio" },
-  { href: "/questioni", label: "Le Questioni", room: "questioni" },
-  { href: "/casa-di-ernesto", label: "Gli agenti", room: "ernesto" },
-  { href: "/editorial", label: "Editorial", room: "editorial" },
-  { href: "/pif-tick", label: "PIF Tick", room: "pif" },
-  { href: "/portineria", label: "La Portineria", room: "portineria" },
-  { href: "/carico", label: "Il Carico", room: "carico" },
-  { href: "/soffitta", label: "La Soffitta", room: "soffitta" },
-  { href: "/ambrogio", label: "Lo Studio di Ambrogio", room: "ambrogio" },
-  { href: "/bacheca", label: "La Bacheca", room: "bacheca" }
+interface Group {
+  label: string;
+  links: { href: string; label: string }[];
+}
+
+const OWNER_PLACES: Place[] = [
+  { href: "/", label: "Oggi", icon: "home" },
+  { href: "/review", label: "Il Cancello", short: "Cancello", icon: "gate", count: "editorial" },
+  { href: "/questioni", label: "Le Questioni", short: "Questioni", icon: "question", count: "questions" },
+  { href: "/comments", label: "Commenti", icon: "comment" },
+  { href: "/casa-di-ernesto", label: "Gli agenti", short: "Agenti", icon: "people" },
+  { href: "/editorial", label: "Sito", icon: "site" }
 ];
 
-/* Read the mirror databases; retire once the parity harness clears. */
-const ARCHIVE: NavEntry[] = [
-  { href: "/youtube", label: "YouTube", room: "youtube" },
-  { href: "/content-explorer", label: "Content Explorer", room: "archivio" },
-  { href: "/validation-hub", label: "PIF Tick Validation", room: "archivio" },
-  { href: "/evidence-repository", label: "Evidence Repository", room: "archivio" },
-  { href: "/content-requests", label: "Content Requests", room: "archivio" },
-  { href: "/feedback-queue", label: "Feedback Queue", room: "archivio" },
-  { href: "/annual-review", label: "Annual Review", room: "archivio" },
-  { href: "/assistant", label: "AI Assistant", room: "archivio" },
-  { href: "/patient-journeys", label: "Patient Journeys", room: "archivio" },
-  { href: "/keywords", label: "Keywords", room: "archivio" },
-  { href: "/schema-validation", label: "Schema Validation", room: "archivio" }
+const OWNER_MORE: Group[] = [
+  {
+    label: "Social",
+    links: [
+      { href: "/posts", label: "Proponi un post" },
+      { href: "/briefs", label: "Brief" },
+      { href: "/performance", label: "Risultati" },
+      { href: "/carico", label: "Il Carico" },
+      { href: "/guida", label: "Guida" }
+    ]
+  },
+  {
+    label: "La casa",
+    links: [
+      { href: "/portineria", label: "La Portineria" },
+      { href: "/bacheca", label: "La Bacheca" },
+      { href: "/soffitta", label: "La Soffitta" },
+      { href: "/ambrogio", label: "Lo Studio di Ambrogio" }
+    ]
+  },
+  {
+    label: "Sito",
+    links: [
+      { href: "/website", label: "Pagine del sito" },
+      { href: "/pif-tick", label: "PIF Tick" }
+    ]
+  },
+  {
+    /* Read the mirror databases; retire once the parity harness clears. */
+    label: "Archivio, in pensionamento",
+    links: [
+      { href: "/youtube", label: "YouTube" },
+      { href: "/content-explorer", label: "Content Explorer" },
+      { href: "/validation-hub", label: "PIF Tick Validation" },
+      { href: "/evidence-repository", label: "Evidence Repository" },
+      { href: "/content-requests", label: "Content Requests" },
+      { href: "/feedback-queue", label: "Feedback Queue" },
+      { href: "/annual-review", label: "Annual Review" },
+      { href: "/assistant", label: "AI Assistant" },
+      { href: "/patient-journeys", label: "Patient Journeys" },
+      { href: "/keywords", label: "Keywords" },
+      { href: "/schema-validation", label: "Schema Validation" }
+    ]
+  }
+];
+
+/** The places of the social role and nothing else, in plain Italian. */
+const SOCIAL_PLACES: Place[] = [
+  { href: "/review", label: "Oggi", icon: "home" },
+  { href: "/posts", label: "Proponi", icon: "plus" },
+  { href: "/comments", label: "Commenti", icon: "comment" },
+  { href: "/briefs", label: "Brief", icon: "pencil" },
+  { href: "/performance", label: "Risultati", icon: "chart" }
+];
+
+const SOCIAL_MORE: Group[] = [
+  {
+    label: "Altre pagine",
+    links: [
+      { href: "/carico", label: "Carica media" },
+      { href: "/website", label: "Pagine del sito" },
+      { href: "/guida", label: "Guida" }
+    ]
+  }
 ];
 
 const ROLE_LABELS: Record<string, string> = {
-  admin: "Admin",
+  admin: "Amministratore",
   editor: "Editor",
   social: "Social media",
-  viewer: "Viewer"
+  viewer: "Lettore"
 };
 
-/**
- * The margin for the social media manager: the places of the role and
- * nothing else. In plain Italian (JJ, 27/11/2026) — not the rooms' names,
- * which would mean little to a newcomer.
- */
-const SOCIAL_LINKS = [
-  { href: "/review", label: "Coda social", hint: "Post in attesa di revisione" },
-  { href: "/posts", label: "Proponi un post", hint: "Il tuo lavoro finito, per JJ" },
-  { href: "/carico", label: "Carica media", hint: "Video e audio per il team" },
-  { href: "/comments", label: "Commenti", hint: "Commenti e risposte su YouTube" },
-  { href: "/briefs", label: "Brief", hint: "Dai la direzione agli agenti; imposta la strategia" },
-  { href: "/performance", label: "Risultati", hint: "I numeri, con le letture di Natascia" },
-  { href: "/website", label: "Sito", hint: "Ogni pagina e il suo stato" },
-  { href: "/guida", label: "Guida", hint: "Come funziona" },
-];
+/** Five places fit a phone bar: four and "Altro". The rest open from there. */
+const BAR = 4;
 
 /**
  * Until the agreement is signed the server refuses every data route; this
@@ -92,81 +132,34 @@ function useAgreementGate(pathname: string) {
   }, [pathname]);
 }
 
-function SocialMargin({ name, isActive }: { name: string; isActive: (href: string) => boolean }) {
-  useAgreementGate(usePathname());
-  return (
-    <aside className="plate relative sticky top-0 flex min-h-screen flex-col justify-between border-r border-plate-rule max-lg:relative max-lg:min-h-0 max-lg:border-b max-lg:border-r-0">
-      <div className="relative">
-        <div className="border-b border-plate-rule px-5 py-5 max-lg:px-4 max-lg:py-3">
-          <Link href="/review" className="block">
-            <div className="document-title text-[19px] text-plate-foreground-strong">GGO Med</div>
-            <div className="column-label mt-1.5">Social media</div>
-          </Link>
-        </div>
-        <nav className="py-4 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-3 max-lg:px-2 max-lg:py-2">
-          {SOCIAL_LINKS.map((l) => (
-            <Link
-              key={l.href}
-              href={l.href}
-              aria-current={isActive(l.href) ? "page" : undefined}
-              className={`block px-5 py-2 max-lg:px-3 ${isActive(l.href) ? "text-plate-foreground-strong" : "text-plate-foreground hover:text-plate-foreground-strong"}`}
-            >
-              <span className="block text-[14px]">{l.label}</span>
-              <span className="block text-[11px] text-plate-foreground-soft max-lg:hidden">{l.hint}</span>
-            </Link>
-          ))}
-          {/* Phone only. Wrapped, because .act-quiet's own display is
-              unlayered and beats Tailwind's \`hidden\` on the same element:
-              the desktop showed two sign-out buttons. */}
-          <div className="hidden max-lg:block">
-            <button
-              onClick={() => signOut({ callbackUrl: "/login" })}
-              className="act-quiet whitespace-nowrap"
-              type="button"
-            >
-              Esci
-            </button>
-          </div>
-        </nav>
-      </div>
-      <div className="relative border-t border-plate-rule px-5 py-4 max-lg:hidden">
-        <div className="mb-3 flex items-baseline justify-between gap-2">
-          <span className="truncate text-[13px] text-plate-foreground">{name}</span>
-          <span className="column-label">{ROLE_LABELS.social}</span>
-        </div>
-        <button onClick={() => signOut({ callbackUrl: "/login" })} className="act-quiet w-full" type="button">
-          Esci
-        </button>
-      </div>
-    </aside>
-  );
-}
-
 const PENDING_KEY = "house-awaiting-v2";
 const PENDING_TTL_MS = 5 * 60 * 1000;
-const ARCHIVE_KEY = "sidebar-archive-open";
 
-function NavRow({ entry, active, count }: { entry: NavEntry; active: boolean; count?: number | null }) {
+function SocialGate() {
+  useAgreementGate(usePathname());
+  return null;
+}
+
+function PlaceLink({ place, active, count, hideOnPhone }: { place: Place; active: boolean; count?: number; hideOnPhone: boolean }) {
   return (
     <Link
-      href={entry.href}
+      href={place.href}
       aria-current={active ? "page" : undefined}
       className={[
-        "group relative flex items-center gap-3 border-l-2 py-2 pl-4 pr-3 text-[13px] transition-colors max-lg:whitespace-nowrap max-lg:border-l-0 max-lg:px-3",
-        active
-          ? "bg-plate-raised text-plate-foreground-strong"
-          : "border-l-transparent text-plate-foreground-soft hover:text-plate-foreground"
+        "relative flex min-h-[4.25rem] w-[92px] flex-col items-center justify-center gap-1.5 rounded-xl text-center text-[15px] font-medium leading-[1.05] transition-colors",
+        "max-lg:w-auto max-lg:min-w-0 max-lg:flex-1 max-lg:gap-1 max-lg:text-[14px]",
+        hideOnPhone ? "max-lg:hidden" : "",
+        active ? "bg-ink text-white" : "hover:bg-stone"
       ].join(" ")}
-      style={active ? { borderLeftColor: ROOM_INK[entry.room].bright } : undefined}
     >
-      <RoomCrest
-        room={entry.room}
-        size={16}
-        className={["flex-none transition-colors", active ? "" : "opacity-70 group-hover:opacity-100"].join(" ")}
-      />
-      <span className="truncate">{entry.label}</span>
+      <Icon name={place.icon} />
+      <span className={place.short ? "max-lg:hidden" : undefined}>{place.label}</span>
+      {place.short && <span className="lg:hidden">{place.short}</span>}
       {typeof count === "number" && count > 0 && (
-        <span className="serial ml-auto flex-none text-plate-foreground-soft">{count}</span>
+        <span className="tabular absolute right-4 top-1.5 min-w-[1.375rem] rounded-full bg-sun px-1.5 text-[14px] font-bold leading-[1.375rem] text-ink max-lg:right-[calc(50%-1.9rem)]">
+          {count}
+          <span className="sr-only"> in attesa</span>
+        </span>
       )}
     </Link>
   );
@@ -176,12 +169,10 @@ export default function Sidebar() {
   const pathname = usePathname();
   const { data: session, status } = useSession();
   const [pending, setPending] = useState<Counts | null>(null);
-  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
-  const inArchive = ARCHIVE.some((entry) => pathname.startsWith(entry.href));
-
-  // The one number worth carrying in the margin of every page: how much of
-  // the house is standing still, waiting for a decision only JJ can make.
+  // The numbers worth carrying on every page: how much of the house
+  // is standing still, waiting for a decision only JJ can make.
   // It is the house state's own count — the same the Atrio and Il Cancello
   // show — cached a few minutes so reloads do not wake the Notion crawl.
   const role = session?.user?.role;
@@ -229,171 +220,116 @@ export default function Sidebar() {
     };
   }, [status, role]);
 
-  // Read after mount (the server renders the archive folded) so hydration
-  // matches; the saved preference is applied in the next tick.
+  // A place reached through "Altro" closes it.
   useEffect(() => {
-    let cancelled = false;
-    let open = false;
-    try {
-      open = localStorage.getItem(ARCHIVE_KEY) === "1";
-    } catch { /* default closed */ }
-    if (open) {
-      Promise.resolve().then(() => {
-        if (!cancelled) setArchiveOpen(true);
-      });
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const toggleArchive = () => {
-    setArchiveOpen((open) => {
-      try {
-        localStorage.setItem(ARCHIVE_KEY, open ? "0" : "1");
-      } catch { /* not persisted */ }
-      return !open;
-    });
-  };
+    Promise.resolve().then(() => setMoreOpen(false));
+  }, [pathname]);
 
   const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname.startsWith(href);
-  const showArchive = archiveOpen || inArchive;
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
-  if (session?.user?.role === "social") {
-    return <SocialMargin name={session.user.name ?? "Social"} isActive={isActive} />;
-  }
+  const social = role === "social";
+  // Until the session is known, neither menu is drawn: the owner's, shown to
+  // a collaborator even for a moment, would offer pages they cannot open.
+  const known = status !== "loading";
+  const places = !known ? [] : social ? SOCIAL_PLACES : OWNER_PLACES;
+  const more = social ? SOCIAL_MORE : OWNER_MORE;
+  const behind = places.slice(BAR);
+  const inMore = more.some((g) => g.links.some((l) => isActive(l.href))) || isActive("/settings");
 
   return (
-    <aside className="plate relative sticky top-0 flex min-h-screen flex-col justify-between border-r border-plate-rule max-lg:relative max-lg:min-h-0 max-lg:border-b max-lg:border-r-0">
-      <Guilloche
-        size={420}
-        rings={3}
-        opacity={0.11}
-        className="pointer-events-none absolute -left-40 -top-40 h-[420px] w-[420px]"
-      />
-      <div className="relative">
-        {/* The plate's masthead, struck like a letterhead. */}
-        <div className="border-b border-plate-rule px-5 py-5 max-lg:px-4 max-lg:py-3">
-          <Link href="/" className="block">
-            <div className="document-title text-[19px] text-plate-foreground-strong">GGO Med</div>
-            <div className="column-label mt-1.5">Registro delle decisioni</div>
-          </Link>
-        </div>
-
-        {/* Il Cancello — the one gate. The only oxblood in the margin. */}
-        <div className={`border-b border-plate-rule px-4 py-4 max-lg:py-3 ${isActive("/review") ? "max-lg:hidden" : ""}`}>
-          <Link
-            href="/review"
-            className="group flex items-center gap-3 border border-seal-deep bg-seal px-3 py-3 text-paper transition-colors hover:bg-seal-bright hover:text-plate"
+    <>
+      {social && <SocialGate />}
+      <nav
+        aria-label="Principale"
+        className="sticky top-0 z-40 flex h-[100dvh] flex-col items-center gap-1.5 overflow-y-auto border-r border-line bg-white py-5 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-auto max-lg:h-auto max-lg:flex-row max-lg:gap-1 max-lg:overflow-visible max-lg:border-r-0 max-lg:border-t max-lg:px-1.5 max-lg:pb-[calc(0.25rem+env(safe-area-inset-bottom))] max-lg:pt-1"
+      >
+        <Link href={social ? "/review" : "/"} className="mb-4 text-center text-[17px] font-bold leading-none max-lg:hidden">
+          GGO
+          <br />
+          Med
+        </Link>
+        {places.map((place, i) => (
+          <PlaceLink
+            key={place.href}
+            place={place}
+            active={isActive(place.href)}
+            count={place.count && pending ? pending[place.count] : undefined}
+            hideOnPhone={i >= BAR}
+          />
+        ))}
+        {known && (
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={moreOpen}
+            className={[
+              "mt-auto flex min-h-[4.25rem] w-[92px] flex-none flex-col items-center justify-center gap-1.5 rounded-xl text-[15px] font-medium leading-[1.05] transition-colors max-lg:mt-0 max-lg:w-auto max-lg:min-w-0 max-lg:flex-1 max-lg:gap-1 max-lg:text-[14px]",
+              inMore ? "bg-ink text-white" : behind.some((p) => isActive(p.href)) ? "hover:bg-stone max-lg:bg-ink max-lg:text-white" : "hover:bg-stone"
+            ].join(" ")}
           >
-            <Socket sealed={false} size={26} title="" />
-            <span className="min-w-0 flex-1">
-              <span className="block font-condensed text-[13px] font-bold uppercase tracking-[0.14em]">
-                Il Cancello
-              </span>
-              <span className="mt-0.5 block text-[11px] opacity-90">
-                {pending === null
-                  ? "Le proposte editoriali"
-                  : pending.editorial === 0
-                    ? "Niente aspetta il tuo sigillo"
-                    : `${pending.editorial} ${pending.editorial === 1 ? "proposta" : "proposte"} da sigillare`}
-              </span>
-            </span>
-          </Link>
-        </div>
-
-        <nav className="py-4 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-3 max-lg:overflow-x-auto max-lg:px-2 max-lg:py-2">
-          <div className="max-lg:flex max-lg:items-center max-lg:gap-1">
-            <h2 className="column-label mb-2 px-5 max-lg:mb-0 max-lg:px-3">Le stanze</h2>
-            <div className="max-lg:flex max-lg:items-center">
-              {ROOMS.map((entry) => (
-                <NavRow
-                  key={entry.href}
-                  entry={entry}
-                  active={isActive(entry.href)}
-                  count={entry.href === "/questioni" ? pending?.questions : undefined}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Phone: the registrar's acts ride the horizontal nav so sign-out
-              and settings never disappear with the hidden footer. */}
-          <div className="hidden max-lg:flex max-lg:items-center max-lg:gap-1">
-            <Link href="/settings" className="act-quiet whitespace-nowrap">
-              Settings
-            </Link>
-            <button
-              onClick={() => signOut({ callbackUrl: "/login" })}
-              className="act-quiet whitespace-nowrap"
-              type="button"
-            >
-              Sign out
-            </button>
-          </div>
-
-          {/* The old archive, folded. Eleven mirror pages in retirement: one
-              row until asked for, so the margin stays the rooms' own. */}
-          <div className="mt-5 max-lg:hidden">
-            <button
-              type="button"
-              onClick={toggleArchive}
-              aria-expanded={showArchive}
-              className="column-label flex w-full items-center gap-2 px-5 py-1 text-left hover:text-plate-foreground max-lg:w-auto max-lg:px-3"
-            >
-              <span aria-hidden="true" className="inline-block w-2 text-[10px]">
-                {showArchive ? "−" : "+"}
-              </span>
-              <span>Vecchio archivio</span>
-              <span className="font-normal normal-case tracking-normal text-plate-foreground-soft/70">
-                {ARCHIVE.length} in pensionamento
-              </span>
-            </button>
-            {showArchive && (
-              <div className="mt-1 opacity-80 max-lg:mt-0 max-lg:flex max-lg:items-center">
-                {ARCHIVE.map((entry) => (
-                  <NavRow key={entry.href} entry={entry} active={isActive(entry.href)} />
-                ))}
-              </div>
-            )}
-          </div>
-        </nav>
-      </div>
-
-      {/* The registrar's own line at the foot of the page. */}
-      <div className="relative border-t border-plate-rule px-5 py-4 max-lg:hidden">
-        <button
-          onClick={() => window.location.reload()}
-          className="act-quiet w-full"
-          type="button"
-        >
-          <Icons.IconSync className="h-3.5 w-3.5" />
-          <span>Rileggi le fonti</span>
-        </button>
-        {session?.user && (
-          <div className="mt-4 border-t border-plate-rule pt-4">
-            <div className="mb-3 flex items-baseline justify-between gap-2">
-              <span className="truncate text-[13px] text-plate-foreground">
-                {session.user.name ?? "Registrar"}
-              </span>
-              <span className="column-label">{ROLE_LABELS[session.user.role] ?? "Viewer"}</span>
-            </div>
-            <div className="flex gap-2">
-              <Link href="/settings" className="act-quiet flex-1">
-                Settings
-              </Link>
-              <button
-                onClick={() => signOut({ callbackUrl: "/login" })}
-                className="act-quiet flex-1"
-                type="button"
-              >
-                Sign out
-              </button>
-            </div>
-          </div>
+            <Icon name="more" />
+            Altro
+          </button>
         )}
-      </div>
-    </aside>
+      </nav>
+
+      {moreOpen && (
+        <Sheet title="Altro" onClose={() => setMoreOpen(false)}>
+          <div className="space-y-6">
+            {behind.length > 0 && (
+              <ul className="grid grid-cols-2 gap-x-4 lg:hidden">
+                {behind.map((p) => (
+                  <li key={p.href}><MoreLink href={p.href} label={p.label} active={isActive(p.href)} /></li>
+                ))}
+              </ul>
+            )}
+            {more.map((g) => {
+              const list = (
+                <ul className="grid grid-cols-2 gap-x-4">
+                  {g.links.map((l) => (
+                    <li key={l.href}><MoreLink {...l} active={isActive(l.href)} /></li>
+                  ))}
+                </ul>
+              );
+              return g.label.startsWith("Archivio") ? (
+                <details key={g.label} open={g.links.some((l) => isActive(l.href))}>
+                  <summary className="flex min-h-11 cursor-pointer items-center font-semibold">{g.label}</summary>
+                  {list}
+                </details>
+              ) : (
+                <section key={g.label}>
+                  <h3 className="mb-1 font-semibold">{g.label}</h3>
+                  {list}
+                </section>
+              );
+            })}
+            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
+              <p className="mr-auto min-w-0 truncate text-soft">
+                {session?.user?.name ?? "Senza nome"}, {ROLE_LABELS[session?.user?.role ?? ""] ?? "Lettore"}
+              </p>
+              {!social && <Link href="/settings" className="act-quiet">Impostazioni</Link>}
+              {!social && (
+                <button type="button" className="act-quiet" onClick={() => window.location.reload()}>Rileggi le fonti</button>
+              )}
+              <button type="button" className="act-quiet" onClick={() => signOut({ callbackUrl: "/login" })}>Esci</button>
+            </div>
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
+function MoreLink({ href, label, active }: { href: string; label: string; active: boolean }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={`flex min-h-11 items-center rounded-lg px-2 -mx-2 hover:bg-stone ${active ? "font-bold" : ""}`}
+    >
+      {label}
+    </Link>
   );
 }

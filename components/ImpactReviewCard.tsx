@@ -6,6 +6,14 @@ import { useState } from "react";
  * JJ's impact verdict on one Content Need — the PIF "measuring impact"
  * verification: was the success definition achieved?
  */
+// Values go to Notion as they are; only the words shown are Italian.
+const OUTCOME_LABEL: Record<string, string> = {
+    Achieved: "Raggiunto",
+    "Partially achieved": "Raggiunto in parte",
+    "Not achieved": "Non raggiunto",
+    Pending: "In attesa",
+};
+
 export default function ImpactReviewCard(props: {
     id: string;
     need: string;
@@ -33,42 +41,51 @@ export default function ImpactReviewCard(props: {
 
     if (state === "saved") {
         return (
-            <li className="py-2.5 text-xs text-emerald-600">✓ Verdetto registrato: {props.need} — {outcome}</li>
+            <li className="notice notice-ok my-2" role="status">Verdetto registrato: {props.need}, {OUTCOME_LABEL[outcome] ?? outcome}</li>
         );
     }
 
+    const id = `impact-${props.id}`;
     return (
-        <li className="py-2.5">
-            <div className="text-sm font-medium">{props.need}</div>
-            <div className="text-xs text-muted-foreground mt-0.5">
+        <li className="py-3">
+            <div className="font-medium">{props.need}</div>
+            <div className="mt-0.5 text-soft">
                 Successo definito: {props.successDefinition || "(non definito)"}
-                {props.reviewDate ? ` · review dovuta ${props.reviewDate}` : ""}
+                {props.reviewDate ? ` · verifica dovuta il ${props.reviewDate}` : ""}
             </div>
-            <div className="flex gap-2 mt-2 max-lg:flex-col">
-                <select
-                    value={outcome}
-                    onChange={(e) => setOutcome(e.target.value)}
-                    className="px-3 py-1.5 rounded-lg border border-border-default bg-white text-xs"
-                >
-                    {["Achieved", "Partially achieved", "Not achieved", "Pending"].map((o) => (
-                        <option key={o} value={o}>{o}</option>
-                    ))}
-                </select>
-                <input
-                    value={evidence}
-                    onChange={(e) => setEvidence(e.target.value)}
-                    placeholder="Evidenza — feedback ricevuti, osservazione clinica…"
-                    className="flex-1 px-3 py-1.5 rounded-lg border border-border-default bg-white text-xs"
-                />
+            <div className="mt-3 flex gap-3 max-lg:flex-col lg:items-end">
+                <div>
+                    <label htmlFor={`${id}-outcome`} className="label">Esito</label>
+                    <select
+                        id={`${id}-outcome`}
+                        value={outcome}
+                        onChange={(e) => setOutcome(e.target.value)}
+                        className="field mt-1.5"
+                    >
+                        {["Achieved", "Partially achieved", "Not achieved", "Pending"].map((o) => (
+                            <option key={o} value={o}>{OUTCOME_LABEL[o]}</option>
+                        ))}
+                    </select>
+                </div>
+                <div className="flex-1">
+                    <label htmlFor={`${id}-evidence`} className="label">Evidenza</label>
+                    <input
+                        id={`${id}-evidence`}
+                        value={evidence}
+                        onChange={(e) => setEvidence(e.target.value)}
+                        placeholder="Riscontri ricevuti, osservazione clinica…"
+                        className="field mt-1.5"
+                    />
+                </div>
                 <button
                     onClick={() => void submit()}
                     disabled={state === "saving"}
-                    className="px-4 py-1.5 rounded-lg bg-engraving-ink text-paper text-xs font-semibold disabled:opacity-50"
+                    className="act-primary"
                 >
-                    {state === "saving" ? "…" : "Registra verdetto"}
+                    {state === "saving" ? "…" : "Registra il verdetto"}
                 </button>
             </div>
-            {state === "error" && <div className="text-xs text-red-600 mt-1">Errore — riprova</div>}
+            {state === "error" && <div className="notice mt-2" role="alert">Non registrato. Riprova.</div>}
         </li>
     );
 }

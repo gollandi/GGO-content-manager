@@ -1,22 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Icon } from "../Ui";
 import { proxyUrl } from "./AssetSheet";
 import type { PostPreview as Preview, Problem } from "../../lib/cancello/post-preview";
 
 /**
- * The post as it will go out: its images or video in their order, then its
- * text exactly as published — caption and hashtags together, line breaks
- * kept. No file names, no system names, no internal labels: what the
- * audience will see, and where and when.
+ * The post as it will go out, in two halves that sit side by side: the stage
+ * (its images or video, in order, on a neutral ground so no colour of ours
+ * tints theirs) and the text exactly as published — caption and hashtags
+ * together, line breaks kept. No file names, no system names, no internal
+ * labels: what the audience will see, and where and when.
  */
 
 type Lang = "it" | "en";
 const T = {
-    goesTo: { it: "Esce su", en: "Goes to" },
-    planned: { it: "Previsto per", en: "Planned for" },
-    noDate: { it: "Data non ancora fissata", en: "No date set yet" },
-    elsewhere: { it: "{x}: non si pubblica da qui", en: "{x}: not published from here" },
     slide: { it: "Immagine {n} di {t}", en: "Image {n} of {t}" },
     text: { it: "Il testo, esattamente come esce", en: "The text, exactly as it goes out" },
     noText: { it: "Il testo non c'è ancora.", en: "There is no text yet." },
@@ -26,6 +24,9 @@ const T = {
     save: { it: "Scarica", en: "Download" },
     saveN: { it: "Scarica {n}", en: "Download {n}" },
     zoomClose: { it: "Chiudi", en: "Close" },
+    prev: { it: "Immagine precedente", en: "Previous image" },
+    next: { it: "Immagine successiva", en: "Next image" },
+    zoomOpen: { it: "Ingrandisci", en: "Enlarge" },
     kinds: {
         carousel: { it: "Carosello", en: "Carousel" },
         reel: { it: "Reel", en: "Reel" },
@@ -61,126 +62,146 @@ function fill(s: string, vars: Record<string, string | number>): string {
     return s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ""));
 }
 
-function longDate(iso: string | null, lang: Lang): string | null {
-    if (!iso) return null;
-    const d = new Date(iso.length === 10 ? `${iso}T12:00:00` : iso);
-    if (Number.isNaN(d.getTime())) return null;
-    return d.toLocaleDateString(lang === "en" ? "en-GB" : "it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+/** "Carosello, 4 immagini": what the post is, counted. */
+export function whatItIs(post: Preview, lang: Lang = "it"): string {
+    const kind = post.format ? T.kinds[post.format][lang] : null;
+    const n = post.images.length;
+    if (post.format === "carousel" && n > 0) return `${kind}, ${n} ${n === 1 ? "immagine" : "immagini"}`;
+    return kind ?? "Tipo non indicato";
 }
 
-export default function PostPreview({ post, date, lang }: { post: Preview; date: string | null; lang: Lang }) {
+export function PostStage({ post, lang = "it" }: { post: Preview; lang?: Lang }) {
     const [zoomed, setZoomed] = useState<string | null>(null);
+    const [at, setAt] = useState(0);
+    const strip = useRef<HTMLDivElement>(null);
     useEffect(() => {
         if (!zoomed) return;
         const close = (e: KeyboardEvent) => { if (e.key === "Escape") setZoomed(null); };
         window.addEventListener("keydown", close);
         return () => window.removeEventListener("keydown", close);
     }, [zoomed]);
-    const when = longDate(date, lang);
-    const kind = post.format ? T.kinds[post.format][lang] : null;
-    // Files this server holds. A staged post's live on Sanity's CDN and open there.
-    const downloads = (post.video ? [post.video] : post.images).map((m) => proxyUrl(m.url))
-        .filter((u) => u.startsWith("/api/review-dashboard/")).map((u) => `${u}&download=1`);
-    const portrait = post.format === "story" || post.format === "reel";
+    const many = post.images.length > 1;
+    const go = (by: number) => {
+        const el = strip.current?.children[Math.max(0, Math.min(post.images.length - 1, at + by))] as HTMLElement | undefined;
+        el?.scrollIntoView?.({ behavior: "smooth", inline: "center", block: "nearest" });
+    };
+    const onScroll = () => {
+        const box = strip.current;
+        if (!box) return;
+        const mid = box.scrollLeft + box.clientWidth / 2;
+        let best = 0, gap = Infinity;
+        Array.from(box.children).forEach((c, i) => {
+            const el = c as HTMLElement;
+            const d = Math.abs(el.offsetLeft + el.offsetWidth / 2 - mid);
+            if (d < gap) { gap = d; best = i; }
+        });
+        // At either end the slide in the middle is not the one being read.
+        if (box.scrollLeft <= 2) best = 0;
+        else if (box.scrollLeft + box.clientWidth >= box.scrollWidth - 2) best = post.images.length - 1;
+        setAt(best);
+    };
 
     return (
-        <section aria-label={T.text[lang]} className="flex flex-col gap-4">
-            <p className="text-[13px] leading-relaxed text-paper-foreground">
-                {post.channels.length > 0 && (
-                    <>
-                        {T.goesTo[lang]} <strong>{post.channels.join(" · ")}</strong>
-                        {kind ? <> — {kind}</> : null}
-                        {post.elsewhere.length > 0 && <> ({fill(T.elsewhere[lang], { x: post.elsewhere.join(", ") })})</>}
-                        <br />
-                    </>
-                )}
-                {when ? <>{T.planned[lang]} <strong>{when}</strong></> : T.noDate[lang]}
-            </p>
-
+        <div className="flex h-full min-h-0 w-full flex-col justify-center">
             {post.video ? (
                 <video
                     controls
                     preload="metadata"
                     playsInline
                     src={proxyUrl(post.video.url)}
-                    className="mx-auto block max-h-[70vh] w-full max-w-[420px] bg-plate object-contain"
+                    className="mx-auto block max-h-full min-h-0 max-w-full bg-ink object-contain max-lg:max-h-[60vh]"
                 />
             ) : post.images.length > 0 ? (
                 <div
-                    className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1"
-                    role={post.images.length > 1 ? "region" : undefined}
-                    aria-roledescription={post.images.length > 1 ? "carousel" : undefined}
+                    ref={strip}
+                    onScroll={many ? onScroll : undefined}
+                    className={`flex min-h-0 w-full flex-1 snap-x snap-mandatory items-center gap-6 overflow-x-auto px-10 py-8 max-lg:h-[40vh] max-lg:flex-none max-lg:gap-4 max-lg:px-6 max-lg:pb-2 max-lg:pt-5 ${many ? "" : "justify-center"}`}
+                    role={many ? "region" : undefined}
+                    aria-roledescription={many ? "carousel" : undefined}
+                    aria-label={many ? "Le immagini del post, in ordine" : undefined}
+                    tabIndex={many ? 0 : undefined}
                 >
                     {post.images.map((m, i) => (
-                        <figure key={`${m.url}-${i}`} className={`shrink-0 snap-center ${post.images.length > 1 ? "w-[85%]" : "w-full"}`}>
+                        <button
+                            key={`${m.url}-${i}`}
+                            type="button"
+                            onClick={() => setZoomed(proxyUrl(m.url))}
+                            aria-label={`${T.zoomOpen[lang]}${many ? `, ${fill(T.slide[lang], { n: i + 1, t: post.images.length }).toLowerCase()}` : ""}`}
+                            className="h-full max-w-full shrink-0 cursor-zoom-in snap-center"
+                        >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                                 src={proxyUrl(m.url)}
-                                alt={post.images.length > 1 ? fill(T.slide[lang], { n: i + 1, t: post.images.length }) : ""}
-                                loading="lazy"
-                                onClick={() => setZoomed(proxyUrl(m.url))}
-                                className={`mx-auto block w-full cursor-zoom-in object-contain ${portrait ? "max-h-[70vh] max-w-[420px]" : "max-h-[60vh]"}`}
+                                alt={many ? fill(T.slide[lang], { n: i + 1, t: post.images.length }) : "L'immagine del post"}
+                                loading={i < 2 ? "eager" : "lazy"}
+                                className="block h-full w-auto max-w-full object-contain shadow-[0_14px_40px_rgb(0_0_0/0.18)]"
                             />
-                            {post.images.length > 1 && (
-                                <figcaption className="mt-1 text-center font-condensed text-[10px] uppercase tracking-[0.12em] text-paper-foreground-soft">
-                                    {i + 1} / {post.images.length}
-                                </figcaption>
-                            )}
-                        </figure>
+                        </button>
                     ))}
                 </div>
             ) : (
-                <p className="border border-dashed border-paper-edge px-4 py-6 text-center text-[13px] text-paper-foreground-soft">
-                    {T.noMedia[lang]}
-                </p>
+                <p className="px-6 py-16 text-center text-soft">{T.noMedia[lang]}</p>
             )}
-
-            {downloads.length > 0 && (
-                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
-                    {downloads.map((href, i) => (
-                        <a key={href} className="underline" href={href} download>
-                            {downloads.length > 1 ? fill(T.saveN[lang], { n: i + 1 }) : T.save[lang]}
-                        </a>
-                    ))}
-                </p>
-            )}
-
-            <div>
-                <p className="column-label column-label-paper mb-1.5">{T.text[lang]}</p>
-                {post.text ? (
-                    <div className="whitespace-pre-wrap break-words border border-paper-edge bg-paper-shade px-4 py-3 text-[14px] leading-relaxed text-paper-foreground">
-                        {post.text}
-                    </div>
-                ) : (
-                    <p className="text-[13px] text-paper-foreground-soft">{T.noText[lang]}</p>
-                )}
-            </div>
-
-            {post.storyLink && (
-                <p className="text-[13px] text-paper-foreground">
-                    {T.link[lang]}: <a href={post.storyLink} target="_blank" rel="noreferrer" className="underline">{post.storyLink}</a>
-                </p>
-            )}
-
-            {post.problems.length > 0 && (
-                <div className="border border-seal px-3 py-2 text-[13px] text-seal" role="note">
-                    <p className="column-label mb-1" style={{ color: "var(--seal)" }}>{T.stops[lang]}</p>
-                    <ul className="list-disc pl-5">
-                        {post.problems.map((p) => <li key={JSON.stringify(p)}>{problemText(p, lang)}</li>)}
-                    </ul>
+            {many && (
+                <div className="flex flex-none items-center justify-center gap-2 pb-4 max-lg:pb-1">
+                    <button type="button" className="flex size-11 items-center justify-center rounded-full hover:bg-white disabled:opacity-40" aria-label={T.prev[lang]} disabled={at === 0} onClick={() => go(-1)}>
+                        <Icon name="arrow" className="rotate-180" />
+                    </button>
+                    <span className="tabular min-w-16 text-center font-semibold" aria-live="polite">{fill(T.slide[lang], { n: at + 1, t: post.images.length })}</span>
+                    <button type="button" className="flex size-11 items-center justify-center rounded-full hover:bg-white disabled:opacity-40" aria-label={T.next[lang]} disabled={at === post.images.length - 1} onClick={() => go(1)}>
+                        <Icon name="arrow" />
+                    </button>
                 </div>
             )}
-
             {zoomed && (
                 <button
                     type="button"
+                    autoFocus
                     aria-label={T.zoomClose[lang]}
-                    className="fixed inset-0 z-[70] flex cursor-zoom-out items-center justify-center bg-plate-deep/95 p-4"
+                    className="fixed inset-0 z-[70] flex cursor-zoom-out items-center justify-center bg-[#1c1c1c] p-4"
                     onClick={() => setZoomed(null)}
                 >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={zoomed} alt="" className="max-h-full max-w-full object-contain" />
                 </button>
+            )}
+        </div>
+    );
+}
+
+export function PostText({ post, lang = "it" }: { post: Preview; lang?: Lang }) {
+    // Files this server holds. A staged post's live on Sanity's CDN and open there.
+    const downloads = (post.video ? [post.video] : post.images).map((m) => proxyUrl(m.url))
+        .filter((u) => u.startsWith("/api/review-dashboard/")).map((u) => `${u}&download=1`);
+
+    return (
+        <section aria-label={T.text[lang]} className="space-y-4">
+            {post.problems.length > 0 && (
+                <div className="notice" role="note">
+                    <p className="font-bold">{T.stops[lang]}</p>
+                    <ul className="mt-1 list-disc pl-5">
+                        {post.problems.map((p) => <li key={JSON.stringify(p)}>{problemText(p, lang)}</li>)}
+                    </ul>
+                </div>
+            )}
+            {post.text ? (
+                <div className="max-w-[65ch] whitespace-pre-wrap break-words">{post.text}</div>
+            ) : (
+                <p className="text-soft">{T.noText[lang]}</p>
+            )}
+            {post.storyLink && (
+                <p className="break-words">
+                    {T.link[lang]}: <a href={post.storyLink} target="_blank" rel="noreferrer" className="underline">{post.storyLink}</a>
+                </p>
+            )}
+            {downloads.length > 0 && (
+                <p className="flex flex-wrap gap-x-4">
+                    {downloads.map((href, i) => (
+                        <a key={href} className="inline-flex min-h-8 items-center underline" href={href} download>
+                            {downloads.length > 1 ? fill(T.saveN[lang], { n: i + 1 }) : T.save[lang]}
+                        </a>
+                    ))}
+                </p>
             )}
         </section>
     );

@@ -48,7 +48,7 @@
   right: -6px;
   background: var(--accent-red);
   color: #fff;
-  font-size: 10px;
+  font-size: 14px;
   font-weight: 700;
   width: 18px;
   height: 18px;
@@ -117,12 +117,11 @@
   font-size: 22px;
   font-weight: 800;
   color: var(--text);
-  letter-spacing: -0.02em;
   line-height: 1.2;
 }
 
 .statLabel {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-muted);
   margin-top: 2px;
@@ -337,7 +336,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--text-subtle);
 }
@@ -356,7 +355,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--green-dark);
   background: var(--green-soft);
@@ -368,7 +367,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--red-dark);
   background: var(--red-soft);
@@ -381,7 +380,7 @@
   background: var(--glass-bg);
   color: var(--primary);
   font-weight: 600;
-  font-size: 12px;
+  font-size: 14px;
   padding: 6px 14px;
   border-radius: 8px;
   cursor: pointer;

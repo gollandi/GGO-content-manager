@@ -36,7 +36,7 @@
   right: -6px;
   background: var(--danger);
   color: var(--paper);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
   min-width: 20px;
   height: 20px;
@@ -177,10 +177,8 @@
 .status-info {
   border-radius: 0;
   padding: 6px 14px;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .status-danger {
@@ -208,7 +206,7 @@
 }
 
 .tag {
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
   padding: 4px 10px;
   border-radius: 0;
@@ -218,7 +216,7 @@
 }
 
 .time {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-subtle);
   margin-left: auto;
@@ -258,10 +256,8 @@
   border-radius: 0;
   background: var(--red-soft);
   color: var(--red-dark);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .panelSection h4 {
@@ -269,8 +265,6 @@
   font-size: 14px;
   font-weight: 800;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .panelSection p {
@@ -292,7 +286,7 @@
   border: 1px solid var(--orange-light);
   border-radius: 0;
   padding: 6px 14px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -320,7 +314,7 @@
 }
 
 .linkedMeta {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-subtle);
 }
@@ -330,7 +324,7 @@
   background: var(--blue-soft);
   color: var(--primary);
   font-weight: 800;
-  font-size: 12px;
+  font-size: 14px;
   padding: 8px 16px;
   border-radius: 0;
   cursor: pointer;

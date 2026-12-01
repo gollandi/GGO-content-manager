@@ -170,7 +170,7 @@ export default function MarkdownBlock({ content, className }: MarkdownBlockProps
                     return <blockquote key={index} className="border-l border-ggo-teal/50 pl-3 text-muted-foreground">{inlineMarkdown(block.text)}</blockquote>;
                 }
                 if (block.type === "code") {
-                    return <pre key={index} className="overflow-x-auto bg-plate p-3 text-xs text-plate-foreground"><code>{block.text}</code></pre>;
+                    return <pre key={index} className="overflow-x-auto bg-stone p-3 text-[14px] text-plate-foreground"><code>{block.text}</code></pre>;
                 }
                 return <p key={index}>{inlineMarkdown(block.text)}</p>;
             })}

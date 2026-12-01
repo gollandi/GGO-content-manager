@@ -6,10 +6,9 @@ import { usePreparedBrief } from "../lib/briefing/use-prepared-brief";
 import { dayFallback, runNeedsAttention } from "../lib/briefing/fallback";
 import type { Narrative } from "../lib/briefing/policy";
 import { NarrativeAccount } from "./NarrativeAccount";
-import StatusBadge from "./StatusBadge";
 
 /**
- * IL GIORNALE DI BORDO — what every run (cron or headless) did, day by day,
+ * The ship's log — what every run (cron or headless) did, day by day,
  * told in plain Italian. Each day opens with the chronicler's account
  * (written by Claude from the Agents Activity Log) and unfolds into the
  * individual runs when JJ wants the detail.
@@ -166,20 +165,19 @@ export default function WeeklyCronReport() {
   }
 
   return (
-    <section className="relative border-t border-plate-rule px-10 py-9 max-sm:px-4" aria-labelledby="weekly-cron-title">
+    <section className="border-t border-line px-10 py-9 max-sm:px-5" aria-labelledby="weekly-cron-title">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="column-label">Giornale di bordo · ultimi 7 giorni</p>
-          <h2 id="weekly-cron-title" className="document-title mt-2 text-[28px] text-plate-foreground-strong max-sm:text-[23px]">
+          <h2 id="weekly-cron-title" className="document-title text-[1.75rem]">
             Cosa ha fatto la casa, giorno per giorno
           </h2>
-          <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-plate-foreground-soft">
-            Ogni giornata si apre con il resoconto in chiaro; le singole run si aprono solo quando serve il dettaglio.
+          <p className="mt-2 max-w-2xl leading-relaxed text-soft">
+            Ultimi 7 giorni. Ogni giornata si apre con il resoconto in chiaro; le singole run si aprono solo quando serve il dettaglio.
           </p>
         </div>
         <div className="flex items-center gap-3">
           {data?.generatedAt && (
-            <span className="text-xs text-plate-foreground-soft">
+            <span className="text-soft">
               Letto alle {formatTime(data.generatedAt)}
             </span>
           )}
@@ -189,23 +187,23 @@ export default function WeeklyCronReport() {
         </div>
       </div>
 
-      {error && <p className="mt-5 border border-seal px-4 py-3 text-sm text-seal-bright">{error}</p>}
+      {error && <p className="notice mt-5" role="alert">{error}</p>}
 
-      <div className="mt-6 grid grid-cols-4 gap-px border border-plate-rule bg-plate-rule max-lg:grid-cols-2">
+      <dl className="mt-6 grid grid-cols-4 gap-3 max-lg:grid-cols-2">
         {[
           { label: "Run eseguite", value: totals.total },
           { label: "Concluse bene", value: totals.ok },
           { label: "Da controllare", value: totals.attention },
           { label: "Record aggiornati", value: totals.rowsWritten },
         ].map((item) => (
-          <div key={item.label} className="bg-plate-raised px-4 py-4">
-            <div className="font-serif text-[28px] font-bold text-plate-foreground-strong">{loading ? "-" : item.value}</div>
-            <div className="column-label mt-1">{item.label}</div>
+          <div key={item.label} className="field-stone px-4 py-4">
+            <dd className="order-2 text-[1.75rem] font-bold">{loading ? "-" : item.value}</dd>
+            <dt className="text-soft">{item.label}</dt>
           </div>
         ))}
-      </div>
+      </dl>
 
-      <div className="mt-5 flex flex-wrap items-center gap-2" aria-label="Filtra le run per esito">
+      <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="Filtra le run per esito">
         {([
           ["all", "Tutte le run"],
           ["attention", "Solo da controllare"],
@@ -215,7 +213,7 @@ export default function WeeklyCronReport() {
             type="button"
             aria-pressed={filter === value}
             onClick={() => setFilter(value)}
-            className={`border px-3 py-2 text-xs font-semibold ${filter === value ? "border-engraving bg-engraving-wash text-plate-foreground-strong" : "border-plate-rule text-plate-foreground-soft hover:border-plate-foreground-soft"}`}
+            className={filter === value ? "act-primary" : "act-outline"}
           >
             {label}
           </button>
@@ -223,10 +221,10 @@ export default function WeeklyCronReport() {
       </div>
 
       {loading && days.length === 0 && (
-        <p className="mt-6 text-sm text-plate-foreground-soft">Sfoglio il giornale di bordo…</p>
+        <p className="mt-6 text-soft">Sfoglio il giornale di bordo…</p>
       )}
 
-      <div className="mt-5 space-y-5">
+      <div className="mt-5 space-y-8">
         {days.map((day) => {
           const visibleRuns = day.runs.filter((entry) =>
             filter === "attention" ? runNeedsAttention(entry) : true
@@ -234,25 +232,25 @@ export default function WeeklyCronReport() {
           if (filter === "attention" && visibleRuns.length === 0) return null;
           const opened = openDays.has(day.date);
           return (
-            <article key={day.date} className="border border-plate-rule">
-              <header className="flex flex-wrap items-baseline justify-between gap-3 border-b border-plate-rule bg-plate-raised px-4 py-3">
-                <h3 className="text-sm font-bold uppercase tracking-[0.08em] text-plate-foreground-strong">
+            <article key={day.date} className="border-t border-line pt-5">
+              <header className="flex flex-wrap items-baseline justify-between gap-3">
+                <h3 className="text-[1.25rem] font-bold">
                   {longDay(day.date)}
                 </h3>
-                <p className="text-xs text-plate-foreground-soft">
+                <p className="text-soft">
                   {day.counts.total} run · {day.counts.ok} concluse bene
                   {day.counts.attention > 0 && (
-                    <span className="text-seal-bright"> · {day.counts.attention} da controllare</span>
+                    <span className="font-semibold text-alarm"> · {day.counts.attention} da controllare</span>
                   )}
                 </p>
               </header>
 
-              <div className="px-4 py-4">
+              <div className="mt-3">
                 <NarrativeAccount narrative={day.narrative ?? { paragraphs: dayFallback(day.runs), status: "basic", generatedAt: null }} />
 
                 <button
                   type="button"
-                  className="mt-3 text-xs font-semibold text-engraving-bright hover:underline"
+                  className="act-text mt-2"
                   aria-expanded={opened}
                   onClick={() => toggleDay(day.date)}
                 >
@@ -260,53 +258,56 @@ export default function WeeklyCronReport() {
                 </button>
 
                 {opened && (
-                  <div className="mt-3 divide-y divide-plate-rule border-t border-plate-rule">
+                  <div className="mt-3 divide-y divide-line border-t border-line">
                     {visibleRuns.map((entry) => {
                       const expanded = expandedId === entry.id;
                       const detail = entry.errorMessage || entry.summary;
+                      const tone = statusTone(entry.status);
                       return (
                         <div key={entry.id} className="py-3">
                           <button
                             type="button"
-                            className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-4 text-left max-sm:grid-cols-1"
+                            className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] gap-4 text-left max-sm:grid-cols-1"
                             aria-expanded={expanded}
                             aria-controls={`cron-detail-${entry.id}`}
                             onClick={() => setExpandedId(expanded ? null : entry.id)}
                           >
                             <div className="min-w-0">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <h4 className="text-sm font-semibold text-plate-foreground-strong">
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <h4 className="font-semibold">
                                   {readableJob(entry.job, entry.run)}
                                 </h4>
-                                <StatusBadge tone={statusTone(entry.status)} label={readableStatus(entry.status)} />
+                                <span className={`font-semibold ${tone === "danger" || tone === "warning" ? "text-alarm" : tone === "success" ? "text-leaf" : "text-soft"}`}>
+                                  {readableStatus(entry.status)}
+                                </span>
                               </div>
-                              <p className="mt-1 max-w-3xl text-sm leading-relaxed text-plate-foreground-soft">
+                              <p className="mt-1 max-w-3xl leading-relaxed text-soft">
                                 {describeCronRun(entry)}
                               </p>
                             </div>
-                            <div className="flex items-start gap-3 text-right text-xs text-plate-foreground-soft max-sm:text-left">
+                            <div className="flex items-start gap-3 text-right text-soft max-sm:text-left">
                               <span>{formatTime(entry.startedAt)}</span>
-                              <span className="text-engraving-bright">{expanded ? "Chiudi" : "Apri"}</span>
+                              <span className="font-semibold text-ink underline">{expanded ? "Chiudi" : "Apri"}</span>
                             </div>
                           </button>
 
                           {expanded && (
-                            <div id={`cron-detail-${entry.id}`} className="mt-3 grid grid-cols-4 gap-px border border-plate-rule bg-plate-rule max-lg:grid-cols-2">
+                            <div id={`cron-detail-${entry.id}`} className="field-stone mt-3 grid grid-cols-4 gap-4 p-4 max-lg:grid-cols-2">
                               {[
                                 ["Durata", formatDuration(entry.durationMs)],
                                 ["Avviato da", entry.triggeredBy || "Non registrato"],
                                 ["Record scritti", String(entry.rowsWritten ?? 0)],
                                 ["Errori", String(entry.errors ?? 0)],
                               ].map(([label, value]) => (
-                                <div key={label} className="bg-plate-raised px-3 py-3">
-                                  <div className="column-label">{label}</div>
-                                  <div className="mt-1 text-sm text-plate-foreground-strong">{value}</div>
+                                <div key={label}>
+                                  <div className="text-soft">{label}</div>
+                                  <div className="mt-1">{value}</div>
                                 </div>
                               ))}
-                              <div className="col-span-full border-t border-plate-rule bg-plate-raised px-3 py-3">
-                                <div className="column-label">Dettaglio registrato</div>
-                                <p className="mt-1 break-words text-xs">Operazione originale: {entry.job || entry.run || "Non indicata"}</p>
-                                <p className="mt-1 break-words text-xs leading-relaxed text-plate-foreground-soft">
+                              <div className="col-span-full border-t border-line pt-3">
+                                <div className="text-soft">Dettaglio registrato</div>
+                                <p className="mt-1 break-words">Operazione originale: {entry.job || entry.run || "Non indicata"}</p>
+                                <p className="mt-1 break-words leading-relaxed text-soft">
                                   {detail || "Nessun dettaglio tecnico disponibile."}
                                 </p>
                               </div>
@@ -323,16 +324,16 @@ export default function WeeklyCronReport() {
         })}
 
         {!loading && days.length === 0 && !error && (
-          <p className="py-8 text-center text-sm text-plate-foreground-soft">
+          <p className="py-8 text-center text-soft">
             Nessuna run registrata negli ultimi sette giorni.
           </p>
         )}
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-plate-rule pt-4">
-        <p className="text-xs text-plate-foreground-soft">I record restano di proprietà di Ernesto e Notion; qui vengono letti e raccontati.</p>
-        <Link href="/casa-di-ernesto" className="text-xs font-semibold text-engraving-bright hover:underline">
-          Apri la Casa di Ernesto
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+        <p className="text-soft">I record restano di proprietà di Ernesto e Notion; qui vengono letti e raccontati.</p>
+        <Link href="/casa-di-ernesto" className="act-text">
+          Apri La Casa di Ernesto
         </Link>
       </div>
     </section>

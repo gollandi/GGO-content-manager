@@ -12,7 +12,7 @@ The GGOMed Operator Cockpit ("the Shell"): one Next.js application from which JJ
 - **Auth:** next-auth v5 (Google + credentials; middleware-gated, `trustHost` enabled for the resident localhost service)
 - **Data:** Sanity (two projects, live GROQ) + Notion (editorial workflow state) — see Data Ownership
 - **Tests:** Vitest (`npm run test`)
-- **Fonts:** Bodoni Moda, Archivo Narrow, Archivo (see DESIGN.md — Il Registro world)
+- **Fonts:** Familjen Grotesk (see DESIGN.md — Olivetti)
 
 ## Data Ownership (truth-per-data-class)
 
@@ -30,7 +30,7 @@ Named GROQ views are exposed twice: as a library (`lib/views`) and over HTTP (`/
 - Generative skills write **drafts only** to `gxyjgvr0`; `m05ykm6e` is never written.
 - The three publish gates (site publish, social approval, newsletter send) are JJ-only.
 - Ambrogio's Notion DBs have **no write path** in this app (asserted by `__tests__/ambrogio-no-write`).
-- Oxblood (`--seal`) in the UI is reserved for the act of sealing and for what awaits JJ.
+- Red (`--publish`) in the UI is reserved for what reaches the public, and every publishing act takes a second, confirmed step.
 - Every Anthropic client is built with `guardedAnthropic(origin)` from `lib/llm/guard.ts` (never `new Anthropic`). Il Guardiano keeps a persisted ledger and refuses calls past the daily budget (`COCKPIT_LLM_DAILY_USD`), a per-origin burst (`COCKPIT_LLM_BURST_CALLS` in 10 min), an identical body repeated (`COCKPIT_LLM_REPEAT_LIMIT` in 24 h) or the kill switch (`COCKPIT_LLM_KILL_SWITCH=1`). Refusals are flagged and visible at `/api/llm/guard`; blocks lift only through that route (admin POST).
 
 ## Key Directories
@@ -89,7 +89,7 @@ The worker never publishes — review stays JJ's, through Il Cancello.
 
 ## Design System
 
-Il Registro (seed key 9055bf41) — security engraving, seals, the register of signed decisions, with the house layer (per-room crests and inks). Everything is recorded in `DESIGN.md` + `.impeccable/design.json`; the direction contract is an HTML comment in `app/layout.tsx`. Room primitives live in `components/Registro.tsx`. Never reintroduce: rounded corners (except seals/sockets), drop shadows, gradients (except sealed wax), pill badges.
+Olivetti (chosen by JJ on 1 December 2026; it replaced Il Registro). Everything is recorded in `DESIGN.md` + `.impeccable/design.json`; the direction contract is an HTML comment in `app/layout.tsx`. Shared pieces live in `components/Ui.tsx` (icons, `Sheet`, `PageHead`, `useArmed`); the gate's in `components/cancello/`. `components/Registro.tsx` is kept only for rooms not yet redrawn. Never reintroduce: red for anything but publishing, small labels above headings, letter-spaced capitals, text under 14 px, a coloured ground behind a post.
 
 ## Commands
 

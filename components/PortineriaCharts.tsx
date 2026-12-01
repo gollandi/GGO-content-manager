@@ -4,6 +4,7 @@ import {
     Bar,
     BarChart,
     CartesianGrid,
+    Legend,
     Line,
     LineChart,
     ResponsiveContainer,
@@ -12,6 +13,7 @@ import {
     YAxis,
 } from "recharts";
 
+// Series differ by line style as well as colour: ink solid, green dashed.
 // Loaded via next/dynamic from the portineria page so recharts (and its D3
 // dependencies) stay out of the route's critical-path bundle.
 
@@ -32,23 +34,25 @@ export default function PortineriaCharts({
             <div className={chartBoxClassName}>
                 <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                     <LineChart data={weeklyTrend}>
-                        <CartesianGrid stroke="var(--paper-edge)" strokeDasharray="3 3" />
-                        <XAxis dataKey="week" tick={{ fontSize: 11 }} />
-                        <YAxis tick={{ fontSize: 11 }} />
+                        <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" />
+                        <XAxis dataKey="week" tick={{ fontSize: 14 }} />
+                        <YAxis tick={{ fontSize: 14 }} />
                         <Tooltip />
+                        <Legend wrapperStyle={{ fontSize: 14 }} />
                         <Line
                             type="monotone"
                             dataKey="clicks"
-                            stroke="var(--seal)"
+                            stroke="var(--ink)"
                             strokeWidth={2}
-                            name="Clicks"
+                            name="Clic"
                         />
                         <Line
                             type="monotone"
                             dataKey="sessions"
-                            stroke="var(--engraving)"
+                            stroke="var(--leaf)"
                             strokeWidth={2}
-                            name="Sessions"
+                            strokeDasharray="6 4"
+                            name="Sessioni"
                         />
                     </LineChart>
                 </ResponsiveContainer>
@@ -56,12 +60,13 @@ export default function PortineriaCharts({
             <div className={chartBoxClassName}>
                 <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
                     <BarChart data={channelMix}>
-                        <CartesianGrid stroke="var(--paper-edge)" strokeDasharray="3 3" />
-                        <XAxis dataKey="channel" tick={{ fontSize: 11 }} />
-                        <YAxis tick={{ fontSize: 11 }} />
+                        <CartesianGrid stroke="var(--line)" strokeDasharray="3 3" />
+                        <XAxis dataKey="channel" tick={{ fontSize: 14 }} />
+                        <YAxis tick={{ fontSize: 14 }} />
                         <Tooltip />
-                        <Bar dataKey="clicks" fill="var(--seal)" name="Clicks" />
-                        <Bar dataKey="sessions" fill="var(--engraving)" name="Sessions" />
+                        <Legend wrapperStyle={{ fontSize: 14 }} />
+                        <Bar dataKey="clicks" fill="var(--ink)" name="Clic" />
+                        <Bar dataKey="sessions" fill="var(--leaf)" name="Sessioni" />
                     </BarChart>
                 </ResponsiveContainer>
             </div>

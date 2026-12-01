@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Document, RegisterHeading, RoomCrest } from "../../components/Registro";
+import { Icon, PageHead } from "../../components/Ui";
 import { useSession } from "next-auth/react";
 
 /**
@@ -20,10 +20,10 @@ const CHUNK_BYTES = 5 * 1024 * 1024;
 const CHUNK_RETRIES = 4;
 
 const KINDS = [
-    { id: "dual-roll", label: "Dual roll (Titti)" },
-    { id: "talking-head", label: "Talking head (Greta)" },
-    { id: "b-roll", label: "B-roll" },
-    { id: "voce", label: "Voce / audio" },
+    { id: "dual-roll", label: "Due riprese insieme (Titti)" },
+    { id: "talking-head", label: "Parlato in camera (Greta)" },
+    { id: "b-roll", label: "Immagini di contorno" },
+    { id: "voce", label: "Voce o audio" },
     { id: "altro", label: "Altro" },
 ] as const;
 
@@ -94,17 +94,17 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function WorkerLine({ job }: { job: Job | undefined }) {
     if (!job) {
         return (
-            <div className="column-label mt-1 text-plate-foreground-soft">
-                in attesa del worker
+            <div className="mt-0.5 text-soft">
+                in attesa del server
             </div>
         );
     }
     if (job.status === "running") {
-        return <div className="column-label mt-1 text-plate-foreground-soft">in lavorazione</div>;
+        return <div className="mt-0.5 text-soft">in lavorazione</div>;
     }
     if (job.status === "failed") {
         return (
-            <div className="column-label mt-1 text-seal-deep" title={job.error}>
+            <div className="mt-0.5 font-semibold text-alarm" title={job.error}>
                 lavorazione fallita
             </div>
         );
@@ -112,9 +112,9 @@ function WorkerLine({ job }: { job: Job | undefined }) {
 
     const made = job.outputs.map((o) => OUTPUT_LABELS[o.role] ?? o.role).join(", ");
     return (
-        <div className="column-label mt-1 text-plate-foreground-soft">
-            lavorato{made ? ` · ${made}` : ""}
-            {job.notes?.length ? ` · ${job.notes.join(" · ")}` : ""}
+        <div className="mt-0.5 text-soft">
+            lavorato{made ? `: ${made}` : ""}
+            {job.notes?.length ? `, ${job.notes.join(", ")}` : ""}
         </div>
     );
 }
@@ -285,202 +285,98 @@ export default function CaricoPage() {
     const busy = phase === "uploading" || phase === "assembling";
 
     return (
-        <>
-            <div className="mx-auto w-full max-w-3xl px-6 py-8 max-sm:px-4 max-sm:py-6">
-                <header className="mb-7 border-b border-plate-rule pb-4">
-                    <p className="column-label flex items-center gap-2">
-                        <RoomCrest room="ernesto" size={16} inked />
-                        Il Carico
-                    </p>
-                    <h1 className="document-title mt-1.5 text-[30px] text-plate-foreground-strong max-sm:text-[24px]">
-                        {tr("Il Carico", "Carica media")}
-                    </h1>
-                    <p className="mt-2 max-w-xl text-sm leading-relaxed text-plate-foreground-soft">
-                        {tr("Deposita il girato dal telefono direttamente sul server. Il file arriva a pezzi — se la linea cade riprende da dove si era fermata — e resta in inbox finché Ernesto e le ragazze lo lavorano. Qui non si pubblica nulla.",
-                            "Manda video o audio dal telefono direttamente al server. Il file sale a pezzi — se il segnale cade riprende da dove si era fermato — e aspetta nell'inbox finché il team non lo lavora. Da qui non si pubblica niente.")}
-                    </p>
-                </header>
-
-                <section className="mb-9">
-                    <RegisterHeading label={tr("Nuovo deposito", "Nuovo caricamento")} />
-
-                    <Document className="p-5 max-sm:p-4">
-                        <label className="column-label mb-2 block text-paper-foreground-soft">
-                            {tr("Il file", "Il file")}
+        <div className="pb-12">
+            <PageHead
+                title={tr("Il Carico", "Carica media")}
+                lead={tr("Il girato, dal telefono al server. Se la linea cade riprende da dove era. Da qui non si pubblica niente.",
+                    "Il girato da montare, dal telefono al server. Se la linea cade riprende da dove era. Un post già finito va invece in «Proponi». Da qui non si pubblica niente.")}
+            />
+            <section className="field-rose px-10 py-9 max-sm:px-5 max-sm:py-7" aria-label={tr("Nuovo deposito", "Nuovo caricamento")}>
+                <div className="max-w-3xl space-y-6">
+                    <div>
+                        <label className="choice">
+                            <Icon name="plus" /> {file ? "Cambia file" : "Scegli un video o un audio"}
+                            <input
+                                ref={fileInput}
+                                type="file"
+                                accept="video/*,audio/*"
+                                disabled={busy}
+                                onChange={(e) => {
+                                    setFile(e.target.files?.[0] ?? null);
+                                    uploadId.current = null;
+                                    setSent(0);
+                                    setPhase("idle");
+                                    setError(null);
+                                }}
+                            />
                         </label>
-                        <input
-                            ref={fileInput}
-                            type="file"
-                            accept="video/*,audio/*"
-                            disabled={busy}
-                            onChange={(e) => {
-                                setFile(e.target.files?.[0] ?? null);
-                                uploadId.current = null;
-                                setSent(0);
-                                setPhase("idle");
-                                setError(null);
-                            }}
-                            className="w-full border border-paper-edge bg-paper-shade px-3 py-3 text-sm file:mr-3 file:border-0 file:bg-transparent file:text-sm file:text-plate-foreground disabled:opacity-50"
-                        />
-                        {file && (
-                            <p className="mt-1.5 text-xs text-paper-foreground-soft">
-                                {file.name} · {formatBytes(file.size)}
+                        {file && <p className="mt-2 break-words">{file.name}, {formatBytes(file.size)}</p>}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-5 max-sm:grid-cols-1">
+                        <label className="label">Che materiale è
+                            <select value={kind} onChange={(e) => setKind(e.target.value)} disabled={busy} className="field mt-1.5 font-normal">
+                                {KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+                            </select>
+                        </label>
+                        <label className="label">{tr("Nota per chi lo lavora", "Nota per chi lo monta")}
+                            <input value={note} onChange={(e) => setNote(e.target.value)} disabled={busy} placeholder="Seconda ripresa, taglia i primi 4 secondi" className="field mt-1.5 font-normal" />
+                        </label>
+                    </div>
+
+                    {(busy || phase === "paused") && (
+                        <div>
+                            <p className="mb-1.5 flex flex-wrap justify-between gap-x-4 font-semibold">
+                                <span>{phase === "assembling" ? "Ricompongo il file sul server" : phase === "paused" ? "In pausa" : "Sto caricando"}</span>
+                                <span className="tabular">{formatBytes(sent)} di {file ? formatBytes(file.size) : "?"}, {pct}%</span>
                             </p>
-                        )}
-
-                        <div className="mt-4 grid grid-cols-2 gap-3 max-sm:grid-cols-1">
-                            <div>
-                                <label className="column-label mb-2 block text-paper-foreground-soft">
-                                    {tr("Che materiale è", "Che materiale è")}
-                                </label>
-                                <select
-                                    value={kind}
-                                    onChange={(e) => setKind(e.target.value)}
-                                    disabled={busy}
-                                    className="w-full border border-paper-edge bg-paper-shade px-3 py-2.5 text-sm disabled:opacity-50"
-                                >
-                                    {KINDS.map((k) => (
-                                        <option key={k.id} value={k.id}>
-                                            {k.label}
-                                        </option>
-                                    ))}
-                                </select>
+                            <div className="h-3 w-full overflow-hidden rounded-full bg-white" role="progressbar" aria-label="Caricamento" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+                                <div className="h-full bg-ink transition-[width] duration-200" style={{ width: `${pct}%` }} />
                             </div>
-                            <div>
-                                <label className="column-label mb-2 block text-paper-foreground-soft">
-                                    {tr("Nota per chi lo lavora", "Nota per chi lo monta")}
-                                </label>
-                                <input
-                                    value={note}
-                                    onChange={(e) => setNote(e.target.value)}
-                                    disabled={busy}
-                                    placeholder='Es. "seconda take, taglia i primi 4s"'
-                                    className="w-full border border-paper-edge bg-paper-shade px-3 py-2.5 text-sm disabled:opacity-50"
-                                />
-                            </div>
-                        </div>
-
-                        {(busy || phase === "paused") && (
-                            <div className="mt-5">
-                                <div className="mb-1.5 flex items-baseline justify-between">
-                                    <span className="column-label text-paper-foreground-soft">
-                                        {phase === "assembling"
-                                            ? "Ricomposizione sul server"
-                                            : phase === "paused"
-                                              ? "In pausa"
-                                              : "In salita"}
-                                    </span>
-                                    <span className="serial text-xs">
-                                        {formatBytes(sent)} / {file ? formatBytes(file.size) : "—"} ·{" "}
-                                        {pct}%
-                                    </span>
-                                </div>
-                                <div
-                                    className="h-1.5 w-full border border-paper-edge bg-paper-shade"
-                                    role="progressbar"
-                                    aria-valuenow={pct}
-                                    aria-valuemin={0}
-                                    aria-valuemax={100}
-                                >
-                                    <div
-                                        className="h-full bg-plate-foreground transition-[width] duration-200"
-                                        style={{ width: `${pct}%` }}
-                                    />
-                                </div>
-                            </div>
-                        )}
-
-                        {phase === "done" && (
-                            <p className="mt-4 border-l-2 border-engraving-bright pl-3 text-sm text-paper-foreground">
-                                {tr("Depositato. È in inbox sul server — il worker lo prende da lì.", "Caricato. È nell'inbox del server; il worker lo prende da lì.")}
-                            </p>
-                        )}
-                        {error && (
-                            <p className="mt-4 border-l-2 border-seal pl-3 text-sm text-paper-foreground">
-                                {error}
-                                {uploadId.current && tr(" — i pezzi già saliti restano, puoi riprendere.", " — i pezzi già inviati restano; puoi riprendere.")}
-                            </p>
-                        )}
-
-                        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-paper-edge pt-4">
-                            {phase === "done" ? (
-                                <button onClick={reset} className="act-void" style={{ color: "var(--paper-fg)", borderColor: "var(--paper-edge)" }} type="button">
-                                    {tr("Deposita un altro", "Carica un altro")}
-                                </button>
-                            ) : (
-                                <button
-                                    onClick={() => void start(phase === "paused" || phase === "error")}
-                                    disabled={!file || busy}
-                                    className="act-void"
-                                    style={{ color: "var(--paper-fg)", borderColor: "var(--paper-edge)" }}
-                                    type="button"
-                                >
-                                    {phase === "uploading"
-                                        ? tr("In salita…", "Caricamento…")
-                                        : phase === "assembling"
-                                          ? tr("Ricompone…", "Ricompongo…")
-                                          : phase === "paused" || phase === "error"
-                                            ? tr("Riprendi", "Riprendi")
-                                            : tr("Deposita", "Carica")}
-                                </button>
-                            )}
-                            {busy && (
-                                <button
-                                    onClick={() => {
-                                        cancelled.current = true;
-                                    }}
-                                    className="act-quiet"
-                                    type="button"
-                                >
-                                    Pausa
-                                </button>
-                            )}
-                            {(phase === "paused" || phase === "error") && (
-                                <button onClick={() => void abandon()} className="act-quiet" type="button">
-                                    Abbandona
-                                </button>
-                            )}
-                        </div>
-                    </Document>
-                </section>
-
-                <section>
-                    <RegisterHeading label={tr("In inbox sul server", "Nell'inbox del server")} count={inbox.length} />
-                    {inbox.length === 0 ? (
-                        <p className="py-6 text-sm text-plate-foreground-soft">
-                            {tr("Niente depositato, per ora.", "Ancora niente caricato.")}
-                        </p>
-                    ) : (
-                        <div className="flex flex-col">
-                            {inbox.map((m) => (
-                                <div
-                                    key={m.id}
-                                    className="flex items-baseline justify-between gap-4 border-b border-plate-rule py-3 max-sm:flex-col max-sm:gap-1"
-                                >
-                                    <div className="min-w-0">
-                                        <div className="truncate text-sm text-plate-foreground">
-                                            {m.filename}
-                                        </div>
-                                        <div className="column-label mt-1 text-plate-foreground-soft">
-                                            {m.kind} · {formatBytes(m.declaredBytes)} ·{" "}
-                                            {formatWhen(m.completedAt)}
-                                        </div>
-                                        {m.note && (
-                                            <div className="mt-1 text-xs italic text-plate-foreground-soft">
-                                                {m.note}
-                                            </div>
-                                        )}
-                                        <WorkerLine job={jobs[m.id]} />
-                                    </div>
-                                    <span className="serial whitespace-nowrap text-xs text-plate-foreground-soft">
-                                        {m.status === "ready" ? "pronto" : m.status}
-                                    </span>
-                                </div>
-                            ))}
                         </div>
                     )}
-                </section>
-            </div>
-        </>
+
+                    {phase === "done" && <p className="notice notice-ok" role="status">{tr("Depositato. Il server lo prende da lì.", "Caricato. Il server lo prende da lì.")}</p>}
+                    {error && (
+                        <p className="notice" role="alert">
+                            {error}
+                            {uploadId.current && tr(". I pezzi già saliti restano, puoi riprendere.", ". I pezzi già inviati restano; puoi riprendere.")}
+                        </p>
+                    )}
+
+                    <div className="flex flex-wrap items-center gap-3">
+                        {phase === "done" ? (
+                            <button onClick={reset} className="act-outline" type="button">{tr("Deposita un altro", "Carica un altro")}</button>
+                        ) : (
+                            <button onClick={() => void start(phase === "paused" || phase === "error")} disabled={!file || busy} className="act-primary min-h-14 px-8" type="button">
+                                {phase === "uploading" ? "Carico…"
+                                    : phase === "assembling" ? "Ricompongo…"
+                                    : phase === "paused" || phase === "error" ? "Riprendi"
+                                    : tr("Deposita", "Carica")}
+                            </button>
+                        )}
+                        {busy && <button onClick={() => { cancelled.current = true; }} className="act-outline" type="button">Pausa</button>}
+                        {(phase === "paused" || phase === "error") && <button onClick={() => void abandon()} className="act-text" type="button">Abbandona</button>}
+                    </div>
+                </div>
+            </section>
+
+            <section className="max-w-4xl px-10 pt-8 max-sm:px-5">
+                <h2 className="document-title text-[1.75rem]">{inbox.length === 0 ? "Niente sul server, per ora" : "Sul server"}</h2>
+                <ul className="mt-2">
+                    {inbox.map((m) => (
+                        <li key={m.id} className="flex items-baseline justify-between gap-4 border-t border-line py-3 max-sm:flex-col max-sm:gap-0">
+                            <div className="min-w-0">
+                                <p className="truncate font-semibold">{m.filename}</p>
+                                <p className="text-soft">{KINDS.find((k) => k.id === m.kind)?.label ?? m.kind}, {formatBytes(m.declaredBytes)}, {formatWhen(m.completedAt)}</p>
+                                {m.note && <p>{m.note}</p>}
+                                <WorkerLine job={jobs[m.id]} />
+                            </div>
+                            <span className="flex-none font-semibold">{m.status === "ready" ? "pronto" : m.status}</span>
+                        </li>
+                    ))}
+                </ul>
+            </section>
+        </div>
     );
 }

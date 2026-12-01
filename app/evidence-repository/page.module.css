@@ -37,7 +37,7 @@
   right: -6px;
   background: var(--danger);
   color: #fff;
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
   min-width: 20px;
   height: 20px;
@@ -114,11 +114,9 @@
 }
 
 .filterItem span {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .filterItem button {
@@ -198,7 +196,7 @@
 .tag {
   border-radius: 8px;
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   background: var(--blue-soft);
   color: var(--primary);
@@ -249,7 +247,7 @@
 .status-danger {
   border-radius: 20px;
   padding: 6px 14px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -339,8 +337,6 @@
   font-size: 13px;
   font-weight: 700;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 
 .citationBox {
@@ -386,7 +382,7 @@
 }
 
 .agingMeta {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text-muted);
 }
 

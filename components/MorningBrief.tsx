@@ -10,7 +10,7 @@ import MarkdownBlock from "./MarkdownBlock";
 /**
  * The morning brief, as the night left it. One card at the top of La Casa
  * di Ernesto: what the 07:00 job concluded, with the hour it was written.
- * Goes amber when the page is older than a day — a silent brief is itself
+ * Warns when the page is older than a day — a silent brief is itself
  * a finding.
  */
 
@@ -49,43 +49,40 @@ export default function MorningBrief() {
     const stale = brief?.lastEditedAt ? Date.now() - new Date(brief.lastEditedAt).getTime() > STALE_AFTER_MS : false;
 
     return (
-        <section className="mb-4 paper border border-paper-edge p-5 text-paper-foreground">
-            <div className="flex items-baseline justify-between gap-3">
-                <div>
-                    <div className="column-label column-label-paper">Brief del mattino</div>
-                    <h3 className="mt-1 text-base font-bold">
-                        {brief?.lastEditedAt ? `Scritto ${formatWhen(brief.lastEditedAt)}` : "Il brief della notte"}
-                    </h3>
-                </div>
-                <div className="flex items-center gap-3 text-xs">
+        <section className="field-stone mb-4 p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <h3 className="text-[1.25rem] font-bold">
+                    {brief?.lastEditedAt ? `Brief del mattino, scritto ${formatWhen(brief.lastEditedAt)}` : "Brief del mattino"}
+                </h3>
+                <div className="flex items-center gap-1">
                     {brief?.url && (
-                        <a href={brief.url} target="_blank" rel="noreferrer" className="font-semibold text-engraving-ink hover:underline">
+                        <a href={brief.url} target="_blank" rel="noreferrer" className="act-text">
                             Apri in Notion
                         </a>
                     )}
-                    <button type="button" onClick={() => setOpen((v) => !v)} className="font-semibold text-engraving-ink hover:underline">
+                    <button type="button" onClick={() => setOpen((v) => !v)} className="act-text">
                         {open ? "Chiudi" : "Apri"}
                     </button>
                 </div>
             </div>
             {stale && (
-                <p className="mt-2 border border-seal px-3 py-2 text-xs text-seal">
-                    Il brief non è stato riscritto da più di un giorno: il job delle 07:00 potrebbe non aver girato.
+                <p className="notice mt-2">
+                    Il brief non è stato riscritto da più di un giorno: il job delle 07:00 potrebbe non essere partito.
                 </p>
             )}
-            {error && <p className="mt-2 text-xs text-seal">{error} <button type="button" onClick={() => void reload()} className="underline">Riprova</button></p>}
-            {loading && !brief && <p className="mt-3 text-xs text-paper-foreground-soft">Leggo il brief…</p>}
+            {error && <p className="notice mt-2">{error} <button type="button" onClick={() => void reload()} className="act-text">Riprova</button></p>}
+            {loading && !brief && <p className="mt-3 text-soft">Leggo il brief…</p>}
             {open && brief && brief.markdown && (
-                <div className="mt-4 border-t border-paper-edge pt-4">
+                <div className="mt-4 border-t border-line pt-4">
                     <NarrativeAccount narrative={brief.narrative ?? { paragraphs: morningFallback(brief.markdown), status: "basic", generatedAt: null }} />
-                    <details className="mt-4 border-t border-paper-edge pt-3">
-                        <summary className="cursor-pointer text-xs font-semibold">Testo originale e riferimenti</summary>
+                    <details className="mt-4 border-t border-line pt-3">
+                        <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Testo originale e riferimenti</summary>
                         <div className="mt-3 max-h-[28rem] overflow-y-auto"><MarkdownBlock content={brief.markdown} /></div>
                     </details>
                 </div>
             )}
             {open && brief && brief.configured && !brief.markdown && !brief.error && (
-                <p className="mt-3 text-xs text-paper-foreground-soft">La pagina del brief è vuota.</p>
+                <p className="mt-3 text-soft">La pagina del brief è vuota.</p>
             )}
         </section>
     );

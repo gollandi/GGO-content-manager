@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { PageHead } from "../components/Ui";
 
 export default function GlobalError({
   error,
@@ -14,29 +15,12 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <div
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        minHeight: "60vh",
-        gap: "1rem",
-        padding: "2rem",
-        textAlign: "center",
-      }}
-    >
-      <div style={{ fontSize: "2.5rem" }}>Something went wrong</div>
-      <p style={{ color: "var(--muted-foreground)", maxWidth: "28rem" }}>
-        An unexpected error occurred. This has been logged automatically.
-      </p>
-      <button
-        onClick={reset}
-        className="btn-pill"
-        style={{ marginTop: "0.5rem" }}
-      >
-        Try again
-      </button>
+    <div className="pb-12" role="alert">
+      <PageHead
+        title="Qualcosa è andato storto"
+        lead="Errore imprevisto. L'ho registrato in automatico."
+        action={<button type="button" onClick={reset} className="act-primary">Riprova</button>}
+      />
     </div>
   );
 }

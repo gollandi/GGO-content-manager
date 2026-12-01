@@ -2,15 +2,14 @@ import Link from "next/link";
 import { getPifGgomed, getPifCompass } from "../../lib/views";
 import { normaliseGgomed, normaliseCompass, type PifRow } from "../../lib/pif/normalise";
 import { settle } from "../../lib/settle";
-import { Guilloche, Socket, Mark } from "../../components/Registro";
+import { Icon, PageHead } from "../../components/Ui";
 
 /**
  * Module 2 — PIF Tick. Every criterion, per asset, across BOTH Sanity
  * projects, in one ruled register. Live GROQ — no mirror. Server component.
  *
- * In the register's vocabulary the mapping is literal: a criterion met is a
- * tick struck in engraving ink, a criterion failed is a strike in seal red,
- * and the badge itself is a socket — lit is sealed, unlit still waits.
+ * A criterion met is a tick, a criterion failed is a cross (the shape says it,
+ * colour only helps), and the badge is a check when lit, a clock while unlit.
  */
 export const dynamic = "force-dynamic";
 
@@ -24,12 +23,12 @@ const CRITERIA: { key: keyof PifRow["criteria"]; label: string }[] = [
 
 function Tick({ value }: { value: boolean | null }) {
     if (value === null) {
-        return <span className="text-paper-foreground-soft" title="Not applicable / not assessed">—</span>;
+        return <span className="text-soft" title="Not applicable / not assessed">—</span>;
     }
     return value ? (
-        <span className="font-bold text-engraving-ink" title="Ticked">✓</span>
+        <span className="font-bold text-leaf" title="Ticked">✓</span>
     ) : (
-        <span className="font-bold text-seal" title="Not ticked">✗</span>
+        <span className="font-bold text-alarm" title="Not ticked">✗</span>
     );
 }
 
@@ -39,8 +38,8 @@ function FilterLink({ href, label, active }: { href: string; label: string; acti
             href={href}
             className={
                 active
-                    ? "border-b-2 border-engraving-bright px-3 py-1.5 font-condensed text-[11px] font-bold uppercase tracking-[0.12em] text-engraving-bright"
-                    : "border-b-2 border-transparent px-3 py-1.5 font-condensed text-[11px] font-semibold uppercase tracking-[0.12em] text-plate-foreground-soft hover:text-plate-foreground"
+                    ? "inline-flex min-h-11 items-center border-b-[3px] border-ink px-3 font-bold"
+                    : "inline-flex min-h-11 items-center border-b-[3px] border-transparent px-3 font-semibold text-soft hover:text-ink"
             }
         >
             {label}
@@ -83,129 +82,117 @@ export default async function PifTickPage({
     const filterHref = (s: string, st: string) => `/pif-tick?source=${s}&state=${st}`;
 
     return (
-        <>
-            <div className="relative min-h-screen overflow-hidden">
-                <Guilloche
-                    size={860}
-                    rings={4}
-                    opacity={0.16}
-                    className="pointer-events-none absolute -right-64 -top-56 h-[860px] w-[860px]"
-                />
+        <div className="pb-12">
+            <PageHead
+                title={rows.length === 0
+                    ? "Il registro dei criteri"
+                    : lit === rows.length
+                        ? "Ogni badge è sigillato"
+                        : `${rows.length - lit} badge senza sigillo`}
+                lead={<>
+                    Ogni criterio, per asset, sui due progetti Sanity — <strong className="text-ink">gxyjgvr0</strong> e{" "}
+                    <strong className="text-ink">m05ykm6e</strong> — letti vivi via GROQ, senza specchio Notion.
+                </>}
+            />
 
-                <header className="relative border-b border-plate-rule px-8 pb-4 pt-7 max-sm:px-4">
-                    <p className="column-label">PIF Tick · certificazione</p>
-                    <h1 className="document-title mt-1.5 text-[30px] text-plate-foreground-strong max-sm:text-[24px]">
-                        {rows.length === 0
-                            ? "Il registro dei criteri"
-                            : lit === rows.length
-                                ? "Ogni badge è sigillato"
-                                : `${rows.length - lit} badge senza sigillo`}
-                    </h1>
-                    <p className="mt-2 max-w-[38rem] text-[13px] leading-relaxed text-plate-foreground-soft">
-                        Ogni criterio, per asset, sui due progetti Sanity — <strong className="text-plate-foreground">gxyjgvr0</strong> e{" "}
-                        <strong className="text-plate-foreground">m05ykm6e</strong> — letti vivi via GROQ, senza specchio Notion.
-                    </p>
-
-                    {/* The running totals, struck like a certificate's margin line. */}
-                    <div className="mt-4 flex flex-wrap items-baseline gap-x-8 gap-y-2">
-                        {[
-                            { label: "asset tracciati", value: rows.length, tone: "text-plate-foreground-strong" },
-                            { label: "badge sigillati", value: lit, tone: "text-engraving-bright" },
-                            { label: "senza sigillo", value: rows.length - lit, tone: "text-seal-bright" },
-                            { label: "review scadute", value: overdue, tone: overdue > 0 ? "text-sepia-bright" : "text-plate-foreground-soft" },
-                        ].map((s) => (
-                            <div key={s.label} className="flex items-baseline gap-2">
-                                <span className={`tabular font-serif text-[26px] font-bold ${s.tone}`}>{s.value}</span>
-                                <span className="column-label">{s.label}</span>
-                            </div>
-                        ))}
-                    </div>
-                </header>
+            <div className="px-10 max-sm:px-5">
+                {/* The running totals. */}
+                <div className="mb-6 flex flex-wrap items-baseline gap-x-8 gap-y-2">
+                    {[
+                        { label: "asset tracciati", value: rows.length, tone: "text-ink" },
+                        { label: "badge sigillati", value: lit, tone: "text-leaf" },
+                        { label: "senza sigillo", value: rows.length - lit, tone: "text-ink" },
+                        { label: "review scadute", value: overdue, tone: overdue > 0 ? "text-alarm" : "text-soft" },
+                    ].map((s) => (
+                        <div key={s.label} className="flex items-baseline gap-2">
+                            <span className={`tabular text-[1.75rem] font-bold ${s.tone}`}>{s.value}</span>
+                            <span className="text-soft">{s.label}</span>
+                        </div>
+                    ))}
+                </div>
 
                 {(ggomed.error || compass.error) && (
-                    <div className="relative mx-8 mt-5 border border-sepia px-4 py-3 text-[13px] text-sepia-bright max-sm:mx-4" role="alert">
+                    <div className="notice mb-5" role="alert">
                         {ggomed.error && <p><strong>GGOMed view failed:</strong> {ggomed.error}</p>}
                         {compass.error && <p><strong>Compass view failed:</strong> {compass.error}</p>}
-                        <p className="mt-1 text-[11px] opacity-80">Check SANITY_VIEWER_TOKEN / SANITY_M05_VIEWER_TOKEN in .env.local (see .env.example).</p>
+                        <p className="mt-1">Check SANITY_VIEWER_TOKEN / SANITY_M05_VIEWER_TOKEN in .env.local (see .env.example).</p>
                     </div>
                 )}
 
-                <div className="relative px-8 py-5 max-sm:px-4">
-                    {/* Filters, cut into the plate. */}
-                    <div className="mb-5 flex flex-wrap items-center gap-x-1 gap-y-2 border-b border-plate-rule pb-0">
-                        <span className="column-label mr-2 pb-1.5">Fonte</span>
-                        {["all", "ggomed", "compass"].map((s) => (
-                            <FilterLink key={s} href={filterHref(s, state)} label={s === "all" ? "Tutte" : s === "ggomed" ? "Sito GGOMed" : "Compass"} active={source === s} />
-                        ))}
-                        <span className="column-label ml-6 mr-2 pb-1.5">Stato</span>
-                        {[
-                            ["all", "Tutti"],
-                            ["badge-lit", "Sigillati"],
-                            ["unlit", "Senza sigillo"],
-                            ["gaps", "Criteri mancanti"],
-                            ["overdue", "Scaduti"],
-                        ].map(([st, label]) => (
-                            <FilterLink key={st} href={filterHref(source, st)} label={label} active={state === st} />
-                        ))}
-                    </div>
-
-                    {/* The ruled register of criteria. */}
-                    <div className="paper overflow-x-auto border border-paper-edge">
-                        <table className="w-full text-[13px]" style={{ fontVariantNumeric: "tabular-nums lining-nums" }}>
-                            <thead>
-                                <tr className="border-b-[3px] border-double border-paper-edge text-left">
-                                    <th className="column-label column-label-paper px-4 py-2.5 font-bold">Asset</th>
-                                    <th className="column-label column-label-paper px-4 py-2.5 font-bold">Fonte</th>
-                                    {CRITERIA.map((c) => (
-                                        <th key={c.key} className="column-label column-label-paper whitespace-nowrap px-3 py-2.5 text-center font-bold">{c.label}</th>
-                                    ))}
-                                    <th className="column-label column-label-paper px-4 py-2.5 text-center font-bold">Sigillo</th>
-                                    <th className="column-label column-label-paper px-4 py-2.5 font-bold">Reviewer</th>
-                                    <th className="column-label column-label-paper whitespace-nowrap px-4 py-2.5 font-bold">Prossima review</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filtered.map((r) => (
-                                    <tr key={`${r.source}:${r.id}`} className="border-b border-paper-edge text-paper-foreground hover:bg-[var(--engraving-wash)]">
-                                        <td className="px-4 py-2.5">
-                                            <div className="font-medium">{r.title}</div>
-                                            <div className="serial mt-0.5 text-paper-foreground-soft">{r.docType}{r.pathname ? ` · ${r.pathname}` : ""}</div>
-                                        </td>
-                                        <td className="px-4 py-2.5">
-                                            <Mark tone={r.source === "ggomed" ? "stamped" : "quiet"} onPaper>
-                                                {r.source === "ggomed" ? "GGOMed" : "Compass"}
-                                            </Mark>
-                                        </td>
-                                        {CRITERIA.map((c) => (
-                                            <td key={c.key} className="px-3 py-2.5 text-center"><Tick value={r.criteria[c.key]} /></td>
-                                        ))}
-                                        <td className="px-4 py-2.5 text-center">
-                                            <Socket sealed={r.badgeLit} size={22} title={r.badgeLit ? "Badge lit" : "Badge unlit"} />
-                                        </td>
-                                        <td className="px-4 py-2.5 text-paper-foreground-soft">{r.reviewerName ?? "—"}</td>
-                                        <td className={`whitespace-nowrap px-4 py-2.5 ${r.overdue ? "font-semibold text-seal" : "text-paper-foreground-soft"}`}>
-                                            {r.nextReviewDate ?? "—"}{r.overdue ? " · scaduta" : ""}
-                                        </td>
-                                    </tr>
-                                ))}
-                                {filtered.length === 0 && (
-                                    <tr>
-                                        <td colSpan={10} className="px-4 py-10 text-center font-condensed text-[11px] uppercase tracking-[0.14em] text-paper-foreground-soft">
-                                            Nessuna riga per il filtro corrente
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <p className="mt-4 max-w-[44rem] text-[12px] leading-relaxed text-plate-foreground-soft">
-                        Transparency vale solo per GGOMed (nessun check equivalente su m05ykm6e). Il peer
-                        review GGOMed deriva dal clinico nominato. Stato badge: memorizzato
-                        (GGOMed, riconciliato da Studio) / predicato calcolato (Compass).
-                    </p>
+                {/* Filters. */}
+                <div className="mb-5 flex flex-wrap items-center gap-x-1 gap-y-2 border-b border-line">
+                    <span className="mr-2 font-semibold text-soft">Fonte</span>
+                    {["all", "ggomed", "compass"].map((s) => (
+                        <FilterLink key={s} href={filterHref(s, state)} label={s === "all" ? "Tutte" : s === "ggomed" ? "Sito GGOMed" : "Compass"} active={source === s} />
+                    ))}
+                    <span className="ml-6 mr-2 font-semibold text-soft">Stato</span>
+                    {[
+                        ["all", "Tutti"],
+                        ["badge-lit", "Sigillati"],
+                        ["unlit", "Senza sigillo"],
+                        ["gaps", "Criteri mancanti"],
+                        ["overdue", "Scaduti"],
+                    ].map(([st, label]) => (
+                        <FilterLink key={st} href={filterHref(source, st)} label={label} active={state === st} />
+                    ))}
                 </div>
+
+                {/* The ruled register of criteria. */}
+                <div className="overflow-x-auto" role="region" aria-label="Tabella, scorre di lato" tabIndex={0}>
+                    <table className="w-full min-w-[56rem]" style={{ fontVariantNumeric: "tabular-nums lining-nums" }}>
+                        <thead>
+                            <tr className="text-left text-soft">
+                                <th className="px-4 py-2.5 font-semibold">Asset</th>
+                                <th className="px-4 py-2.5 font-semibold">Fonte</th>
+                                {CRITERIA.map((c) => (
+                                    <th key={c.key} className="whitespace-nowrap px-3 py-2.5 text-center font-semibold">{c.label}</th>
+                                ))}
+                                <th className="px-4 py-2.5 text-center font-semibold">Sigillo</th>
+                                <th className="px-4 py-2.5 font-semibold">Reviewer</th>
+                                <th className="whitespace-nowrap px-4 py-2.5 font-semibold">Prossima review</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {filtered.map((r) => (
+                                <tr key={`${r.source}:${r.id}`} className="border-t border-line">
+                                    <td className="px-4 py-2.5">
+                                        <div className="font-medium">{r.title}</div>
+                                        <div className="mt-0.5 text-soft">{r.docType}{r.pathname ? ` · ${r.pathname}` : ""}</div>
+                                    </td>
+                                    <td className="px-4 py-2.5 font-semibold">
+                                        {r.source === "ggomed" ? "GGOMed" : "Compass"}
+                                    </td>
+                                    {CRITERIA.map((c) => (
+                                        <td key={c.key} className="px-3 py-2.5 text-center"><Tick value={r.criteria[c.key]} /></td>
+                                    ))}
+                                    <td className="px-4 py-2.5 text-center">
+                                        <span title={r.badgeLit ? "Badge lit" : "Badge unlit"} className={`inline-flex ${r.badgeLit ? "text-leaf" : "text-soft"}`}>
+                                            <Icon name={r.badgeLit ? "check" : "clock"} size={22} />
+                                        </span>
+                                    </td>
+                                    <td className="px-4 py-2.5 text-soft">{r.reviewerName ?? "—"}</td>
+                                    <td className={`whitespace-nowrap px-4 py-2.5 ${r.overdue ? "font-semibold text-alarm" : "text-soft"}`}>
+                                        {r.nextReviewDate ?? "—"}{r.overdue ? " · scaduta" : ""}
+                                    </td>
+                                </tr>
+                            ))}
+                            {filtered.length === 0 && (
+                                <tr>
+                                    <td colSpan={10} className="px-4 py-10 text-center text-soft">
+                                        Nessuna riga per il filtro corrente
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+
+                <p className="mt-4 max-w-[44rem] leading-relaxed text-soft">
+                    Transparency vale solo per GGOMed (nessun check equivalente su m05ykm6e). Il peer
+                    review GGOMed deriva dal clinico nominato. Stato badge: memorizzato
+                    (GGOMed, riconciliato da Studio) / predicato calcolato (Compass).
+                </p>
             </div>
-        </>
+        </div>
     );
 }
