@@ -14,8 +14,9 @@ const TRANSIENT_RETRY_MS = 60_000; // network, guard or thrown failures: try aga
 const REJECTED_RETRY_MS = 24 * 60 * 60_000; // the model answered and the answer was unusable: the same input will fail the same way
 const PACED_RETRY_MS = 30 * 60_000; // a paced account that got no answer does not try again at every timer pass
 const LATEST_KEEP_MS = 14 * 24 * 60 * 60_000; // paced records outlive the seven days shown, then go
-/** The last answered attempt of a paced account: when it was paid for, and the last usable reading. */
-interface Latest { at: number; narrative: Narrative | null }
+/** The last answered attempt of a paced account: when it was paid for, whether the answer was rejected,
+ * and the last usable reading with the hash of the source it read. */
+interface Latest { at: number; rejected: boolean; hash: string; narrative: Narrative | null }
 const globals = globalThis as typeof globalThis & { __ggoNarrativesV1?: {
     cache: Map<string, Narrative>; flights: Map<string, Promise<Narrative>>; failures: Map<string, number>;
     active: number; queue: Array<() => void>; latest?: Map<string, Latest>;
@@ -73,18 +74,20 @@ function restoreLatest(key: string): Latest | undefined {
         const dir = folder();
         if (!dir) return;
         const entry = JSON.parse(readFileSync(latestPath(dir, key), "utf8"));
-        if (entry.version !== VERSION || entry.key !== key || !Number.isFinite(entry.at)) return;
+        if (entry.version !== VERSION || entry.key !== key || !(entry.at <= Date.now())) return; // a date in the future must not block the account
         const n = entry.narrative;
         const usable = n?.status === "ready" && Number.isFinite(Date.parse(n.generatedAt)) && validParagraphs(n.paragraphs);
-        const latest: Latest = { at: entry.at, narrative: usable ? n : null };
+        const latest: Latest = { at: entry.at, rejected: entry.rejected === true, hash: String(entry.hash), narrative: usable ? n : null };
         latestByKey.set(key, latest);
         return latest;
     } catch { return; }
 }
 /** Every answer counts, usable or not: both were paid for. A rejected one keeps the reading before it. */
-function rememberLatest(key: string, narrative: Narrative | null): void {
+function rememberLatest(key: string, hash: string, narrative: Narrative | null): void {
     const now = Date.now();
-    const latest: Latest = { at: now, narrative: narrative ?? restoreLatest(key)?.narrative ?? null };
+    const before = restoreLatest(key);
+    const latest: Latest = narrative ? { at: now, rejected: false, hash, narrative }
+        : { at: now, rejected: true, hash: before?.hash ?? "", narrative: before?.narrative ?? null };
     latestByKey.set(key, latest);
     for (const [other, entry] of latestByKey) if (now - entry.at > LATEST_KEEP_MS) latestByKey.delete(other);
     try {
@@ -98,7 +101,8 @@ function rememberLatest(key: string, narrative: Narrative | null): void {
         } finally { rmSync(temp, { force: true }); }
         for (const file of readdirSync(dir)) {
             if (!file.endsWith(".latest.json")) continue;
-            const { at } = JSON.parse(readFileSync(path.join(dir, file), "utf8"));
+            let at = NaN;
+            try { at = JSON.parse(readFileSync(path.join(dir, file), "utf8")).at; } catch { /* torn: goes below */ }
             if (!(now - at <= LATEST_KEEP_MS)) rmSync(path.join(dir, file), { force: true });
         }
     } catch { console.warn("[briefing] Private persistence unavailable; using the process cache"); }
@@ -154,20 +158,32 @@ export async function prepareNarrative(input: {
     const sourcePartial = input.source.length > MAX_SOURCE;
     const basic = (status: Narrative["status"]): Narrative => ({ paragraphs: input.fallback, status, generatedAt: null, sourcePartial });
     if (!process.env.ANTHROPIC_API_KEY) return basic("unavailable");
+    const facts = digest(input.source); // the data alone: a new key or model is not a change in the facts
     const paced = input.freshSince !== undefined;
     const slot = paced ? `paced:${input.key}` : hash; // a paced account has one call at a time, whatever its source
     const failedRecently = Date.now() - (state.failures.get(slot) ?? 0) < (paced ? PACED_RETRY_MS : TRANSIENT_RETRY_MS);
     let flight = state.flights.get(slot);
+    // A paced account keeps its last usable reading through every other outcome, labelled for what it is.
+    const last = () => paced ? restoreLatest(input.key) : undefined;
+    const kept = (extra: Partial<Narrative>): Narrative | undefined => {
+        const latest = last();
+        if (!latest?.narrative) return;
+        return { ...latest.narrative, ...(latest.hash === facts ? {} : { olderSource: true }), ...extra };
+    };
+    const failed = () => kept({ refreshFailed: true }) ?? basic("unavailable");
     if (paced) {
-        const older = (n: Narrative): Narrative => n.status === "ready" ? { ...n, olderSource: true } : basic(n.status);
-        if (flight) return input.wait ? flight.then((n) => restore(hash) ?? older(n)) : basic("pending");
-        const latest = restoreLatest(input.key);
+        if (flight) return input.wait
+            ? flight.then((n) => restore(hash) ?? (n.status === "ready" ? { ...n, olderSource: true } : basic(n.status)))
+            : kept({ status: "pending" }) ?? basic("pending");
+        const latest = last();
         const settled = latest !== undefined && latest.at >= input.freshSince!;
-        if (latest?.narrative && (settled || input.start === false)) return older(latest.narrative);
-        if (settled) return basic("unavailable");
+        if (settled || input.start === false) {
+            if (latest?.rejected) return failed();
+            const reading = kept({});
+            if (reading) return reading;
+        }
     }
-    if (failedRecently) return basic("unavailable");
-    if (recentlyRejected(hash)) return basic("unavailable");
+    if (failedRecently || recentlyRejected(hash)) return failed();
     if (!flight && input.start !== false) {
         flight = limited(async () => {
             try {
@@ -189,24 +205,24 @@ export async function prepareNarrative(input: {
                 if (response.stop_reason !== "end_turn" || !validParagraphs(parsed.paragraphs)) {
                     // The model answered and the answer is unusable: this is deterministic for this source, so
                     // remember it for a day instead of paying for the same rejection every minute.
-                    if (paced) rememberLatest(input.key, null);
+                    if (paced) rememberLatest(input.key, facts, null);
                     rememberRejected(hash, response.stop_reason !== "end_turn" ? `stop_reason ${response.stop_reason}` : "paragraphs rejected");
                     throw new Error("Unreadable narrative response");
                 }
                 const narrative: Narrative = { paragraphs: parsed.paragraphs.map((p: string) => p.trim()), status: "ready", generatedAt: new Date().toISOString(), sourcePartial };
                 save(hash, narrative);
-                if (paced) rememberLatest(input.key, narrative);
+                if (paced) rememberLatest(input.key, facts, narrative);
                 state.failures.delete(slot);
                 return narrative;
             } catch (error) {
                 if (isGuardRefusal(error)) console.warn(`[briefing] refused by the guard: ${error.error.error.message}`);
                 state.failures.set(slot, Date.now());
                 while (state.failures.size > MAX_ENTRIES) state.failures.delete(state.failures.keys().next().value!);
-                return basic("unavailable");
+                return failed();
             }
         }).finally(() => { state.flights.delete(slot); });
         state.flights.set(slot, flight);
     }
     if (input.wait && flight) return flight;
-    return basic(flight ? "pending" : "basic");
+    return flight ? kept({ status: "pending" }) ?? basic("pending") : basic("basic");
 }

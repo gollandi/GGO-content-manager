@@ -21,4 +21,6 @@ export interface Narrative {
     sourcePartial?: boolean;
     /** The facts changed after this reading was prepared, and a new one is not due yet. */
     olderSource?: boolean;
+    /** The last attempt to renew this reading failed or was rejected. */
+    refreshFailed?: boolean;
 }

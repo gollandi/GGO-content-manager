@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, afterEach, describe, it, expect, vi } from "vitest";
-import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { tmpdir } from "node:os";
 const { create, options } = vi.hoisted(() => ({ create: vi.fn(), options: vi.fn() }));
@@ -146,7 +146,7 @@ describe("a paced account is not paid for at every change of its source", () => 
         create.mockResolvedValue({ ...response(), stop_reason: "max_tokens" });
         await prepareNarrative(at("two", Date.now() - 4 * HOUR));
         vi.setSystemTime(Date.now() + HOUR); await resetModule();
-        expect(await prepareNarrative(at("three", Date.now() - 4 * HOUR))).toMatchObject({ status: "ready", paragraphs, olderSource: true });
+        expect(await prepareNarrative(at("three", Date.now() - 4 * HOUR))).toMatchObject({ status: "ready", paragraphs, olderSource: true, refreshFailed: true });
         expect(create).toHaveBeenCalledTimes(2);
     });
     it("reports a reading whose only answer was rejected as unavailable", async () => {
@@ -179,6 +179,47 @@ describe("a paced account is not paid for at every change of its source", () => 
         await prepareNarrative(at("one", 0));
         expect(await prepareNarrative({ ...at("two", 0), start: false })).toMatchObject({ status: "ready", olderSource: true });
         expect(create).toHaveBeenCalledTimes(1);
+    });
+    it("keeps the earlier reading, and says so, when a refresh gets no answer", async () => {
+        await prepareNarrative(at("one", 0));
+        vi.setSystemTime(Date.now() + 5 * HOUR);
+        create.mockRejectedValue(new Error("network"));
+        for (const _ of [1, 2]) expect(await prepareNarrative(at("two", Date.now() - 4 * HOUR)))
+            .toMatchObject({ status: "ready", paragraphs, olderSource: true, refreshFailed: true, generatedAt: "2026-12-01T12:00:00.000Z" });
+        expect(create).toHaveBeenCalledTimes(2);
+    });
+    it("keeps the earlier reading on screen while a new one is prepared", async () => {
+        await prepareNarrative(at("one", 0));
+        vi.setSystemTime(Date.now() + 5 * HOUR);
+        create.mockReturnValue(new Promise(() => {}));
+        const visit = { ...at("two", Date.now() - 4 * HOUR), wait: false };
+        for (const _ of [1, 2]) expect(await prepareNarrative(visit)).toMatchObject({ status: "pending", paragraphs, olderSource: true });
+        expect(create).toHaveBeenCalledTimes(2);
+    });
+    it("does not claim a change when only the cached copy is gone", async () => {
+        await prepareNarrative(at("one", 0));
+        for (const f of readdirSync(path.join(dir, "briefings"))) if (!f.endsWith(".latest.json")) rmSync(path.join(dir, "briefings", f));
+        await resetModule(); vi.stubEnv("ANTHROPIC_API_KEY", "rotated-key"); vi.stubEnv("COCKPIT_REPORT_MODEL", "another-model");
+        const result = await prepareNarrative(at("one", Date.now() - 4 * HOUR));
+        expect(result).toMatchObject({ status: "ready", paragraphs });
+        expect(result.olderSource).toBeUndefined(); expect(create).toHaveBeenCalledTimes(1);
+    });
+    it("paces from memory when there is no private folder", async () => {
+        vi.stubEnv("COCKPIT_SNAPSHOT_DIR", "");
+        await prepareNarrative(at("one", 0));
+        expect((await prepareNarrative(at("two", Date.now() - 4 * HOUR))).olderSource).toBe(true);
+        expect(create).toHaveBeenCalledTimes(1);
+    });
+    it("ignores a record that is corrupt or dated in the future, and still prunes past it", async () => {
+        const folder = path.join(dir, "briefings");
+        await prepareNarrative(at("one", 0));
+        const file = path.join(folder, readdirSync(folder).find((f) => f.endsWith(".latest.json"))!);
+        writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, "utf8")), at: Date.now() + 90 * 24 * HOUR }));
+        writeFileSync(path.join(folder, "0.latest.json"), "{torn");
+        await resetModule();
+        await prepareNarrative(at("two", Date.now() - 4 * HOUR));
+        expect(create).toHaveBeenCalledTimes(2);
+        expect(readdirSync(folder).filter((f) => f.endsWith(".latest.json"))).toEqual([path.basename(file)]);
     });
     it("leaves unpaced accounts as they were", async () => {
         const input = { key: "morning", fallback, wait: true };
