@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { applySync, readBoard, readBoardFor, submit, COLLABORATOR_DAILY_CAP } from "../lib/board/store";
-import { BriefError, routeRecipients, slugify, toCompose, STRATEGY_OUTLINE } from "../lib/social/briefs";
+import { applySync, collaboratorRecipients, readBoard, readBoardFor, submit, COLLABORATOR_DAILY_CAP } from "../lib/board/store";
+import { BriefError, RUN_BY, routeRecipients, slugify, toCompose, STRATEGY_OUTLINE } from "../lib/social/briefs";
 import type { BoardEvent } from "../lib/board/types";
 
-const ALLOWED = ["ernesto", "samantha", "ginevra", "greta", "titti", "natascia", "jj"];
+const ALLOWED = ["ernesto", "samantha", "ginevra", "greta", "titti", "natascia", "edmondo", "berenice", "daria", "emily", "ambrogio", "jj"];
 const NOW = new Date("2026-11-26T10:00:00Z");
 const BODY = "Please plan three reels for December on varicocele, with the talk recap as the first one.";
 
@@ -29,7 +29,20 @@ describe("a brief becomes a board event", () => {
         expect(routeRecipients(["ginevra"], "brief", ALLOWED)).toEqual(["ginevra"]);
         expect(routeRecipients(["natascia"], "strategy", ALLOWED)).toEqual(["ernesto", "natascia", "jj"]);
         expect(() => routeRecipients(["house"], "brief", ALLOWED)).toThrow(BriefError);
-        expect(() => routeRecipients(["ambrogio"], "brief", ALLOWED)).toThrow(/Non puoi scrivere/);
+        expect(() => routeRecipients(["ettore"], "brief", ALLOWED)).toThrow(/Non puoi scrivere/);
+        expect(routeRecipients(["ambrogio"], "brief", ALLOWED)).toEqual(["ambrogio"]);
+        expect(routeRecipients(["berenice"], "brief", ALLOWED)).toEqual(["ernesto", "berenice"]);
+        expect(routeRecipients(["daria"], "brief", ALLOWED)).toEqual(["edmondo", "daria"]);
+        expect(new Set(routeRecipients(["daria", "samantha"], "brief", ALLOWED))).toEqual(new Set(["ernesto", "edmondo", "daria", "samantha"]));
+    });
+
+    it("every agent it offers is one the house accepts, and every runner is offered too", async () => {
+        const offered = await collaboratorRecipients();
+        expect([...offered].sort()).toEqual([...ALLOWED].sort());
+        for (const [agent, runner] of Object.entries(RUN_BY)) {
+            expect(offered).toContain(agent);
+            expect(offered).toContain(runner);
+        }
         expect(() => routeRecipients([], "brief", ALLOWED)).toThrow(/almeno un destinatario/);
     });
 
@@ -62,9 +75,9 @@ describe("the store writes as the collaborator, held by the house's own writer",
         await expect(submit(open(), NOW, "greta")).rejects.toThrow(/not on the house's collaborator roster/);
     });
 
-    it("refuses a recipient outside the social team and JJ", async () => {
+    it("refuses a recipient the house does not accept from a collaborator", async () => {
         await expect(submit({ ...open(), to: "house" }, NOW, "diletta")).rejects.toThrow(/writes to/);
-        await expect(submit({ ...open(), to: "ambrogio" }, NOW, "diletta")).rejects.toThrow(/writes to/);
+        await expect(submit({ ...open(), to: "ettore" }, NOW, "diletta")).rejects.toThrow(/writes to/);
     });
 
     it("stops at the daily cap", async () => {
