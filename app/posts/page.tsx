@@ -170,7 +170,7 @@ function Preview({ type, picks, caption, hashtags }: { type: string; picks: Pick
 
 export default function PostsPage() {
     // Only the collaborator proposes (the route refuses anyone else): JJ reads the list.
-    const { data: session } = useSession();
+    const { data: session, status } = useSession();
     const reader = Boolean(session?.user?.role) && session?.user?.role !== "social";
     const [subs, setSubs] = useState<Sub[] | null>(null);
     const [loadError, setLoadError] = useState("");
@@ -325,6 +325,7 @@ export default function PostsPage() {
         </div>
     );
 
+    if (status === "loading") return <p className="p-10 text-soft">Apro…</p>;
     if (view === "mine" || reader) return (
         <div>
             <header className="px-10 pb-6 pt-9 max-sm:px-5 max-sm:pt-6"><h1 className="document-title text-[2.5rem] max-sm:text-[2rem]">{reader ? "Post proposti" : "I tuoi post"}</h1></header>

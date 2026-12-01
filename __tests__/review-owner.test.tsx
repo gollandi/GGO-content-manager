@@ -294,4 +294,21 @@ describe("the queue", () => {
         expect(posts).toEqual([expect.objectContaining({ rowId: "r6", decision: "approve", date: iso(7) })]);
         expect(await screen.findByText(/^Approvato alle/)).toBeTruthy();
     });
+
+    it("raises the next when a Desk row is sent back, though it stays pending at the source", async () => {
+        const clip = (i: number) => ({ rowId: `d${i}`, title: `Clip ${i}`, type: "clip-script", status: "Pending", priority: "Normal", due: null, correction: "", body: "x", videos: [], media: [], url: "" });
+        serve([[]], undefined, Array.from({ length: 6 }, (_, i) => clip(i)));
+        render(<ReviewPage />);
+        expect(await screen.findByText("1 di 5")).toBeTruthy();
+        await press("Rimanda con una nota");
+        fireEvent.change(screen.getByLabelText(/La nota va a Ernesto/), { target: { value: "Rifai." } });
+        await press("Rimanda con la nota");
+        expect(await screen.findByText(/^Rimandato a Ernesto/)).toBeTruthy();
+        expect(screen.getByText("Ancora 5")).toBeTruthy();
+        await press(/Il prossimo: Clip 1/);
+        expect(screen.getByText("1 di 5")).toBeTruthy();
+        await press("Tutta la coda");
+        expect(within(screen.getByRole("dialog")).getByRole("button", { name: /Clip 5/ })).toBeTruthy();
+        expect(screen.getByRole("heading", { name: "Già decise" })).toBeTruthy();
+    });
 });

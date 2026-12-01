@@ -25,6 +25,9 @@ import { NoteSheet, OtherSheet, PublishSheet } from "../../components/cancello/G
  * post in the same layout, with the three acts her role has.
  */
 
+/** How long a decided row keeps its mark: a reworked one must not come back still wearing it. */
+const ACT_MARK_MS = 12 * 3_600_000;
+
 type SheetName = "publish" | "note" | "other" | "queue";
 
 const STATE_WORD: Record<string, string> = {
@@ -184,7 +187,7 @@ export default function ReviewPage() {
         if (!state) return;
         setActed((current) => {
             const live = new Set(openable.map((e) => e.key));
-            const kept = Object.fromEntries(Object.entries(current).filter(([k]) => live.has(k)));
+            const kept = Object.fromEntries(Object.entries(current).filter(([k, a]) => live.has(k) && Date.now() - a.at < ACT_MARK_MS));
             if (Object.keys(kept).length !== Object.keys(current).length) {
                 try { sessionStorage.setItem("cancello-acts", JSON.stringify(kept)); } catch { /* best effort */ }
                 return kept;
@@ -293,9 +296,12 @@ export default function ReviewPage() {
         const none = [] as Entry[];
         if (isSocial) return { entries: allEntries.filter((e) => e.family === "Social"), held: none, drafts: none };
         const inStudio = (e: Entry) => e.website?.patchState === "awaiting-publish";
-        const split = capForSeal(allEntries.filter((e) => !inStudio(e)).map((e) => ({ ...e, priority: e.desk?.priority ?? null })));
-        return { entries: split.shown as Entry[], held: split.held as Entry[], drafts: allEntries.filter(inStudio) };
-    }, [allEntries, isSocial]);
+        const pool = allEntries.filter((e) => !inStudio(e)).map((e) => ({ ...e, priority: e.desk?.priority ?? null }));
+        // One already decided gives up its place (a Desk row sent back stays
+        // Pending at the source), so the next always rises.
+        const split = capForSeal(pool.filter((e) => !acted[e.key]));
+        return { entries: split.shown as Entry[], held: [...split.held, ...pool.filter((e) => acted[e.key])] as Entry[], drafts: allEntries.filter(inStudio) };
+    }, [allEntries, isSocial, acted]);
     const openable = useMemo(() => [...entries, ...held, ...drafts], [entries, held, drafts]);
 
     // JJ lands on the first post still to decide; a collaborator on her page.
@@ -562,7 +568,7 @@ export default function ReviewPage() {
                 </div>
                 {drafts.length > 0 && (
                     <section className="mx-auto max-w-3xl px-10 pt-10 max-sm:px-5" aria-label="Bozze in Sanity">
-                        <QueueList title="In Sanity, da pubblicare in Studio" entries={drafts} acted={acted} openKey="" onOpen={show} />
+                        <QueueList title="In Sanity, da pubblicare in Studio" entries={drafts} acted={{}} openKey="" onOpen={show} />
                     </section>
                 )}
                 {state && <LaterList sections={laterSections} />}
@@ -580,6 +586,7 @@ export default function ReviewPage() {
     // by the next: it is offered for editing, so a short note cannot erase it.
     const note = notes[open.key] ?? (open.target === "desk" ? open.desk?.correction ?? "" : "");
     const closeSheet = () => { if (!inFlight.current) setSheet(null); };
+    const waitingHeld = held.filter((e) => !acted[e.key]).length;
     const sheetName = sheet?.key === open.key ? sheet.name : null;
     const openSheet = (name: SheetName) => { setOpenKey(open.key); setError(null); setSheet({ name, key: open.key }); };
 
@@ -599,6 +606,7 @@ export default function ReviewPage() {
                             entries={entries}
                             openKey={open.key}
                             acted={acted}
+                            decided={Boolean(landed)}
                             onOpen={show}
                             onAll={() => openSheet("queue")}
                         />
@@ -668,8 +676,8 @@ export default function ReviewPage() {
                     {problem && <div className="mb-5">{problem}</div>}
                     <div className="space-y-8">
                         <QueueList entries={entries} acted={acted} openKey={open.key} onOpen={show} />
-                        {held.length > 0 && <QueueList title={held.length === 1 ? "Un'altra in coda" : `Altre ${held.length} in coda`} entries={held} acted={acted} openKey={open.key} onOpen={show} />}
-                        {drafts.length > 0 && <QueueList title="In Sanity, da pubblicare in Studio" entries={drafts} acted={acted} openKey={open.key} onOpen={show} />}
+                        {held.length > 0 && <QueueList title={waitingHeld === 0 ? "Già decise" : waitingHeld === 1 ? "Un'altra in coda" : `Altre ${waitingHeld} in coda`} entries={held} acted={acted} openKey={open.key} onOpen={show} />}
+                        {drafts.length > 0 && <QueueList title="In Sanity, da pubblicare in Studio" entries={drafts} acted={{}} openKey={open.key} onOpen={show} />}
                     </div>
                     <LaterList sections={laterSections} inSheet />
                 </Sheet>

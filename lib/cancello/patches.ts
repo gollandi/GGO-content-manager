@@ -94,7 +94,7 @@ const blockPlainText = (blocks: { _key?: string; children?: { text?: string }[] 
 export function operationViews(patch: PreparedPatch): PatchOperationView[] {
     return (patch.operations ?? []).map((op) => ({
         type: op.type,
-        anchorText: op.anchorText ? (op.type === "replace-text" ? op.anchorText : op.anchorText.slice(0, 240)) : null,
+        anchorText: op.anchorText || null,
         newText: op.newText || null,
         blocksText: op.blocks?.length
             ? blockPlainText(op.blocks as { children?: { text?: string }[] }[]) || null

@@ -106,8 +106,8 @@ function WebsiteChange({ w }: { w: WebsiteArticle }) {
 /* ── What comes next ────────────────────────────────────────────────────── */
 
 /** The queue under the stage: a yellow strip, one small sheet per decision. */
-export function NextStrip({ entries, openKey, acted, onOpen, onAll }: {
-    entries: Entry[]; openKey: string; acted: Record<string, { decision: Decision; at: number }>;
+export function NextStrip({ entries, openKey, acted, decided, onOpen, onAll }: {
+    entries: Entry[]; openKey: string; acted: Record<string, { decision: Decision; at: number }>; decided: boolean;
     onOpen: (key: string) => void; onAll: () => void;
 }) {
     const at = entries.findIndex((e) => e.key === openKey);
@@ -116,7 +116,7 @@ export function NextStrip({ entries, openKey, acted, onOpen, onAll }: {
             <svg aria-hidden="true" className="pointer-events-none absolute -right-4 bottom-0 h-40 w-40 max-lg:hidden" viewBox="0 0 160 160">
                 <path d="M160 0v160H0A160 160 0 0 1 160 0Z" fill="var(--tangerine)" />
             </svg>
-            <p className="tabular flex-none text-[1.25rem] font-bold max-lg:flex-1">{at >= 0 ? `${at + 1} di ${entries.length}` : acted[openKey] || entries.length === 0 ? (entries.length === 1 ? "Ancora una" : `Ancora ${entries.length}`) : "Dalla coda"}</p>
+            <p className="tabular flex-none text-[1.25rem] font-bold max-lg:flex-1">{at >= 0 ? `${at + 1} di ${entries.length}` : decided ? (entries.length === 0 ? "Finito" : entries.length === 1 ? "Ancora una" : `Ancora ${entries.length}`) : "Dalla coda"}</p>
             <ol className="relative flex min-w-0 flex-1 gap-2.5 overflow-x-auto p-1 max-lg:hidden">
                 {entries.map((e) => {
                     const still = e.calendar?.media.find((m) => m.kind === "image") ?? e.desk?.media?.find((m) => m.kind === "image");
@@ -292,10 +292,10 @@ export function DocumentSide({ entry, isSocial, act, busy, problem, plannedDate,
                         </div>
                     </div>
                 ))}
-                {act ? (
-                    <Landed entry={entry} act={act} next={next} onOpen={onOpen} />
-                ) : w?.patchState === "awaiting-publish" ? (
+                {w?.patchState === "awaiting-publish" ? (
                     <p className="font-semibold">La bozza è già in Sanity ({w.draftId ?? "drafts"}). Resta solo pubblicarla in Studio.</p>
+                ) : act ? (
+                    <Landed entry={entry} act={act} next={next} onOpen={onOpen} />
                 ) : isSocial ? (
                     <>
                         <button type="button" disabled={busy} onClick={() => onDecide("ready")} className="act-primary w-full" aria-describedby="pronto-aiuto">
