@@ -18,3 +18,5 @@ Labels are quoted as they read on screen.
 | Results | Natascia's reading is first; the numbers are in Italian; the explanation of the method is folded ("Come si leggono questi numeri"). |
 | Uploading footage | "Carica media" says that a finished post goes to "Proponi" instead. |
 | Sign out | In "Altro", on every screen size. |
+| Asking about a post | New: "Chiedi agli agenti" inside a post opened from "Oggi", and under "Gli agenti su questo post" in "I tuoi post". Choose who, write, "Manda". The post is named for you; answers are read there and in "Brief". |
+| Who corrects a post sent back | The person who proposed it. The agents leave it alone unless asked on the board. |

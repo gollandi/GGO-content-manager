@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { composePosts } from "../../lib/cancello/post-preview";
 import type { Decision, Entry } from "../../lib/cancello/gate-types";
+import { readHistory } from "../../lib/cancello/history";
 import { dayLabel } from "../../lib/social/submission-state";
 import { Sheet, useArmed } from "../Ui";
 import { proxyUrl } from "./AssetSheet";
@@ -21,8 +22,15 @@ export function channelsOf(entry: Entry): string[] {
 }
 export const where = (entry: Entry): string => join(channelsOf(entry)) || "canale non indicato";
 
-/** The name of the house's person a sent-back row goes to. */
-export const noteTo = (entry: Entry): string => (entry.target === "website" ? "Edmondo" : "Ernesto");
+/** Who proposed this post with their own tools, if a person did: the correction is theirs. */
+export function authorOf(entry: Entry): string | null {
+    const notes = entry.calendar?.notes ?? "";
+    if (!/^\[submission:[^\]]+\]/m.test(notes)) return null;
+    return readHistory(notes).events.find((e) => e.text.startsWith("Post finito proposto dal Cockpit."))?.by ?? null;
+}
+
+/** Who a sent-back row goes to. */
+export const noteTo = (entry: Entry): string => (entry.target === "website" ? "Edmondo" : authorOf(entry) ?? "Ernesto");
 
 function Failure({ error }: { error: string | null }) {
     return error ? <p className="notice mb-4" role="alert">{error}</p> : null;
@@ -84,7 +92,7 @@ export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDa
             )}
             {!buffer && (
                 <label className="label mt-4">
-                    Nota a {noteTo(entry)} <span className="hint font-normal">(facoltativa)</span>
+                    Nota a {entry.target === "website" ? "Edmondo" : "Ernesto"} <span className="hint font-normal">(facoltativa)</span>
                     <input value={note} onChange={(e) => onNote(e.target.value)} className="field mt-1.5" />
                 </label>
             )}
@@ -109,7 +117,7 @@ export function NoteSheet({ entry, busy, error, note, standing, onNote, onClose,
         <Sheet title="Che cosa va cambiato?" lead={<p className="text-soft">{entry.title}</p>} onClose={onClose}>
             <Failure error={error} />
             <label className="label">
-                La nota va a {noteTo(entry)} e resta sulla proposta
+                {authorOf(entry) ? `La nota va a ${authorOf(entry)}, che corregge il post` : `La nota va a ${noteTo(entry)} e resta sulla proposta`}
                 <textarea rows={6} value={note} onChange={(e) => onNote(e.target.value)} className="field mt-1.5" />
             </label>
             <div className="mt-5 grid gap-2">

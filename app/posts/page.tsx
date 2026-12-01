@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "../../components/Ui";
+import AskAgents from "../../components/social/AskAgents";
 import { uploadFile } from "../../lib/media/client-upload";
 import { eventWhen, readHistory } from "../../lib/cancello/history";
 import { comingDays, slotIsPast } from "../../lib/social/calendar-days";
@@ -31,6 +32,8 @@ function Card({ s, waiting, onWithdraw, onCorrect, busy }: {
     s: Sub; waiting: boolean; onWithdraw: (id: string) => void; onCorrect: (s: Sub) => void; busy: boolean;
 }) {
     const [asking, setAsking] = useState(false);
+    // Read only when opened: a list of thirty posts must not ask the board thirty times.
+    const [agents, setAgents] = useState(false);
     const back = sentBackByJJ(s);
     const { events } = readHistory(s.notes);
     return (
@@ -68,6 +71,12 @@ function Card({ s, waiting, onWithdraw, onCorrect, busy }: {
             )}
             <details className="mt-2"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">Il testo</summary><p className="max-w-[65ch] whitespace-pre-wrap">{[s.caption, s.hashtags].filter(Boolean).join("\n\n")}</p></details>
             {back && <button type="button" className={`mt-3 ${waiting ? "act-primary" : "act-quiet"}`} disabled={busy} onClick={() => onCorrect(s)}>Correggi e riproponi</button>}
+            {s.state === "registered" && !["Published", "Archived", "Deleted"].includes(s.status ?? "") && (
+                <details className="mt-2" onToggle={(e) => { if (e.currentTarget.open) setAgents(true); }}>
+                    <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Gli agenti su questo post</summary>
+                    {agents && <AskAgents post={{ title: s.title, line: [s.channels.join(", "), dayLabel(s.date)].filter(Boolean).join(", "), ref: `submission:${s.id}` }} />}
+                </details>
+            )}
             {s.withdrawable && (asking ? (
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                     <p className="font-semibold">Ritirare questo post? Non arriverà alla casa.</p>

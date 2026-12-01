@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHead } from "../../components/Ui";
 import type { BoardThreadView, BoardView } from "../../lib/board/types";
+import { idInWords, personName, threadTitle, WHO } from "../../lib/social/agents";
 import { STRATEGY_OUTLINE, routeRecipients, type BriefKind } from "../../lib/social/briefs";
 
 /**
@@ -13,29 +14,6 @@ import { STRATEGY_OUTLINE, routeRecipients, type BriefKind } from "../../lib/soc
  * second only to JJ's (JJ, 2026-12-01): the house enforces it. Nothing said here publishes
  * anything: every post still waits for JJ's approval.
  */
-
-const WHO: Record<string, string> = {
-    ernesto: "Ernesto, il piano social",
-    samantha: "Samantha, testi e risposte",
-    ginevra: "Ginevra, reel generativi",
-    greta: "Greta, montaggio",
-    titti: "Titti, girato grezzo",
-    natascia: "Natascia, i numeri",
-    edmondo: "Edmondo, il sito",
-    berenice: "Berenice, ricerca e argomenti",
-    daria: "Daria, pagine del sito",
-    emily: "Emily, newsletter",
-    ambrogio: "Ambrogio, se qualcosa non funziona (il lunedì)",
-    jj: "JJ",
-};
-
-/** The thread's id is the house's; people read its words: the date goes, the dashes too. */
-const threadTitle = (id: string): string => {
-    const words = id.replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/[-_]+/g, " ").trim();
-    return words ? words[0].toUpperCase() + words.slice(1) : id;
-};
-const NAMES: Record<string, string> = { jj: "JJ" };
-const personName = (h: string): string => NAMES[h] ?? h[0].toUpperCase() + h.slice(1);
 
 interface State { handle: string; recipients: string[]; board: BoardView }
 
@@ -52,7 +30,7 @@ function Thread({ t, handle, recipients, act, busy }: {
     return (
         <article className="border-t border-line py-7 first:border-t-0">
             <header className="flex flex-wrap items-baseline justify-between gap-x-4">
-                <h3 className="text-[1.25rem] font-bold tracking-[-0.015em]">{strategy ? "Strategia: " : ""}{threadTitle(t.threadId)}</h3>
+                <h3 className="min-w-0 break-words text-[1.25rem] font-bold tracking-[-0.015em]">{strategy ? "Strategia: " : ""}{threadTitle(t)}</h3>
                 <p className="text-soft">
                     {t.closed ? `chiusa da ${personName(t.closedBy ?? "")}` : "aperta"}{t.pending ? ", la casa la prende fra poco" : ""}
                 </p>
@@ -71,7 +49,7 @@ function Thread({ t, handle, recipients, act, busy }: {
             </ol>
             {!t.closed && (
                 <div className="mt-4 max-w-[62ch] space-y-3">
-                    <textarea aria-label={`Rispondi in ${threadTitle(t.threadId)}`} value={reply} onChange={(e) => setReply(e.target.value)} rows={2}
+                    <textarea aria-label={`Rispondi in ${threadTitle(t)}`} value={reply} onChange={(e) => setReply(e.target.value)} rows={2}
                         className="field" placeholder={others.length ? `Rispondi a ${others.map(personName).join(", ")}` : "Rispondi"} />
                     <div className="flex flex-wrap gap-2">
                         <button type="button" className="act-outline" disabled={busy || !reply.trim() || others.length === 0}
@@ -180,7 +158,7 @@ export default function BriefsPage() {
                         {state.board.rejected.length > 0 && (
                             <div className="notice mb-6">
                                 <p className="font-bold">Non accettati dalla casa</p>
-                                {state.board.rejected.map((r) => <p key={r.event.id}>{threadTitle(r.event.threadId)}: {r.reason}</p>)}
+                                {state.board.rejected.map((r) => <p key={r.event.id}>{idInWords(r.event.threadId)}: {r.reason}</p>)}
                             </div>
                         )}
                         <h2 className="document-title text-[1.75rem]">{open.length === 0 ? "Nessuna conversazione aperta" : open.length === 1 ? "Una conversazione aperta" : `${open.length} conversazioni aperte`}</h2>
