@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSession } from "next-auth/react";
 import { Icon } from "../../components/Ui";
 import AskAgents from "../../components/social/AskAgents";
 import { uploadFile } from "../../lib/media/client-upload";
@@ -28,8 +29,8 @@ interface Pick { key: string; file: File; url: string; uploadId?: string }
 
 const fileUrl = (id: string, name: string) => `/api/social/submissions/file?id=${id}&name=${name}`;
 
-function Card({ s, waiting, onWithdraw, onCorrect, busy }: {
-    s: Sub; waiting: boolean; onWithdraw: (id: string) => void; onCorrect: (s: Sub) => void; busy: boolean;
+function Card({ s, waiting, reader, onWithdraw, onCorrect, busy }: {
+    s: Sub; waiting: boolean; reader: boolean; onWithdraw: (id: string) => void; onCorrect: (s: Sub) => void; busy: boolean;
 }) {
     const [asking, setAsking] = useState(false);
     // Read only when opened: a list of thirty posts must not ask the board thirty times.
@@ -40,7 +41,7 @@ function Card({ s, waiting, onWithdraw, onCorrect, busy }: {
         <article className={`border-t border-line py-6 ${waiting ? "field-sun -mx-10 px-10 max-sm:-mx-5 max-sm:px-5" : ""}`}>
             <header className="flex flex-wrap items-baseline justify-between gap-x-4">
                 <h3 className="text-[1.25rem] font-bold tracking-[-0.015em]">{s.title}</h3>
-                <p className="font-semibold">{back && !waiting ? "Rimandato, riproposto" : submissionState(s)}</p>
+                <p className="font-semibold">{back && !waiting && !reader ? "Rimandato, riproposto" : submissionState(s)}</p>
             </header>
             <p className="text-soft">
                 {TYPE_LABEL[s.contentType] ?? s.contentType}, {s.channels.join(" e ")}. {s.date ? `Per ${dayLabel(s.date)}` : "Data da decidere"}, proposto {dayLabel(s.createdAt)}.
@@ -70,14 +71,14 @@ function Card({ s, waiting, onWithdraw, onCorrect, busy }: {
                 </div>
             )}
             <details className="mt-2"><summary className="flex min-h-11 cursor-pointer items-center font-semibold">Il testo</summary><p className="max-w-[65ch] whitespace-pre-wrap">{[s.caption, s.hashtags].filter(Boolean).join("\n\n")}</p></details>
-            {back && <button type="button" className={`mt-3 ${waiting ? "act-primary" : "act-quiet"}`} disabled={busy} onClick={() => onCorrect(s)}>Correggi e riproponi</button>}
-            {s.state === "registered" && !["Published", "Archived", "Deleted"].includes(s.status ?? "") && (
+            {back && !reader && <button type="button" className={`mt-3 ${waiting ? "act-primary" : "act-quiet"}`} disabled={busy} onClick={() => onCorrect(s)}>Correggi e riproponi</button>}
+            {!reader && s.state === "registered" && !["Published", "Archived", "Deleted"].includes(s.status ?? "") && (
                 <details className="mt-2" onToggle={(e) => { if (e.currentTarget.open) setAgents(true); }}>
                     <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Gli agenti su questo post</summary>
                     {agents && <AskAgents post={{ title: s.title, line: [s.channels.join(", "), dayLabel(s.date)].filter(Boolean).join(", "), ref: `submission:${s.id}` }} />}
                 </details>
             )}
-            {s.withdrawable && (asking ? (
+            {s.withdrawable && !reader && (asking ? (
                 <div className="mt-3 flex flex-wrap items-center gap-3">
                     <p className="font-semibold">Ritirare questo post? Non arriverà alla casa.</p>
                     <button type="button" className="act-outline" disabled={busy} onClick={() => onWithdraw(s.id)}>Sì, ritira</button>
@@ -168,6 +169,9 @@ function Preview({ type, picks, caption, hashtags }: { type: string; picks: Pick
 }
 
 export default function PostsPage() {
+    // Only the collaborator proposes (the route refuses anyone else): JJ reads the list.
+    const { data: session } = useSession();
+    const reader = Boolean(session?.user?.role) && session?.user?.role !== "social";
     const [subs, setSubs] = useState<Sub[] | null>(null);
     const [loadError, setLoadError] = useState("");
     const [view, setView] = useState<"new" | "mine">("new");
@@ -321,14 +325,14 @@ export default function PostsPage() {
         </div>
     );
 
-    if (view === "mine") return (
+    if (view === "mine" || reader) return (
         <div>
-            <header className="px-10 pb-6 pt-9 max-sm:px-5 max-sm:pt-6"><h1 className="document-title text-[2.5rem] max-sm:text-[2rem]">I tuoi post</h1></header>
-            {tabs}
+            <header className="px-10 pb-6 pt-9 max-sm:px-5 max-sm:pt-6"><h1 className="document-title text-[2.5rem] max-sm:text-[2rem]">{reader ? "Post proposti" : "I tuoi post"}</h1></header>
+            {!reader && tabs}
             <div className="max-w-4xl px-10 py-7 max-sm:px-5">
                 {message && <p className={`notice mb-5 ${message.bad ? "" : "notice-ok"}`} role={message.bad ? "alert" : "status"}>{message.text}</p>}
-                {loadError ? <p className="notice" role="alert">{loadError}</p> : subs === null ? <p className="text-soft">Apro…</p> : subs.length === 0 ? <p>Ancora nessuno. Il primo si porta da «Nuovo».</p>
-                    : subs.map((s) => <Card key={s.id} s={s} waiting={waiting.has(s.id)} onWithdraw={(id) => void withdraw(id)} onCorrect={correct} busy={busy} />)}
+                {loadError ? <p className="notice" role="alert">{loadError}</p> : subs === null ? <p className="text-soft">Apro…</p> : subs.length === 0 ? <p>Ancora nessuno.{reader ? "" : " Il primo si porta da «Nuovo»."}</p>
+                    : subs.map((s) => <Card key={s.id} s={s} waiting={!reader && waiting.has(s.id)} reader={reader} onWithdraw={(id) => void withdraw(id)} onCorrect={correct} busy={busy} />)}
             </div>
         </div>
     );

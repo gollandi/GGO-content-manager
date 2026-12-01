@@ -258,3 +258,40 @@ it("tells what happened in words and keeps the house's own markers for JJ", asyn
     expect(screen.getByText("Note della casa")).toBeTruthy();
     expect(screen.getByText("[page-story:abc]")).toBeTruthy();
 });
+
+describe("the queue", () => {
+    const draft = (n: number) => ({ rowId: `w${n}`, title: `Draft ${n}`, status: "Live", category: null, reviewDue: null, lastReviewed: null, liveUrl: null, url: "https://notion.so/w",
+        proposals: [], patch: { id: "p", title: null, rationale: null, sources: [], operations: [], sanityDocId: "d" }, patchState: "awaiting-publish", draftId: "drafts.d" });
+    const withSite = (website: unknown[], calendar: unknown[]) => vi.stubGlobal("fetch", vi.fn(async (_u: string, init?: RequestInit) => {
+        if (init?.method === "POST") { posts.push(JSON.parse(String(init.body))); return { ok: true, status: 200, json: async () => ({ ok: true }) } as Response; }
+        return { ok: true, status: 200, headers: new Headers(), json: async () => ({ ...state(calendar), website }) } as Response;
+    }));
+
+    it("gives no place to a website draft that has no act left here, and still lets it be read", async () => {
+        posts = [];
+        withSite([1, 2, 3, 4].map(draft), [row()]);
+        render(<ReviewPage />);
+        expect(await screen.findByRole("heading", { name: "Varicocele" })).toBeTruthy();
+        expect(screen.getByText("1 di 1")).toBeTruthy();
+        await press("Tutta la coda");
+        expect(screen.getByRole("heading", { name: "In Sanity, da pubblicare in Studio" })).toBeTruthy();
+        await press("Draft 2");
+        expect(screen.getByText(/La bozza è già in Sanity/)).toBeTruthy();
+    });
+
+    it("opens any post past the five, publishes that one, and keeps what happened in view", async () => {
+        serve([Array.from({ length: 7 }, (_, i) => row({ rowId: `r${i}`, title: `Post ${i}`, date: iso(i + 1) }))]);
+        render(<ReviewPage />);
+        expect(await screen.findByText("1 di 5")).toBeTruthy();
+        await press("Tutta la coda");
+        expect(screen.getByRole("heading", { name: "Altre 2 in coda" })).toBeTruthy();
+        await press(/^Post 6/);
+        expect(screen.getByRole("heading", { name: "Post 6" })).toBeTruthy();
+        expect(screen.getByText("Dalla coda")).toBeTruthy();
+        await press("Approva e pubblica…");
+        await arm();
+        await press("Sì, pubblica");
+        expect(posts).toEqual([expect.objectContaining({ rowId: "r6", decision: "approve", date: iso(7) })]);
+        expect(await screen.findByText(/^Approvato alle/)).toBeTruthy();
+    });
+});

@@ -41,8 +41,23 @@ async function listBlocks(pageId: string): Promise<Block[]> {
     return out;
 }
 
+/**
+ * Two reads rather than one: Notion accepts filter groups nested two deep and
+ * answers 400 to a third, which is what "open, or done and recent" needs.
+ */
 async function queryRows(): Promise<PageObjectResponse[]> {
     const since = new Date(Date.now() - RECENT_DONE_DAYS * 86_400_000).toISOString();
+    const open = await queryWhere([{ or: OPEN_STATUSES.map((s) => ({ property: "Status", select: { equals: s } })) }]);
+    const done = await queryWhere([
+        { property: "Status", select: { equals: "Done" } },
+        { timestamp: "last_edited_time", last_edited_time: { on_or_after: since } },
+    ]);
+    // A row closed between the two reads is in both.
+    return [...new Map([...open, ...done].map((r) => [r.id, r])).values()]
+        .sort((a, b) => b.created_time.localeCompare(a.created_time));
+}
+
+async function queryWhere(conditions: unknown[]): Promise<PageObjectResponse[]> {
     const rows: PageObjectResponse[] = [];
     let cursor: string | undefined;
     do {
@@ -53,10 +68,7 @@ async function queryRows(): Promise<PageObjectResponse[]> {
                 and: [
                     { property: "Type", select: { equals: DESK_TYPE } },
                     { property: "Item", title: { contains: "[yt:" } },
-                    { or: [
-                        ...OPEN_STATUSES.map((s) => ({ property: "Status", select: { equals: s } })),
-                        { and: [{ property: "Status", select: { equals: "Done" } }, { timestamp: "last_edited_time", last_edited_time: { on_or_after: since } }] },
-                    ] },
+                    ...conditions,
                 ],
             } as never,
             sorts: [{ timestamp: "created_time", direction: "descending" }],

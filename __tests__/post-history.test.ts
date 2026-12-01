@@ -65,3 +65,12 @@ describe("the coming days", () => {
         expect(slotIsPast(null, now)).toBe(false);
     });
 });
+
+import { operationViews } from "../lib/cancello/patches";
+
+it("a website change is shown whole: JJ approves what he can read", () => {
+    const long = "x".repeat(1500);
+    const [v] = operationViews({ operations: [{ type: "replace-text", anchorText: long, newText: long }] } as never);
+    expect(v.newText).toBe(long);
+    expect(v.anchorText).toBe(long);
+});

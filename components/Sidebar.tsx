@@ -44,8 +44,7 @@ const OWNER_MORE: Group[] = [
   {
     label: "Social",
     links: [
-      { href: "/posts", label: "Proponi un post" },
-      { href: "/briefs", label: "Brief" },
+      { href: "/posts", label: "Post proposti" },
       { href: "/performance", label: "Risultati" },
       { href: "/carico", label: "Il Carico" },
       { href: "/guida", label: "Guida" }
@@ -156,7 +155,7 @@ function PlaceLink({ place, active, count, hideOnPhone }: { place: Place; active
       <span className={place.short ? "max-lg:hidden" : undefined}>{place.label}</span>
       {place.short && <span className="lg:hidden">{place.short}</span>}
       {typeof count === "number" && count > 0 && (
-        <span className="tabular absolute right-4 top-1.5 min-w-[1.375rem] rounded-full bg-sun px-1.5 text-[14px] font-bold leading-[1.375rem] text-ink max-lg:right-[calc(50%-1.9rem)]">
+        <span className="tabular absolute left-[calc(50%+0.5rem)] top-0.5 min-w-[1.375rem] rounded-full bg-sun px-1.5 text-[14px] font-bold leading-[1.375rem] text-ink">
           {count}
           <span className="sr-only"> in attesa</span>
         </span>

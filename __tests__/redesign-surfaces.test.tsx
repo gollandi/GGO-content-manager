@@ -141,3 +141,13 @@ it("Aggiorna reads the collaborator's own posts again, also after a failed read"
     await press("Aggiorna");
     expect(await screen.findByRole("heading", { name: "JJ ti ha rimandato un post" })).toBeTruthy();
 });
+
+it("JJ reads the proposed posts and is not offered what only the collaborator may do", async () => {
+    session.role = "admin";
+    serve({ "/api/social/submissions": { submissions: [{ ...sub, withdrawable: true }] } });
+    const { container } = render(<PostsPage />);
+    expect(await screen.findByRole("heading", { name: "Post proposti" })).toBeTruthy();
+    expect(await screen.findByText("Controlli")).toBeTruthy();
+    expect(container.querySelector('input[type="file"]')).toBeNull();
+    for (const name of [/Correggi e riproponi/, /Ritira/, /Manda a JJ/]) expect(screen.queryByRole("button", { name })).toBeNull();
+});
