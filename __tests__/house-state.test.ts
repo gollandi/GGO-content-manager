@@ -173,6 +173,7 @@ describe("computeWeek", () => {
                 row({ id: "3", contentType: "Static", status: "Scheduled", date: "2026-08-31" }),
                 row({ id: "4", date: "2026-09-07" }), // next Monday — out
                 row({ id: "5", date: "2026-08-30" }), // last Sunday — out
+                row({ id: "6", status: "Archived" }), // dead — out
             ],
             NOW,
             5
@@ -181,6 +182,7 @@ describe("computeWeek", () => {
         expect(w.total).toBe(3);
         expect(w.published).toBe(1);
         expect(w.target).toBe(5);
+        expect([w.review, w.sealed, w.blocked]).toEqual([1, 1, 0]);
         expect(w.lanes).toEqual([
             { type: "Reel", draft: 0, inProduction: 0, review: 1, scheduled: 0, published: 1 },
             { type: "Static", draft: 0, inProduction: 0, review: 0, scheduled: 1, published: 0 },

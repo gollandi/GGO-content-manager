@@ -92,6 +92,10 @@ export interface Week {
     lanes: WeekLane[];
     total: number;
     published: number;
+    /** Waiting for JJ's decision, sealed (approved or scheduled), and blocked. */
+    review: number;
+    sealed: number;
+    blocked: number;
     /** Weekly target from COCKPIT_WEEKLY_TARGET; null = not set (never invented). */
     target: number | null;
 }
@@ -238,7 +242,7 @@ export function computeWeek(calendar: CalendarRow[], now: Date, target: number |
     const end = new Date(`${weekOf}T00:00:00Z`);
     end.setUTCDate(end.getUTCDate() + 7);
     const endIso = end.toISOString().slice(0, 10);
-    const inWeek = calendar.filter((r) => r.date && r.date.slice(0, 10) >= weekOf && r.date.slice(0, 10) < endIso);
+    const inWeek = calendar.filter((r) => r.status !== "Archived" && r.date && r.date.slice(0, 10) >= weekOf && r.date.slice(0, 10) < endIso);
     const lanes = new Map<string, WeekLane>();
     for (const r of inWeek) {
         const type = r.contentType || "Senza tipo";
@@ -259,6 +263,9 @@ export function computeWeek(calendar: CalendarRow[], now: Date, target: number |
         lanes: ordered,
         total: inWeek.length,
         published: ordered.reduce((n, l) => n + l.published, 0),
+        review: inWeek.filter((r) => r.status === "Review").length,
+        sealed: inWeek.filter((r) => r.status === "Approved" || r.status === "Scheduled").length,
+        blocked: inWeek.filter((r) => r.status === "Blocked").length,
         target,
     };
 }
