@@ -27,6 +27,7 @@ import { normaliseGgomed, normaliseCompass, type PifRow } from "../pif/normalise
 import { listRuns } from "../runner/store";
 import { listRetros } from "../retro/run";
 import { settle } from "../settle";
+import { londonDay } from "../social/calendar-month";
 import { cached, withFreshReads } from "../cache";
 import { snapshot as persistentSnapshot, snapshotsEnabled, type SnapshotFreshness } from "../cockpit/snapshots";
 import { deskFamily, gateCalendarIds, SEAL_CAP, shadowedByCalendar } from "./families";
@@ -238,11 +239,16 @@ export function mondayOf(now: Date): string {
 }
 
 export function computeWeek(calendar: CalendarRow[], now: Date, target: number | null): Week {
-    const weekOf = mondayOf(now);
+    // London days, as on /calendario, so the weekly line and the calendar agree around midnight in summer.
+    const weekOf = mondayOf(new Date(`${londonDay(now.toISOString())}T00:00:00Z`));
     const end = new Date(`${weekOf}T00:00:00Z`);
     end.setUTCDate(end.getUTCDate() + 7);
     const endIso = end.toISOString().slice(0, 10);
-    const inWeek = calendar.filter((r) => r.status !== "Archived" && r.date && r.date.slice(0, 10) >= weekOf && r.date.slice(0, 10) < endIso);
+    const inWeek = calendar.filter((r) => {
+        if (r.status === "Archived" || !r.date) return false;
+        const day = londonDay(r.date);
+        return day >= weekOf && day < endIso;
+    });
     const lanes = new Map<string, WeekLane>();
     for (const r of inWeek) {
         const type = r.contentType || "Senza tipo";
@@ -357,11 +363,20 @@ async function build(now: Date, revalidateCancello = false): Promise<HouseState>
     };
 }
 
+/**
+ * A persisted snapshot survives a deploy, so one written by older code can lack fields
+ * the page now reads; such a snapshot is rebuilt rather than served with blanks.
+ */
+export function isCompleteHouseState(state: HouseState): boolean {
+    return Array.isArray(state.errors) && state.errors.length === 0 &&
+        Boolean(state.awaiting && state.night && state.week && state.editorial && state.pif && state.runs) &&
+        typeof state.week?.review === "number" && typeof state.week?.sealed === "number" && typeof state.week?.blocked === "number";
+}
+
 export function getHouseState({ refresh = false, revalidate = false } = {}): Promise<HouseState> {
     if (snapshotsEnabled()) return persistentSnapshot("house", () => withFreshReads(() => build(new Date(), true)), {
         ttlMs: 5 * 60_000, revalidate: refresh || revalidate,
-        valid: (state) => Array.isArray(state.errors) && state.errors.length === 0 &&
-            Boolean(state.awaiting && state.night && state.week && state.editorial && state.pif && state.runs),
+        valid: isCompleteHouseState,
     });
     if (refresh || revalidate) return build(new Date(), revalidate);
     return cached("house:state", () => build(new Date()), HOUSE_TTL_MS);
