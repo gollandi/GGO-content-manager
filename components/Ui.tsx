@@ -15,6 +15,7 @@ const PATHS = {
   question: <><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3" /><path d="M12 18.5v.01" /></>,
   comment: <path d="M4 5.5h16v10.5h-9L7 19.5V16H4z" />,
   people: <><circle cx="9" cy="9" r="3" /><path d="M3.5 19c.5-3.3 2.6-5 5.5-5s5 1.7 5.5 5" /><path d="M15.5 6.3a3 3 0 0 1 0 5.4M17 14.4c2 .6 3.2 2.1 3.5 4.6" /></>,
+  calendar: <><rect x="4" y="6" width="16" height="14" rx="1" /><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4" /></>,
   site: <><rect x="4" y="5" width="16" height="14" rx="1" /><path d="M4 9.5h16" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   pencil: <><path d="m5 19 .8-3.8L16 5l3 3L8.8 18.2z" /><path d="m13.5 7.5 3 3" /></>,

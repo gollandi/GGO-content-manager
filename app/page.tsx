@@ -104,11 +104,17 @@ function facts(s: HouseState): Fact[] {
   const produced = daysAgo(n?.lastProductiveAt ?? null);
   return [
     {
-      href: "/casa-di-ernesto",
+      href: "/calendario",
       label: "Questa settimana",
       value: !w ? "il calendario non risponde"
         : w.total === 0 ? `nessuna uscita in calendario dal ${fmtDate(w.weekOf)}`
-        : w.target ? `${w.published} pubblicate su ${w.target}, ${w.total} in calendario` : `${w.published} pubblicate, ${w.total} in calendario`,
+        : [
+            `${w.published} pubblicate${w.target ? ` su ${w.target}` : ""}`,
+            `${w.sealed} approvate o programmate`,
+            `${w.review} da decidere`,
+            w.blocked ? `${w.blocked} bloccate` : null,
+            `${w.total - w.published - w.sealed - w.review - w.blocked} in preparazione`,
+          ].filter(Boolean).join(", "),
       look: !w || w.total === 0,
     },
     {

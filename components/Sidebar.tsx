@@ -36,6 +36,7 @@ const OWNER_PLACES: Place[] = [
   { href: "/review", label: "Il Cancello", short: "Cancello", icon: "gate", count: "editorial" },
   { href: "/questioni", label: "Le Questioni", short: "Questioni", icon: "question", count: "questions" },
   { href: "/comments", label: "Commenti", icon: "comment" },
+  { href: "/calendario", label: "Calendario", icon: "calendar" },
   { href: "/casa-di-ernesto", label: "Gli agenti", short: "Agenti", icon: "people" },
   { href: "/editorial", label: "Sito", icon: "site" }
 ];

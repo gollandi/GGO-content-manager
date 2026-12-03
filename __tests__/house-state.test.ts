@@ -4,6 +4,7 @@ import {
     computeAwaiting,
     computeNight,
     computeWeek,
+    isCompleteHouseState,
     computeEditorial,
     computePif,
     mondayOf,
@@ -173,6 +174,7 @@ describe("computeWeek", () => {
                 row({ id: "3", contentType: "Static", status: "Scheduled", date: "2026-08-31" }),
                 row({ id: "4", date: "2026-09-07" }), // next Monday — out
                 row({ id: "5", date: "2026-08-30" }), // last Sunday — out
+                row({ id: "6", status: "Archived" }), // dead — out
             ],
             NOW,
             5
@@ -181,10 +183,25 @@ describe("computeWeek", () => {
         expect(w.total).toBe(3);
         expect(w.published).toBe(1);
         expect(w.target).toBe(5);
+        expect([w.review, w.sealed, w.blocked]).toEqual([1, 1, 0]);
         expect(w.lanes).toEqual([
             { type: "Reel", draft: 0, inProduction: 0, review: 1, scheduled: 0, published: 1 },
             { type: "Static", draft: 0, inProduction: 0, review: 0, scheduled: 1, published: 0 },
         ]);
+    });
+    it("places a timed row on its London day, as the calendar does", () => {
+        const w = computeWeek(
+            [
+                row({ id: "1", date: "2026-08-30T23:30:00.000Z" }), // Mon 31 Aug 00:30 BST — in
+                row({ id: "2", date: "2026-09-06T23:30:00.000Z" }), // Mon 7 Sep 00:30 BST — out
+                row({ id: "3", status: "Blocked" }),
+            ],
+            new Date("2026-08-30T23:30:00.000Z"), // already Monday in London
+            null
+        );
+        expect(w.weekOf).toBe("2026-08-31");
+        expect(w.total).toBe(2);
+        expect(w.blocked).toBe(1);
     });
 });
 
@@ -229,5 +246,14 @@ describe("the gate shows at most five acts (JJ, 27/11/2026)", () => {
         expect(a.held).toBe(5);
         expect(a.desk).toBe(4);
         expect(a.social).toBe(6);
+    });
+});
+
+describe("isCompleteHouseState", () => {
+    it("rejects a snapshot written before the week counted decisions", () => {
+        const week = { weekOf: "2026-08-31", lanes: [], total: 0, published: 0, target: null };
+        const base = { errors: [], awaiting: {}, night: {}, editorial: {}, pif: {}, runs: {} };
+        expect(isCompleteHouseState({ ...base, week } as never)).toBe(false);
+        expect(isCompleteHouseState({ ...base, week: { ...week, review: 0, sealed: 0, blocked: 0 } } as never)).toBe(true);
     });
 });
