@@ -391,8 +391,8 @@ export default function ReviewPage() {
             return;
         }
         if (decision === "settle" && !window.confirm(opts.verdict === "sent"
-            ? "Hai trovato il post su Buffer o RobinReach? Non verrà più inviato."
-            : "Hai verificato che il post manca sia su Buffer sia su RobinReach? Potrà essere inviato di nuovo."
+            ? "Hai trovato il post in coda, programmato, in pubblicazione o pubblicato su Buffer o RobinReach? Una bozza non conta."
+            : "Hai verificato su Buffer e RobinReach che il post non è in coda, programmato, in pubblicazione o pubblicato? Potrà essere inviato di nuovo."
         )) return;
 
         if (inFlight.current) return;

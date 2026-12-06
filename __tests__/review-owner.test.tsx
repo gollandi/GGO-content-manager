@@ -103,7 +103,7 @@ describe("publishing takes two steps", () => {
         await press("Rimanda con una nota");
         fireEvent.change(screen.getByLabelText(/La nota va a Ernesto/), { target: { value: "Bozza di nota" } });
         await press("Annulla");
-        await press("instagram: Post trovato");
+        await press("instagram: Consegna trovata");
         expect(posts[0]).toMatchObject({ decision: "settle", verdict: "sent", sanityId: "s", comment: "" });
     });
 

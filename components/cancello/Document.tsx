@@ -299,7 +299,7 @@ export function DocumentSide({ entry, isSocial, act, busy, problem, plannedDate,
                         <p>{post.message}</p>
                         {post.reason && <p className="mt-1 font-normal">Risposta ricevuta: {post.reason}</p>}
                         <div className="mt-2.5 grid grid-cols-2 gap-2">
-                            {([["sent", "Post trovato"], ["not-sent", "Post assente su entrambi"]] as const).map(([verdict, label]) => (
+                            {([["sent", "Consegna trovata"], ["not-sent", "Nessuna consegna"]] as const).map(([verdict, label]) => (
                                 <button key={verdict} type="button" disabled={busy} className="act-quiet"
                                     onClick={() => onDecide("settle", { sanityId: post.sanityId, verdict })}
                                     aria-label={`${post.platform}: ${label}`}>

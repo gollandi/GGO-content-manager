@@ -75,7 +75,7 @@ export function withOtherFormats(ids: string[]): string[] {
 
 export function heldMessage(id: string): string {
     return `${platformLabel(id)}: la consegna non ha avuto una risposta certa. `
-        + "Controlla su Buffer e RobinReach prima di segnare in questa riga se c'è o non c'è.";
+        + "Controlla su Buffer e RobinReach se il post è in coda, programmato, in pubblicazione o pubblicato. Una bozza non conta.";
 }
 
 export type RestagePlan =
