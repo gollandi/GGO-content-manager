@@ -40,6 +40,20 @@ beforeEach(() => { sessionStorage.clear(); window.history.replaceState(null, "",
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("publishing takes two steps", () => {
+    it("requires a choice for each LinkedIn post and sends the selected destination", async () => {
+        serve([[row({ platforms: "LinkedIn" })]]);
+        render(<ReviewPage />);
+        await press("Approva e pubblica…");
+        await arm();
+        const button = screen.getByRole("button", { name: "Sì, pubblica" }) as HTMLButtonElement;
+        const select = screen.getByLabelText("Profilo LinkedIn") as HTMLSelectElement;
+        expect(select.value).toBe("");
+        expect(button.disabled).toBe(true);
+        fireEvent.change(select, { target: { value: "practice" } });
+        await press("Sì, pubblica");
+        expect(posts[0]).toMatchObject({ decision: "approve", linkedinDestination: "practice" });
+    });
+
     it("opens a confirmation that says what, where and when, and only its own button publishes", async () => {
         serve([[row()]]);
         render(<ReviewPage />);
@@ -192,7 +206,7 @@ describe("publishing takes two steps", () => {
         await press("Invia…");
         expect(posts).toEqual([]);
         await arm();
-        await press("Sì, invia a Buffer");
+        await press("Sì, invia");
         expect(posts[0]).toMatchObject({ decision: "send" });
     });
 

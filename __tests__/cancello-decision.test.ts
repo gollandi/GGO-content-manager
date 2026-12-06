@@ -5,7 +5,7 @@ const { retrieve, update } = vi.hoisted(() => ({ retrieve: vi.fn(), update: vi.f
 
 const { recordSendOrder, withdrawSendOrder } = vi.hoisted(() => ({ recordSendOrder: vi.fn(), withdrawSendOrder: vi.fn() }));
 vi.mock("../lib/cancello/send-orders", () => ({
-    recordSendOrder, withdrawSendOrder, sendOrderIds: () => new Set<string>(), sendOrderKey: (id: string) => id.replace(/-/g, "").toLowerCase(),
+    recordSendOrder, withdrawSendOrder, readLinkedInDestination: () => 'personal', sendOrderIds: () => new Set<string>(), sendOrderKey: (id: string) => id.replace(/-/g, "").toLowerCase(),
 }));
 vi.mock("../lib/notion/client", () => ({
     notion: { pages: { retrieve, update, create: vi.fn() } },
@@ -122,7 +122,29 @@ describe("Cancello decisions", () => {
         expect(result).toEqual(expect.objectContaining({ send: expect.objectContaining({ outcome: "awaiting-staging" }) }));
     });
 
-    it("the second flip hands the row to Buffer without touching its Notion status first", async () => {
+    it("saves the destination before a LinkedIn approval can defer to staging", async () => {
+        getRow.mockResolvedValue({ platforms: ["LinkedIn"], sanityIds: [] });
+        sendRow.mockResolvedValue({ outcome: "awaiting-staging", posts: [] });
+        const input = { rowId: "cal", target: "calendar", decision: "approve" } as const;
+        await expect(applyCancelloDecision(input, OWNER)).rejects.toThrow(/Scegli il profilo LinkedIn/);
+        expect(update).not.toHaveBeenCalled();
+        await applyCancelloDecision({ ...input, linkedinDestination: "practice" }, OWNER);
+        expect(recordSendOrder).toHaveBeenCalledWith("cal", "JJ", undefined, "practice");
+        expect(sendRow).toHaveBeenCalledWith("cal", expect.anything(), expect.objectContaining({ linkedinDestination: "practice" }));
+        expect(recordSendOrder.mock.invocationCallOrder.at(-1)!).toBeLessThan(sendRow.mock.invocationCallOrder.at(-1)!);
+    });
+
+    it("refuses to send a LinkedIn retry to a different profile than approved", async () => {
+        sendRow.mockClear();
+        getRow.mockResolvedValueOnce({ status: "Approved", platforms: ["LinkedIn"], sanityIds: [] });
+        await expect(applyCancelloDecision({
+            rowId: "cal", target: "calendar", decision: "send", linkedinDestination: "practice",
+        }, OWNER)).rejects.toThrow(/approvato per Giangiacomo Ollandini/);
+        expect(sendRow).not.toHaveBeenCalled();
+    });
+
+    it("the second flip hands the row to the publisher without touching its Notion status first", async () => {
+        getRow.mockResolvedValueOnce({ platforms: ["Instagram"], sanityIds: [] });
         sendRow.mockReset();
         sendRow.mockResolvedValue({ outcome: "handed-off", calendarStatus: "Scheduled", posts: [] });
 

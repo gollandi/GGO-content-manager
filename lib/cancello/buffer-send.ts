@@ -50,7 +50,9 @@ import { publishSocialPost } from "../sanity/social-publish";
 import {
     alreadySent, heldMessage, isHeld, isRefusal, otherFormatIds, platformLabel, recordIds, withOtherFormats,
 } from "./post-state";
-import { sendOrderIds, sendOrderKey, withdrawSendOrder } from "./send-orders";
+import { readLinkedInDestination, sendOrderIds, sendOrderKey, withdrawSendOrder } from "./send-orders";
+
+import type { LinkedInDestination } from "./linkedin-destination";
 
 type Props = Parameters<typeof prop>[0];
 
@@ -133,7 +135,8 @@ export interface SendDeps {
     fetchDocs(ids: string[]): Promise<SocialDoc[]>;
     lock(id: string, rev: string, set: Record<string, unknown>): Promise<unknown>;
     writeBack(id: string, set: Record<string, unknown>): Promise<unknown>;
-    postToSite(sanityId: string, action: "queue" | "publishNow"): Promise<SiteResult>;
+    postToSite(sanityId: string, action: "queue" | "publishNow", linkedinDestination?: LinkedInDestination): Promise<SiteResult>;
+    linkedinDestination?(rowId: string): LinkedInDestination | undefined;
     setRowStatus(rowId: string, status: string): Promise<unknown>;
     /** Publish the socialPost in Studio: drafts.<id> becomes <id>. */
     publish(sanityId: string): Promise<unknown>;
@@ -171,12 +174,13 @@ export interface SendOptions {
     budget?: { immediate: number };
     /** A post whose last attempt failed is retried only on JJ's click, never by the sweep. */
     retryFailed?: boolean;
+    linkedinDestination?: LinkedInDestination;
 }
 
 export async function sendRow(
     rowId: string,
     deps: SendDeps,
-    { budget = { immediate: 1 }, retryFailed = true }: SendOptions = {}
+    { budget = { immediate: 1 }, retryFailed = true, linkedinDestination }: SendOptions = {}
 ): Promise<RowResult> {
     const row = await deps.getRow(rowId);
     const base = { rowId, title: row.title };
@@ -247,6 +251,13 @@ export async function sendRow(
             continue;
         }
 
+        const isLinkedIn = platformLabel(id) === "LinkedIn";
+        const destination = isLinkedIn ? (linkedinDestination ?? deps.linkedinDestination?.(rowId)) : undefined;
+        if (isLinkedIn && !destination) {
+            posts.push({ sanityId: id, outcome: "deferred", detail: "Scegli il profilo LinkedIn da Invia nel Cancello." });
+            continue;
+        }
+
         const intent = pickIntent(draft.scheduledFor, deps.now());
         if (intent === "publishNow" && !rowUsedImmediate && budget.immediate <= 0) {
             posts.push({ sanityId: id, outcome: "deferred", intent, detail: "one immediate row per run" });
@@ -269,7 +280,7 @@ export async function sendRow(
             rowUsedImmediate = true;
         }
 
-        const result = await deps.postToSite(id, intent);
+        const result = await deps.postToSite(id, intent, destination);
         if (result.kind === "ok") {
             const p = result.payload;
             const set: Record<string, unknown> = {
@@ -412,7 +423,7 @@ export function siteBaseUrl(): string {
  * write scope (probed by a dry-run create). The cockpit prefers a dedicated
  * bearer when one is configured and otherwise presents its own write token.
  */
-async function postToSite(sanityId: string, action: "queue" | "publishNow"): Promise<SiteResult> {
+async function postToSite(sanityId: string, action: "queue" | "publishNow", linkedinDestination?: LinkedInDestination): Promise<SiteResult> {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     const bearer = process.env.GGOMED_PUBLISH_BEARER;
     if (bearer) headers.Authorization = `Bearer ${bearer}`;
@@ -422,7 +433,7 @@ async function postToSite(sanityId: string, action: "queue" | "publishNow"): Pro
         res = await fetch(`${siteBaseUrl()}/api/social-posts/publish`, {
             method: "POST",
             headers,
-            body: JSON.stringify({ action, sanityId, caller: "cockpit" }),
+            body: JSON.stringify({ action, sanityId, caller: "cockpit", ...(linkedinDestination ? { linkedinDestination } : {}) }),
             signal: AbortSignal.timeout(60_000),
         });
     } catch (err) {
@@ -452,6 +463,7 @@ export const liveDeps: SendDeps = {
     lock: (id, rev, set) => patchDraftIfRevision(id, rev, set, ["buffer.lastError"]),
     writeBack: (id, set) => patchDraft(id, set),
     postToSite,
+    linkedinDestination: (rowId) => readLinkedInDestination(rowId),
     publish: (sanityId) => publishSocialPost(sanityId),
     setRowStatus: (rowId, status) =>
         notion.pages.update({ page_id: rowId, properties: { Status: { select: { name: status } } } as never }),

@@ -26,7 +26,8 @@ import { findPatchForAsset } from "./patches";
 import { runHouseScript } from "./house";
 import { liveDeps, sendRow, settlePost, type SettleVerdict } from "./buffer-send";
 import { platformLabel, recordIds, restagePlan, type RestagePlan } from "./post-state";
-import { recordSendOrder, withdrawSendOrder } from "./send-orders";
+import { readLinkedInDestination, recordSendOrder, withdrawSendOrder } from "./send-orders";
+import { isLinkedInDestination, LINKEDIN_DESTINATIONS } from "./linkedin-destination";
 import { invalidateCancelloCache } from "./state";
 import { appendNote, formatNote, type NoteKind } from "./notes";
 import { mayAct, type CancelloAct } from "../auth/permissions";
@@ -57,6 +58,7 @@ export interface DecisionInput {
     target?: Target;
     /** Calendar only: JJ edited the proposed publish date before sealing. */
     date?: string;
+    linkedinDestination?: unknown;
     /** `settle` only: the post in doubt, and whether JJ found it on Buffer. */
     sanityId?: string;
     verdict?: SettleVerdict;
@@ -267,11 +269,30 @@ export async function applyCancelloDecision(input: DecisionInput, actor: Actor):
             return { rowId, status: label, notes: notes.text };
         }
 
-        // The second flip: JJ authorises the hand-off of an approved, staged
-        // row to Buffer. The row's status moves only when every post landed.
+        const linkedinDestination = isLinkedInDestination(input.linkedinDestination) ? input.linkedinDestination : undefined;
+        if (target === "calendar" && (decision === "approve" || decision === "send")) {
+            const facts = await liveDeps.getRow(rowId);
+            const stagedLinkedIn = facts?.sanityIds?.some((id) => platformLabel(id) === "LinkedIn");
+            const hasLinkedIn = stagedLinkedIn || facts?.platforms?.some((platform) => platform.toLowerCase().trim() === "linkedin");
+            if (hasLinkedIn) {
+                if (!linkedinDestination) throw new DecisionForbiddenError("Scegli il profilo LinkedIn per questo post.");
+                if (facts.status === "Approved") {
+                    const approved = readLinkedInDestination(rowId);
+                    if (approved && approved !== linkedinDestination) {
+                        const profile = LINKEDIN_DESTINATIONS.find((item) => item.value === approved)?.label;
+                        throw new DecisionForbiddenError(`Il post è stato approvato per ${profile}. Scegli lo stesso profilo per ritentare.`);
+                    }
+                    if (decision === "send" && stagedLinkedIn && !approved) {
+                        recordSendOrder(rowId, actor.email || "JJ", undefined, linkedinDestination);
+                    }
+                }
+            }
+        }
+
+        // JJ authorises the hand-off of an approved and staged row.
         if (decision === "send") {
             if (target !== "calendar") throw new Error("send applies to calendar rows only");
-            const send = await sendRow(rowId, liveDeps, { budget: { immediate: 1 }, retryFailed: true });
+            const send = await sendRow(rowId, liveDeps, { budget: { immediate: 1 }, retryFailed: true, ...(linkedinDestination ? { linkedinDestination } : {}) });
             if (send.outcome === "handed-off") withdrawSendOrder(rowId);
             return { rowId, status: send.calendarStatus ?? "Approved", send };
         }
@@ -344,7 +365,8 @@ export async function applyCancelloDecision(input: DecisionInput, actor: Actor):
         if (target === "calendar") {
             // Any decision of his replaces the one before: an approval records
             // the order to send, anything else withdraws it.
-            if (signsApproval) recordSendOrder(rowId, actor.email || "JJ");
+            if (signsApproval && linkedinDestination) recordSendOrder(rowId, actor.email || "JJ", undefined, linkedinDestination);
+            else if (signsApproval) recordSendOrder(rowId, actor.email || "JJ");
             else if (actor.role === "admin") withdrawSendOrder(rowId);
         }
 
@@ -353,7 +375,7 @@ export async function applyCancelloDecision(input: DecisionInput, actor: Actor):
         // now, otherwise the Buffer sweep sends the row once staging lands,
         // knowing it from the order recorded above.
         if (signsApproval) {
-            const send = await sendRow(rowId, liveDeps, { budget: { immediate: 1 }, retryFailed: false });
+            const send = await sendRow(rowId, liveDeps, { budget: { immediate: 1 }, retryFailed: false, ...(linkedinDestination ? { linkedinDestination } : {}) });
             if (send.outcome === "handed-off") withdrawSendOrder(rowId);
             return { rowId, status: send.calendarStatus ?? status, send, notes: notesText, ...(noteSkipped ? { noteSkipped } : {}) };
         }
