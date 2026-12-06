@@ -57,6 +57,20 @@ function harness(facts: CalendarRowFacts, docs: SocialDoc[], site: (id: string) 
 }
 
 describe("Buffer hand-off", () => {
+    it("defers an unselected LinkedIn post and sends a saved approval choice after staging", async () => {
+        const id = "social-row-1-linkedin-post";
+        const facts = row({ sanityIds: [id], platforms: ["LinkedIn"] });
+        const { deps, calls } = harness(facts, [draft(id)]);
+        const postToSite = vi.spyOn(deps, "postToSite");
+        expect((await sendRow("row-1", deps)).posts[0]).toMatchObject({ outcome: "deferred" });
+        expect(calls.lock).toHaveLength(0);
+        expect(postToSite).not.toHaveBeenCalled();
+
+        deps.linkedinDestination = () => "personal";
+        expect((await sendRow("row-1", deps)).outcome).toBe("handed-off");
+        expect(postToSite).toHaveBeenCalledWith(id, "queue", "personal");
+    });
+
     it("queues future posts, writes the Buffer fields back, and closes row and topic", async () => {
         const facts = row();
         const { deps, calls } = harness(facts, facts.sanityIds.map((id) => draft(id)));

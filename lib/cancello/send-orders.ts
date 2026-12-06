@@ -19,6 +19,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { authDir } from "../auth/users";
+import { isLinkedInDestination, type LinkedInDestination } from "./linkedin-destination";
 
 export interface SendOrder {
     rowId: string;
@@ -26,6 +27,7 @@ export interface SendOrder {
     approvedAt: string;
     /** The admin account that approved. */
     by: string;
+    linkedinDestination?: LinkedInDestination;
 }
 
 interface OrdersFile { version: 1; orders: SendOrder[] }
@@ -54,10 +56,10 @@ function write(file: OrdersFile): void {
 }
 
 /** Record JJ's approval of a row as an order to send it. Idempotent. */
-export function recordSendOrder(rowId: string, by: string, at = new Date()): void {
+export function recordSendOrder(rowId: string, by: string, at = new Date(), linkedinDestination?: LinkedInDestination): void {
     const file = read();
     const others = file.orders.filter((o) => norm(o.rowId) !== norm(rowId));
-    write({ version: 1, orders: [...others, { rowId, approvedAt: at.toISOString(), by }] });
+    write({ version: 1, orders: [...others, { rowId, approvedAt: at.toISOString(), by, ...(linkedinDestination ? { linkedinDestination } : {}) }] });
 }
 
 /** Withdraw the order (a later decision of JJ's, or the row has gone out). */
@@ -73,6 +75,11 @@ export function hasSendOrder(rowId: string): boolean {
 
 export function sendOrderIds(): Set<string> {
     return new Set(read().orders.map((o) => norm(o.rowId)));
+}
+
+export function readLinkedInDestination(rowId: string): LinkedInDestination | undefined {
+    const destination = read().orders.find((order) => norm(order.rowId) === norm(rowId))?.linkedinDestination;
+    return isLinkedInDestination(destination) ? destination : undefined;
 }
 
 export const sendOrderKey = norm;

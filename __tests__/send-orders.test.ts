@@ -26,6 +26,13 @@ describe("JJ's send orders", () => {
         expect(orders.hasSendOrder("abc-123")).toBe(false);
     });
 
+    it("reads the explicit LinkedIn choice after the order is saved", () => {
+        orders.recordSendOrder("abc-123", "owner@example.com", undefined, "practice");
+        expect(orders.readLinkedInDestination("abc123")).toBe("practice");
+        orders.withdrawSendOrder("abc123");
+        expect(orders.readLinkedInDestination("abc123")).toBeUndefined();
+    });
+
     it("starts empty: approvals from before the store existed authorise nothing", () => {
         expect(orders.sendOrderIds().size).toBe(0);
     });

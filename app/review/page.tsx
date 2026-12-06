@@ -1,5 +1,6 @@
 "use client";
 
+import type { LinkedInDestination } from "../../lib/cancello/linkedin-destination";
 import { SnapshotFreshness } from "../../components/SnapshotFreshness";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isTransientStateFailure, retryAfterSeconds, STATE_RETRY_SECONDS } from "../../lib/cancello/state-retry";
@@ -88,6 +89,7 @@ export default function ReviewPage() {
     const [notes, setNotes] = useState<Record<string, string>>({});
     /** Per-entry publish-date overrides: JJ corrects the proposed date before sealing. */
     const [dates, setDates] = useState<Record<string, string>>({});
+    const [linkedinDestination, setLinkedinDestination] = useState<LinkedInDestination | "">("");
     const [toast, setToast] = useState<string | null>(null);
     const [openKey, setOpenKey] = useState<string | null>(null);
     const [landed, setLanded] = useState<{ entry: Entry; act: { decision: Decision; at: number; problem?: string } } | null>(null);
@@ -382,7 +384,7 @@ export default function ReviewPage() {
         entry: Entry,
         decision: Decision,
         comment: string,
-        opts: { date?: string; sanityId?: string; verdict?: "sent" | "not-sent" } = {}
+        opts: { date?: string; sanityId?: string; verdict?: "sent" | "not-sent"; linkedinDestination?: LinkedInDestination | "" } = {}
     ) {
         if ((decision === "modify" || decision === "comment" || decision === "request") && !comment.trim()) {
             setError(isSocial ? "Scrivi cosa va cambiato: la nota resta sul post." : entry.target === "website"
@@ -420,6 +422,7 @@ export default function ReviewPage() {
                 body: JSON.stringify({
                     rowId: entry.rowId, decision, comment, target: entry.target,
                     ...(opts.date ? { date: opts.date } : {}),
+                    ...(opts.linkedinDestination ? { linkedinDestination: opts.linkedinDestination } : {}),
                     ...(decision === "settle" ? { sanityId: opts.sanityId, verdict: opts.verdict } : {}),
                 }),
             });
@@ -588,7 +591,7 @@ export default function ReviewPage() {
     const closeSheet = () => { if (!inFlight.current) setSheet(null); };
     const waitingHeld = held.filter((e) => !acted[e.key]).length;
     const sheetName = sheet?.key === open.key ? sheet.name : null;
-    const openSheet = (name: SheetName) => { setOpenKey(open.key); setError(null); setSheet({ name, key: open.key }); };
+    const openSheet = (name: SheetName) => { setOpenKey(open.key); setError(null); setLinkedinDestination(""); setSheet({ name, key: open.key }); };
 
     return (
         <>
@@ -643,9 +646,14 @@ export default function ReviewPage() {
                     note={note}
                     onNote={(value) => setNote(open.key, value)}
                     onClose={closeSheet}
+                    linkedinDestination={linkedinDestination}
+                    onLinkedInDestination={setLinkedinDestination}
                     onConfirm={() => void (open.family === "Buffer"
-                        ? decide(open, "send", note)
-                        : decide(open, "approve", note, open.target === "calendar" && plannedDate ? { date: plannedDate } : {}))}
+                        ? decide(open, "send", note, { linkedinDestination })
+                        : decide(open, "approve", note, {
+                            ...(open.target === "calendar" && plannedDate ? { date: plannedDate } : {}),
+                            linkedinDestination,
+                        }))}
                 />
             )}
             {sheetName === "note" && (

@@ -1,5 +1,7 @@
 "use client";
 
+import { LINKEDIN_DESTINATIONS, isLinkedInDestination, type LinkedInDestination } from "../../lib/cancello/linkedin-destination";
+
 import { useState } from "react";
 import { composePosts } from "../../lib/cancello/post-preview";
 import type { Decision, Entry } from "../../lib/cancello/gate-types";
@@ -40,10 +42,12 @@ function Failure({ error }: { error: string | null }) {
  * The second step of every approval. What goes out, where and when; the date
  * JJ can still change; then the act, armed a moment after the sheet opens.
  */
-export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDate, onDate, note, onNote, onClose, onConfirm }: {
+export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDate, onDate, note, onNote, onClose, onConfirm, linkedinDestination, onLinkedInDestination }: {
     entry: Entry; busy: boolean; error: string | null; plannedDate: string; needsDate: boolean; minDate: string;
     onDate: (value: string) => void; note: string; onNote: (value: string) => void;
     onClose: () => void; onConfirm: () => void;
+    linkedinDestination: LinkedInDestination | "";
+    onLinkedInDestination: (destination: LinkedInDestination | "") => void;
 }) {
     const armed = useArmed();
     const publishes = reachesPublic(entry);
@@ -52,6 +56,7 @@ export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDa
     const stills = posts.flatMap((p) => p.images).filter((m, i, all) => all.findIndex((x) => x.url === m.url) === i).slice(0, 10);
     const problems = posts.some((p) => p.problems.length > 0);
     const buffer = entry.family === "Buffer";
+    const hasLinkedIn = /\blinkedin\b/i.test(c?.platforms ?? "") || /-linkedin-post\b/i.test(c?.sanitySync ?? "");
     const day = dayLabel(plannedDate);
     const title = !publishes
         ? entry.target === "website" ? "Applica come bozza" : "Approva"
@@ -90,6 +95,18 @@ export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDa
                     )}
                 </label>
             )}
+            {hasLinkedIn && (
+                <label className="label mt-4">
+                    Profilo LinkedIn
+                    <select className="field mt-1.5" value={linkedinDestination} onChange={(event) => {
+                        const value = event.target.value;
+                        onLinkedInDestination(isLinkedInDestination(value) ? value : "");
+                    }}>
+                        <option value="">Scegli il profilo</option>
+                        {LINKEDIN_DESTINATIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                </label>
+            )}
             {!buffer && (
                 <label className="label mt-4">
                     Nota a {entry.target === "website" ? "Edmondo" : "Ernesto"} <span className="hint font-normal">(facoltativa)</span>
@@ -97,8 +114,8 @@ export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDa
                 </label>
             )}
             <div className="mt-6 grid gap-2">
-                <button type="button" className={publishes ? "act-publish min-h-14" : "act-primary min-h-14"} disabled={!armed || busy || (!buffer && needsDate)} onClick={onConfirm}>
-                    {busy ? "Un momento…" : !publishes ? (entry.target === "website" ? "Sì, applica come bozza" : "Sì, approva") : buffer ? "Sì, invia a Buffer" : c ? "Sì, pubblica" : "Sì, approva"}
+                <button type="button" className={publishes ? "act-publish min-h-14" : "act-primary min-h-14"} disabled={!armed || busy || (!buffer && needsDate) || (hasLinkedIn && !linkedinDestination)} onClick={onConfirm}>
+                    {busy ? "Un momento…" : !publishes ? (entry.target === "website" ? "Sì, applica come bozza" : "Sì, approva") : buffer ? "Sì, invia" : c ? "Sì, pubblica" : "Sì, approva"}
                 </button>
                 <button type="button" className="act-text" onClick={onClose}>Torna al post</button>
             </div>
