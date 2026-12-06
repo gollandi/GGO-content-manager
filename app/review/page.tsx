@@ -40,14 +40,14 @@ function whenLabel(iso: string): string {
     return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
 }
 
-/** One honest line on what reached Buffer — never "sent" for what did not. */
+/** Report the publisher hand-off — never "sent" for what did not. */
 function describeHandOff(send: HandOff | undefined): string {
     if (!send) return "Approvato";
     if (send.outcome === "awaiting-staging") return "Approvato: parte da solo appena i post sono preparati in Sanity";
     if (send.outcome === "not-approved") return "La riga non è approvata: niente da consegnare";
     if (send.outcome === "handed-off") {
         const studio = send.posts.some((p) => p.detail?.includes("not published in Studio")) ? " · Studio NON aggiornato" : " · pubblicato in Studio";
-        return (send.calendarStatus === "Published" ? "Uscito su Buffer" : "In coda su Buffer") + studio + " · argomento chiuso";
+        return (send.calendarStatus === "Published" ? "Pubblicato sul canale" : "In coda per la pubblicazione") + studio + " · argomento chiuso";
     }
     const problems = send.posts.filter((p) => p.outcome !== "sent" && p.outcome !== "already-sent");
     return `Consegna incompleta: ${problems.map((p) => p.outcome === "stuck" && p.detail ? p.detail : `${p.sanityId.replace(/^social-[0-9a-f-]+-/, "")} ${p.outcome}${p.detail ? ` (${p.detail})` : ""}`).join("; ")}`;
@@ -245,7 +245,7 @@ export default function ReviewPage() {
             // Approved and staged, not yet in Buffer. Since 27 November JJ's
             // approval sends every row by itself, so a row here is either on its
             // way (the next Buffer sweep sends it) or one approved under the old
-            // rule, which waits for "Invia a Buffer".
+            // rule, which waits for "Invia".
             ...state.calendar
                 .filter((row) => row.status === "Approved" && Boolean(row.sanitySync))
                 .map((row): Entry => ({
@@ -254,7 +254,7 @@ export default function ReviewPage() {
                     target: "calendar",
                     family: "Buffer",
                     title: row.title,
-                    stateLabel: ["Approvato · non ancora su Buffer",
+                    stateLabel: ["Approvato · in attesa di consegna",
                         row.contentType, row.platforms, row.date].filter(Boolean).join(" · "),
                     dueDays: daysUntil(row.date),
                     hasMedia: row.media.length > 0,
@@ -391,8 +391,8 @@ export default function ReviewPage() {
             return;
         }
         if (decision === "settle" && !window.confirm(opts.verdict === "sent"
-            ? "Confermi che il post è su Buffer? Non verrà più inviato."
-            : "Confermi che su Buffer il post non c'è? Potrà essere inviato di nuovo."
+            ? "Hai trovato il post su Buffer o RobinReach? Non verrà più inviato."
+            : "Hai verificato che il post manca sia su Buffer sia su RobinReach? Potrà essere inviato di nuovo."
         )) return;
 
         if (inFlight.current) return;
@@ -465,7 +465,7 @@ export default function ReviewPage() {
                 decision === "send" || (decision === "approve" && result.send)
                     ? describeHandOff(result.send)
                     : decision === "approve"
-                    ? (result.awaitingSecondFlip ? "Approvato: quando i post sono pronti resta «Invia a Buffer»" : "Approvato")
+                    ? (result.awaitingSecondFlip ? "Approvato: quando i post sono pronti resta «Invia»" : "Approvato")
                     : decision === "modify" ? "Rimandato con la nota"
                     : decision === "done" ? "Chiuso: non tornerà a chiedere"
                     : decision === "delete" ? "Eliminato: non tornerà nel Cancello"
@@ -697,7 +697,7 @@ function QueueList({ title, entries, acted, openKey, onOpen }: {
         ["Da pubblicare, clip e script", (e) => e.family === "Desk"],
         ["Sito", (e) => e.family === "Website"],
         ["Post social", (e) => e.family === "Social" && !slotPassed(e)],
-        ["Approvati, non ancora su Buffer", (e) => e.family === "Buffer"],
+        ["Approvati, in attesa di consegna", (e) => e.family === "Buffer"],
         ["Data passata, serve una data nuova", (e) => e.family === "Social" && slotPassed(e)],
     ];
     return (

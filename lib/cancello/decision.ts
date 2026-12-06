@@ -276,14 +276,14 @@ export async function applyCancelloDecision(input: DecisionInput, actor: Actor):
             return { rowId, status: send.calendarStatus ?? "Approved", send };
         }
 
-        // A send that had no certain answer: JJ looked on Buffer and says what
+        // A send that had no certain answer: JJ checked both publishers and says what
         // he found. Nothing is sent and the row's status stays where it is,
         // unless this was the last post it was waiting for.
         if (decision === "settle") {
             const { sanityId, verdict } = input;
             if (!sanityId || (verdict !== "sent" && verdict !== "not-sent")) throw new Error("settle: servono sanityId e verdict (sent / not-sent)");
             const settled = await settlePost(rowId, sanityId, verdict, liveDeps);
-            const finding = `${platformLabel(sanityId)}: ${verdict === "sent" ? "è su Buffer" : "non è su Buffer"}`;
+            const finding = `${platformLabel(sanityId)}: ${verdict === "sent" ? "consegna verificata" : "assente su Buffer e RobinReach"}`;
             // The verdict already stands; a note that cannot be saved must not deny it.
             try {
                 const notes = await appendedNotes(rowId, target, actor, "note", comment ? `${finding}. ${comment}` : finding);
