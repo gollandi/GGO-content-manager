@@ -364,7 +364,7 @@ export async function settlePost(
     // running it, and a post not on Buffer yet could arrive after JJ looked.
     const lastAttemptedAt = draft.buffer?.lastAttemptedAt;
     if (lastAttemptedAt && deps.now().getTime() - new Date(lastAttemptedAt).getTime() < SEND_IN_FLIGHT_MS) {
-        throw new Error(`${platformLabel(sanityId)}: la consegna può essere ancora in corso, ricontrolla su Buffer tra cinque minuti`);
+        throw new Error(`${platformLabel(sanityId)}: la consegna può essere ancora in corso, ricontrolla su Buffer e RobinReach tra cinque minuti`);
     }
     if (verdict === "not-sent") {
         await deps.lock(draft._id, draft._rev, { "buffer.status": "failed" });
@@ -422,7 +422,7 @@ async function postToSite(sanityId: string, action: "queue" | "publishNow"): Pro
         res = await fetch(`${siteBaseUrl()}/api/social-posts/publish`, {
             method: "POST",
             headers,
-            body: JSON.stringify({ action, sanityId }),
+            body: JSON.stringify({ action, sanityId, caller: "cockpit" }),
             signal: AbortSignal.timeout(60_000),
         });
     } catch (err) {
@@ -430,8 +430,12 @@ async function postToSite(sanityId: string, action: "queue" | "publishNow"): Pro
     }
     const payload = (await res.json().catch(() => null)) as (SitePayload & { error?: string }) | null;
     if (res.status === 409) return { kind: "conflict" };
-    if (!res.ok || !payload) {
+    if (!res.ok) {
         return { kind: "error", status: res.status, message: payload?.error || `HTTP ${res.status}` };
+    }
+    if (typeof payload?.postId !== "string" || !payload.postId.trim()
+        || !["published", "scheduled", "queued"].includes(payload.status ?? "")) {
+        return { kind: "error", status: 502, message: "Il servizio di pubblicazione non ha restituito una ricevuta valida." };
     }
     return { kind: "ok", payload };
 }

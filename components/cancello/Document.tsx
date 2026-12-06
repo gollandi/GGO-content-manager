@@ -194,7 +194,7 @@ export function DocumentSide({ entry, isSocial, act, busy, problem, plannedDate,
             ["Dove", <>{where(entry)}{elsewhere.length > 0 && <span className="block font-normal text-soft">{elsewhere.join(", ")}: non si pubblica da qui</span>}</>],
             ["Quando", day ? <>{day}{passed && <span className="block text-alarm">{isSocial ? "La data è passata: ne sceglie una JJ" : "La data è passata"}</span>}</> : "Data da decidere"],
             ["Cosa", [...new Set(posts.map((p) => whatItIs(p)))].join("; ")],
-            ...(entry.family === "Buffer" ? [["Stato", "Approvato, non ancora su Buffer"] as [string, string]] : []),
+            ...(entry.family === "Buffer" ? [["Stato", "Approvato, in attesa di consegna"] as [string, string]] : []),
             ...(!isSocial && c.orderedBy === "JJ" ? [["Nasce da", "Un tuo ordine"] as [string, string]] : []),
         ]
         : d
@@ -292,14 +292,14 @@ export function DocumentSide({ entry, isSocial, act, busy, problem, plannedDate,
             <div className="sticky bottom-0 z-30 space-y-2.5 border-t border-line bg-white px-9 py-5 max-lg:bottom-[calc(4.6rem+env(safe-area-inset-bottom))] max-lg:px-6 max-lg:py-3 max-sm:px-5">
                 {problem}
                 {!isSocial && !act && c?.heldUnreadable && (
-                    <p className="notice" role="alert">Non riesco a leggere da Sanity lo stato della consegna: un post potrebbe essere già su Buffer.</p>
+                    <p className="notice" role="alert">Non riesco a leggere da Sanity lo stato della consegna: un post potrebbe essere già su Buffer o RobinReach.</p>
                 )}
                 {!isSocial && !act && c?.held?.map((post) => (
                     <div key={post.sanityId} className="notice" role="alert">
                         <p>{post.message}</p>
                         {post.reason && <p className="mt-1 font-normal">Risposta ricevuta: {post.reason}</p>}
                         <div className="mt-2.5 grid grid-cols-2 gap-2">
-                            {([["sent", "È su Buffer"], ["not-sent", "Non è su Buffer"]] as const).map(([verdict, label]) => (
+                            {([["sent", "Consegna trovata"], ["not-sent", "Nessuna consegna"]] as const).map(([verdict, label]) => (
                                 <button key={verdict} type="button" disabled={busy} className="act-quiet"
                                     onClick={() => onDecide("settle", { sanityId: post.sanityId, verdict })}
                                     aria-label={`${post.platform}: ${label}`}>
@@ -326,7 +326,7 @@ export function DocumentSide({ entry, isSocial, act, busy, problem, plannedDate,
                 ) : (
                     <>
                         <button type="button" disabled={busy} onClick={onPublish} className={`w-full ${reachesPublic(entry) ? "act-publish" : "act-primary"}`}>
-                            {entry.family === "Buffer" ? "Invia a Buffer…"
+                            {entry.family === "Buffer" ? "Invia…"
                                 : entry.target === "website" ? (w?.patch ? "Applica come bozza…" : "Commissiona a Edmondo…")
                                 : c ? "Approva e pubblica…" : "Approva…"}
                         </button>

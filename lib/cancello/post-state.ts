@@ -74,8 +74,8 @@ export function withOtherFormats(ids: string[]): string[] {
 }
 
 export function heldMessage(id: string): string {
-    return `${platformLabel(id)}: la consegna non ha avuto una risposta certa, Buffer potrebbe avere già il post. `
-        + "Controlla su Buffer e segna in questa riga se c'è o non c'è.";
+    return `${platformLabel(id)}: la consegna non ha avuto una risposta certa. `
+        + "Controlla su Buffer e RobinReach se il post è in coda, programmato, in pubblicazione o pubblicato. Una bozza non conta.";
 }
 
 export type RestagePlan =
@@ -115,7 +115,7 @@ export function restagePlan(ids: string[], docs: PostRecord[], platforms: string
     if (draftOnly) {
         return {
             kind: "blocked",
-            reason: `${platformLabel(draftOnly)} è già su Buffer ma non risulta pubblicato in Studio. `
+            reason: `${platformLabel(draftOnly)} è già stato consegnato ma non risulta pubblicato in Studio. `
                 + "Pubblica quel documento in Studio, poi approva: così le altre piattaforme ricevono la versione corretta.",
         };
     }

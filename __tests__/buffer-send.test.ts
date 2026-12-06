@@ -12,7 +12,7 @@ vi.mock("../lib/sanity/write-client", () => ({
 vi.mock("../lib/sanity/social-publish", () => ({ publishSocialPost: vi.fn() }));
 
 import {
-    alreadySent, calendarFactsFromPage, pickIntent, rowChangedState, sendRow, settlePost, sweepOrderedRows,
+    alreadySent, calendarFactsFromPage, liveDeps, pickIntent, rowChangedState, sendRow, settlePost, sweepOrderedRows,
     type CalendarRowFacts, type SendDeps, type SiteResult, type SocialDoc,
 } from "../lib/cancello/buffer-send";
 
@@ -197,7 +197,7 @@ describe("Buffer hand-off", () => {
 
         expect(result.outcome).toBe("partial");
         expect(result.posts[0].outcome).toBe("stuck");
-        expect(result.posts[0].detail).toMatch(/Controlla su Buffer/);
+        expect(result.posts[0].detail).toMatch(/Controlla su Buffer e RobinReach/);
         expect(rowChangedState(result)).toBe(true);
         // The lock stays; only the reason is recorded.
         expect(calls.writeBack).toEqual([{ id: "drafts.social-row-1-instagram-carousel", set: expect.objectContaining({ "buffer.lastError": message }) }]);
@@ -254,7 +254,7 @@ describe("Buffer hand-off", () => {
             expect(asked).toContain("drafts.social-row-1-instagram-carousel");
             expect(asked).toContain("social-row-1-instagram-carousel");
             expect(result.posts.map((p) => p.outcome)).toEqual(["stuck", "sent"]);
-            expect(result.posts[0].detail).toMatch("postId" in buffer ? /togli Instagram/ : /Controlla su Buffer/);
+            expect(result.posts[0].detail).toMatch("postId" in buffer ? /togli Instagram/ : /Controlla su Buffer e RobinReach/);
             expect(calls.site.map((c) => c.id)).toEqual(["social-row-1-facebook-post"]);
             expect(calls.rowStatus).toEqual([]);
         }
@@ -513,5 +513,23 @@ describe("JJ settles a post whose send had no certain answer", () => {
         expect((await settlePost("row-1", ID, "sent", open.deps)).send).toBeUndefined();
         expect(open.calls.site).toEqual([]);
         expect(open.calls.rowStatus).toEqual([]);
+    });
+});
+
+describe("Cockpit publisher request", () => {
+    it("identifies the Cockpit caller and holds an unusable success response", async () => {
+        const fetchMock = vi.fn(async () => Response.json({ status: "queued" }));
+        vi.stubGlobal("fetch", fetchMock);
+        vi.stubEnv("GGOMED_PUBLISH_BEARER", "test-bearer");
+        try {
+            await expect(liveDeps.postToSite("social-1", "publishNow"))
+                .resolves.toMatchObject({ kind: "error", status: 502 });
+            expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/api/social-posts/publish"), expect.objectContaining({
+                body: JSON.stringify({ action: "publishNow", sanityId: "social-1", caller: "cockpit" }),
+            }));
+        } finally {
+            vi.unstubAllGlobals();
+            vi.unstubAllEnvs();
+        }
     });
 });

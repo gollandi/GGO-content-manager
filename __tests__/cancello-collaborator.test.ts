@@ -175,7 +175,7 @@ describe("JJ's acts are attributed and keep the history", () => {
     it("refuses to approve a row with a post in doubt, and writes nothing, until JJ settles it", async () => {
         for (const status of ["Review", "Draft"]) {
             stagedAs([{ _id: `drafts.${IG}`, status: "approved", buffer: { status: "sending", lastError: "timeout" } }], status);
-            await expect(approve()).rejects.toThrow(/Instagram.*Controlla su Buffer/);
+            await expect(approve()).rejects.toThrow(/Instagram.*Controlla su Buffer e RobinReach/);
             expect(update).not.toHaveBeenCalled();
             expect(recordSendOrder).not.toHaveBeenCalled();
             expect(sendRow).not.toHaveBeenCalled();
@@ -238,7 +238,7 @@ describe("JJ's acts are attributed and keep the history", () => {
         settlePost.mockResolvedValue({ send: { outcome: "handed-off", calendarStatus: "Scheduled", posts: [] } });
         const act = { rowId: "r", target: "calendar" as const, decision: "settle" as const, sanityId: IG, verdict: "sent" as const };
         expect((await applyCancelloDecision(act, OWNER)).status).toBe("Scheduled");
-        expect(writtenNotes()).toMatch(/Instagram: è su Buffer$/);
+        expect(writtenNotes()).toMatch(/Instagram: consegna verificata$/);
         expect(withdrawSendOrder).toHaveBeenCalledWith("r");
 
         update.mockRejectedValue(new Error("Notion down"));
@@ -265,7 +265,7 @@ describe("JJ's acts are attributed and keep the history", () => {
         settlePost.mockResolvedValue({ detail: undefined });
         await applyCancelloDecision({ ...settle, verdict: "not-sent" }, OWNER);
         expect(settlePost).toHaveBeenCalledWith("r", IG, "not-sent", expect.anything());
-        expect(writtenNotes()).toMatch(/· JJ\] Instagram: non è su Buffer$/);
+        expect(writtenNotes()).toMatch(/· JJ\] Instagram: assente su Buffer e RobinReach$/);
         expect(update.mock.calls.at(-1)![0].properties.Status).toBeUndefined();
         expect(recordSendOrder).not.toHaveBeenCalled();
         expect(withdrawSendOrder).not.toHaveBeenCalled();

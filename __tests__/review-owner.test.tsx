@@ -91,7 +91,7 @@ describe("publishing takes two steps", () => {
     it("says an overdue approved row goes out at once", async () => {
         serve([[row({ status: "Approved", sanitySync: "staged", date: iso(-2) })]]);
         render(<ReviewPage />);
-        await press("Invia a Buffer…");
+        await press("Invia…");
         expect(screen.getByRole("heading", { name: "Esce al pubblico subito" })).toBeTruthy();
         expect(screen.getByText(/se manca o è passata, escono subito/)).toBeTruthy();
     });
@@ -103,7 +103,7 @@ describe("publishing takes two steps", () => {
         await press("Rimanda con una nota");
         fireEvent.change(screen.getByLabelText(/La nota va a Ernesto/), { target: { value: "Bozza di nota" } });
         await press("Annulla");
-        await press("instagram: È su Buffer");
+        await press("instagram: Consegna trovata");
         expect(posts[0]).toMatchObject({ decision: "settle", verdict: "sent", sanityId: "s", comment: "" });
     });
 
@@ -189,7 +189,7 @@ describe("publishing takes two steps", () => {
     it("confirms a hand-off to Buffer too", async () => {
         serve([[row({ status: "Approved", sanitySync: "staged" })]]);
         render(<ReviewPage />);
-        await press("Invia a Buffer…");
+        await press("Invia…");
         expect(posts).toEqual([]);
         await arm();
         await press("Sì, invia a Buffer");
