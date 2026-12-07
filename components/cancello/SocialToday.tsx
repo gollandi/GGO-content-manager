@@ -12,8 +12,8 @@ import { proxyUrl } from "./AssetSheet";
 
 /**
  * The social media manager's day, in the order it matters: what JJ sent
- * back, what to check before JJ, where their own posts stand, the comments,
- * and the way to bring a new post.
+ * back, what to check before JJ, where their own posts stand, and how to
+ * hand over footage or a finished post.
  */
 
 const STEPS = ["In preparazione sul server", "Controllo della casa", "Aspetta JJ", "Pubblicato"];
@@ -46,7 +46,6 @@ export default function SocialToday({ heading, problem, freshness, reload, loadi
 }) {
     const { data: session } = useSession();
     const [subs, setSubs] = useState<SubmissionView[] | "unreadable" | null>(null);
-    const [drafts, setDrafts] = useState<number | null>(null);
 
     useEffect(() => {
         let gone = false;
@@ -54,21 +53,14 @@ export default function SocialToday({ heading, problem, freshness, reload, loadi
             .then((r) => (r.ok ? r.json() : Promise.reject(new Error())))
             .then((j) => { if (!gone) setSubs(Array.isArray(j.submissions) ? j.submissions : "unreadable"); })
             .catch(() => { if (!gone) setSubs("unreadable"); });
-        fetch("/api/social/comments", { cache: "no-store" })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((j) => {
-                if (gone || !Array.isArray(j?.rows)) return;
-                setDrafts(j.rows.filter((r: { status: string | null; latestDraft: unknown; ready?: unknown[] }) =>
-                    r.status === "Pending" && r.latestDraft && !(r.ready?.length)).length);
-            })
-            .catch(() => undefined);
         return () => { gone = true; };
     }, [refreshes]);
 
     const mine = Array.isArray(subs) ? subs : [];
     const back = waitingForCorrection(mine);
     const toCheck = entries.filter((e) => !e.mark);
-    const checked = entries.filter((e) => e.mark);
+    const changes = entries.filter((e) => e.mark?.kind === "changes");
+    const checked = entries.filter((e) => e.mark?.kind === "ready");
     const name = session?.user?.name?.split(" ")[0] ?? "";
     const line = back.length === 1 ? "JJ aspetta una tua correzione."
         : back.length > 1 ? `JJ aspetta ${back.length} tue correzioni.`
@@ -131,12 +123,19 @@ export default function SocialToday({ heading, problem, freshness, reload, loadi
                 <section className={`field-rose px-10 py-9 max-sm:px-5 max-sm:py-7 ${back.length === 0 ? "col-span-full" : ""}`} aria-labelledby="oggi-controlla">
                     <h2 id="oggi-controlla" className="document-title mb-2 text-[2rem] max-sm:text-[1.75rem]">Controlla prima di JJ</h2>
                     {loading ? <p>{failed ? "Ancora niente da mostrare. La pagina riprova da sola; se continua a non andare, avvisa JJ." : "Carico la coda…"}</p>
-                        : toCheck.length === 0 ? <p>Li hai visti tutti.</p>
+                        : toCheck.length === 0 ? <p>Nessun post da controllare.</p>
                         : <ul className="mt-3">{toCheck.map((e) => row(e))}</ul>}
+                    {changes.length > 0 && (
+                        <section className="mt-5" aria-labelledby="oggi-modifiche">
+                            <h3 id="oggi-modifiche" className="font-semibold">Modifiche richieste ({changes.length})</h3>
+                            <p>JJ deve rimandare questi post per la correzione.</p>
+                            <ul className="mt-2">{changes.map((e) => row(e, `Modifiche chieste da ${e.mark?.by}`))}</ul>
+                        </section>
+                    )}
                     {checked.length > 0 && (
                         <details className="mt-4">
                             <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Già visti, aspettano JJ ({checked.length})</summary>
-                            <ul>{checked.map((e) => row(e, e.mark?.kind === "ready" ? `Controllato da ${e.mark.by}` : `Modifiche chieste da ${e.mark?.by}`))}</ul>
+                            <ul>{checked.map((e) => row(e, `Controllato da ${e.mark?.by}`))}</ul>
                         </details>
                     )}
                 </section>
@@ -171,11 +170,9 @@ export default function SocialToday({ heading, problem, freshness, reload, loadi
                     <Link href="/posts#miei" className="act-text -ml-2 mt-2">Tutti i tuoi post</Link>
                 </section>
 
-                <section className="field-mint px-10 py-8 max-sm:px-5" aria-labelledby="oggi-commenti">
-                    <h2 id="oggi-commenti" className="document-title text-[1.75rem]">
-                        <Link href="/comments" className="hover:underline">Commenti</Link>
-                    </h2>
-                    <p className="mt-1">{drafts === null ? "Le risposte che Samantha prepara per YouTube" : drafts === 0 ? "Nessuna bozza da leggere" : drafts === 1 ? "Una bozza di Samantha da leggere" : `${drafts} bozze di Samantha da leggere`}</p>
+                <section className="field-mint flex flex-col items-start px-10 py-8 max-sm:px-5" aria-labelledby="oggi-girato">
+                    <h2 id="oggi-girato" className="document-title text-[1.75rem]">Hai del girato da montare?</h2>
+                    <Link href="/carico" className="act-outline mt-4">Carica media</Link>
                 </section>
                 <section className="field-leaf flex flex-col items-start px-10 py-9 max-sm:px-5 max-sm:py-7" aria-labelledby="oggi-proponi">
                     <h2 id="oggi-proponi" className="document-title text-[2rem] max-sm:text-[1.75rem]">Hai un post pronto?</h2>

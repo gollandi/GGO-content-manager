@@ -117,9 +117,15 @@ function inlineMarkdown(text: string): ReactNode[] {
             nodes.push(<code key={nodes.length} className="px-1 py-0.5 rounded bg-surface-muted font-mono text-[0.9em]">{value.slice(1, -1)}</code>);
         } else {
             const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(value);
-            const href = link?.[2] ?? "";
-            const isExternal = /^https?:\/\//.test(href);
-            nodes.push(
+            const href = link?.[2]?.trim() ?? "";
+            // Desk text is user-authored. Keep web URLs and relative URLs,
+            // which resolve to HTTP(S), but render other schemes as text.
+            let webLink = false;
+            try {
+                webLink = ["https:", "http:"].includes(new URL(href, "https://example.invalid").protocol);
+            } catch { /* malformed URL */ }
+            const isExternal = /^(?:https?:)?\/\//i.test(href);
+            nodes.push(webLink ? (
                 <a
                     key={nodes.length}
                     href={href}
@@ -129,7 +135,7 @@ function inlineMarkdown(text: string): ReactNode[] {
                 >
                     {link?.[1] ?? value}
                 </a>
-            );
+            ) : (link?.[1] ?? value));
         }
         cursor = match.index + value.length;
     }

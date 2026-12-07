@@ -1,21 +1,26 @@
-import type { CancelloState } from "./state";
+import type { CancelloState, DeskRow } from "./state";
+import { DESK_BODY_PREVIEW_LENGTH } from "./gate-types";
 import { mayAct, visibleCancelloSections } from "../auth/permissions";
 import type { Role } from "../auth/roles";
 
 /**
- * What a role is shown of the register. The service token and unrestricted
- * roles get the whole state, unchanged; the social media manager gets the
- * Content Calendar rows only — never the Desk, the wall or website patches.
+ * Only the admin reviews complete question text. Machines and other readers
+ * retain the Desk excerpts, and the social role sees no Desk rows.
  */
 export function viewFor(state: CancelloState, role: Role | null): CancelloState {
-    if (!role) return state;
+    const extended = (row: DeskRow) => row.bodyComplete !== undefined || row.bodyLinks !== undefined ||
+        (typeof row.body === "string" && row.body.length > DESK_BODY_PREVIEW_LENGTH);
+    const excerpt = (row: DeskRow): DeskRow => extended(row)
+        ? { ...row, body: row.body?.slice(0, DESK_BODY_PREVIEW_LENGTH), bodyComplete: undefined, bodyLinks: undefined }
+        : row;
+    if (!role) return state.desk.some(extended) ? { ...state, desk: state.desk.map(excerpt) } : state;
     const show = visibleCancelloSections(role);
     return {
         ...state,
         // For the media sync (service token) only.
         awaitingStaging: undefined,
         wall: show.wall ? state.wall : [],
-        desk: show.desk ? state.desk : [],
+        desk: !show.desk ? [] : role === "admin" ? state.desk : state.desk.map(excerpt),
         // A post in doubt is JJ's to settle; what Buffer answered is not shown.
         calendar: !show.calendar ? [] : mayAct(role, "calendar", "settle") ? state.calendar
             : state.calendar.map((row) => ({ ...row, held: undefined, heldUnreadable: undefined })),

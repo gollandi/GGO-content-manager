@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { Icon, Sheet, type IconName } from "./Ui";
+import { clearLocalPostDrafts } from "../lib/social/local-drafts";
 
 /**
  * The navigation: a rail on a wide screen, a bar of five places under the
@@ -313,7 +314,10 @@ export default function Sidebar() {
               {!social && (
                 <button type="button" className="act-quiet" onClick={() => window.location.reload()}>Rileggi le fonti</button>
               )}
-              <button type="button" className="act-quiet" onClick={() => signOut({ callbackUrl: "/login" })}>Esci</button>
+              <button type="button" className="act-quiet" onClick={() => {
+                clearLocalPostDrafts();
+                void signOut({ callbackUrl: "/login" });
+              }}>Esci</button>
             </div>
           </div>
         </Sheet>

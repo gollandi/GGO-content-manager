@@ -22,7 +22,8 @@ describe("the calendar month", () => {
     });
     it("says a passed day, but not of what is published or due today", () => {
         expect(on([row({ status: "Review", date: "2026-11-30" })], "2026-11-30")[0]).toMatchObject({ tone: "late", word: "Da decidere, data passata" });
-        expect(on([row({ status: "Published", date: "2026-11-30" })], "2026-11-30")[0].tone).toBe("settled");
+        expect(on([row({ status: "Published", date: "2026-11-30" })], "2026-11-30")[0]).toMatchObject({ tone: "settled", word: "Pubblicato nel registro" });
+        expect(on([row({ status: "Scheduled" })], "2026-12-04")[0].word).toBe("Programmato nel registro");
         expect(on([row({ status: "Review", date: "2026-12-01T08:30:00Z" })], "2026-12-01")[0]).toMatchObject({ tone: "turn", time: "08:30" });
     });
     it("leaves archived rows out and keeps undated ones apart", () => {

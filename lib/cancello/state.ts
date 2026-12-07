@@ -8,6 +8,8 @@
  * snapshot; decisions live in ./decision.ts.
  */
 import { readableDetails } from "./need-details";
+import { DESK_BODY_PREVIEW_LENGTH } from "./gate-types";
+import { deskFamily } from "../house/families";
 import {
     snapshot, snapshotsEnabled, invalidateSnapshots, SnapshotInvalidatedError, type SnapshotFreshness,
 } from "../cockpit/snapshots";
@@ -18,7 +20,7 @@ import { notionConfig } from "../config";
 import { ggomedRawClient } from "../sanity/clients";
 import { heldMessage, isHeld, platformLabel, recordIds, withOtherFormats, type PostRecord } from "./post-state";
 import { selectCalendarRowsForGate } from "../notion/story-policy";
-import { createBodyCache } from "./body-cache";
+import { createBodyCache, type BodyRead } from "./body-cache";
 import { forgetCrawl, readCrawl, writeCrawl } from "./crawl-store";
 import { createPageCache, type PageCacheReader } from "./page-cache";
 import {
@@ -39,6 +41,9 @@ export interface MediaRef { kind: "image" | "video"; url: string }
 export interface DeskRow {
     rowId: string; url: string; title: string; type: string; status: string | null;
     priority: string; due: string | null; correction: string; body: string;
+    /** Pending questions carry their full read text. A failed read is explicit. */
+    bodyComplete?: boolean;
+    bodyLinks?: BodyRead["links"];
     /** Local clips (body + Media Assets): the wall's freshness reads their age. */
     videos: VideoRef[];
     /** Everything else the row points at: local stills, the Calendar Row's
@@ -96,6 +101,7 @@ export interface WebsiteArticle {
     } | null;
     patchState?: "awaiting-publish" | "published" | "stale";
     draftId?: string;
+    draftType?: string;
 }
 export interface CancelloState {
     wall: DeskRow[]; desk: DeskRow[]; calendar: CalendarRow[]; website: WebsiteArticle[];
@@ -161,19 +167,43 @@ async function queryAll(databaseId: string, filter?: object, sorts?: object[]): 
     return rows;
 }
 
-async function pageBodyText(pageId: string): Promise<string> {
+const READABLE_DESK_BLOCKS = new Set([
+    "paragraph", "heading_1", "heading_2", "heading_3", "bulleted_list_item",
+    "numbered_list_item", "quote", "callout", "code", "divider",
+]);
+
+async function pageBodyText(pageId: string): Promise<BodyRead> {
     const lines: string[] = [];
+    const links = new Map<string, string>();
+    let complete = true;
     let cursor: string | undefined;
     do {
         const res = await notion.blocks.children.list({ block_id: pageId, start_cursor: cursor });
         for (const block of res.results) {
-            const b = block as unknown as Record<string, { rich_text?: { plain_text?: string }[] }> & { type?: string };
-            const rich = (b.type && b[b.type]?.rich_text) || [];
+            if (!("type" in block)) { complete = false; continue; }
+            // The crawl reads the top-level blocks only. A successful response
+            // can still leave evidence inside a toggle or another nested block.
+            if (block.has_children || !READABLE_DESK_BLOCKS.has(block.type)) complete = false;
+            const b = block as unknown as Record<string, { rich_text?: { plain_text?: string; href?: string | null }[] }>;
+            const rich = b[block.type]?.rich_text ?? [];
             lines.push(rich.map((t) => t.plain_text || "").join(""));
+            for (const part of rich) {
+                if (!part.href) continue;
+                try {
+                    const url = new URL(part.href);
+                    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
+                        complete = false;
+                        continue;
+                    }
+                    if (!links.has(url.href)) links.set(url.href, part.plain_text?.trim() || url.href);
+                } catch {
+                    complete = false;
+                }
+            }
         }
         cursor = res.next_cursor || undefined;
     } while (cursor);
-    return lines.join("\n");
+    return { text: lines.join("\n"), complete, links: Array.from(links, ([href, label]) => ({ href, label })) };
 }
 
 /**
@@ -210,7 +240,7 @@ type ReadContext = {
     pages: Map<string, Promise<PageObjectResponse>>;
     /** Linked pages kept from the previous crawl, checked before this one. */
     linked: PageCacheReader;
-    body: (row: PageObjectResponse) => Promise<string>;
+    body: (row: PageObjectResponse, requireCoverage: boolean) => Promise<BodyRead>;
 };
 
 // Next bundles this module once per route: one server process must still have
@@ -594,8 +624,12 @@ async function loadDeskRows(context: ReadContext): Promise<DeskRow[]> {
     // One fetch per calendar page across the whole desk, however many rows name it.
     const calendarMemo = new Map<string, Promise<MediaRef[] | null>>();
     return mapLimit(rows, NOTION_CONCURRENCY, async (row) => {
-        let bodyText = "";
-        try { bodyText = await context.body(row); } catch { context.failedReads += 1; }
+        const type = propText(row.properties, "Type") || "other";
+        const status = propText(row.properties, "Status");
+        const pendingQuestion = status === "Pending" && deskFamily(type) === "question";
+        let body: BodyRead = { text: "", complete: false };
+        try { body = await context.body(row, pendingQuestion); } catch { context.failedReads += 1; }
+        const bodyText = body.text;
 
         const locations = await fileLocationsOf(relationIds(row.properties, "Media Assets"), context);
         const candidatePaths = extractVideoPaths(bodyText);
@@ -632,7 +666,6 @@ async function loadDeskRows(context: ReadContext): Promise<DeskRow[]> {
         add(localImagesFromText([bodyText, ...locations].join("\n")));
         // Following ids named in the body costs a page read each: only the
         // editorial types earn it, questions keep their relation-only path.
-        const type = propText(row.properties, "Type") || "other";
         const follow = EDITORIAL_LOOKUP_TYPES.has(type) ? bodyText : "";
         let calendarRowIds: string[] = [];
         try {
@@ -642,16 +675,19 @@ async function loadDeskRows(context: ReadContext): Promise<DeskRow[]> {
         } catch { /* enrichment only */ }
         if (videos.length === 0 && media.length === 0) add(hostedMediaFromText(bodyText));
 
+        const fullQuestion = pendingQuestion && videos.length === 0 && media.length === 0;
+
         return {
             rowId: row.id,
             url: row.url,
             title: propText(row.properties, "Item") || "(untitled)",
             type: propText(row.properties, "Type") || "other",
-            status: propText(row.properties, "Status"),
+            status,
             priority: propText(row.properties, "Priority") || "Normal",
             due: propText(row.properties, "Due"),
             correction: propText(row.properties, "Correction") || "",
-            body: bodyText.slice(0, 700),
+            body: fullQuestion ? bodyText : bodyText.slice(0, DESK_BODY_PREVIEW_LENGTH),
+            ...(fullQuestion ? { bodyComplete: body.complete === true, bodyLinks: body.links } : {}),
             videos,
             media,
             calendarRowIds,
@@ -825,6 +861,7 @@ async function loadWebsiteReview(warnings: string[], context: ReadContext): Prom
             if (draft && patchAlreadyApplied(draft, full, field)) {
                 a.patchState = "awaiting-publish";
                 a.draftId = `drafts.${full.sanityDocId}`;
+                if (typeof draft._type === "string" && draft._type) a.draftType = draft._type;
             } else if (published && patchAlreadyApplied(published, full, field)) {
                 a.patchState = "published";
             } else if (!draft && published && staleOperations(published, full, field) > 0) {
@@ -963,7 +1000,7 @@ async function crawlCancelloState(refresh: boolean): Promise<CancelloState> {
         failedReads: 0,
         pages: new Map(),
         linked,
-        body: (row) => readBody(row.id, row.last_edited_time, () => pageBodyText(row.id)),
+        body: (row, requireCoverage) => readBody(row.id, row.last_edited_time, () => pageBodyText(row.id), requireCoverage),
     };
     const warnings: string[] = [];
     const [[desk, calendar, awaitingStaging], website] = await Promise.all([

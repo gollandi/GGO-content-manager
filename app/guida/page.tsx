@@ -19,6 +19,10 @@ export default function GuidePage() {
                 {/* Newest first. Every change the social media manager can see adds an entry here. */}
                 <dl className="space-y-4">
                     <div>
+                        <dt className="font-semibold">7 dicembre 2026: riprendi una bozza e trova il girato da Oggi</dt>
+                        <dd>Se passi da <a className="underline" href="/posts">Proponi</a> a un&apos;altra pagina e torni nella stessa scheda del browser, ritrovi i campi compilati. Scegli di nuovo i file e ripeti la conferma sulla privacy. In <a className="underline" href="/review">Oggi</a> trovi anche <strong>Carica media</strong> e la sezione dedicata alle modifiche che hai chiesto. Se manca un file necessario per il controllo, puoi chiedere modifiche prima di segnare il post pronto per JJ.</dd>
+                    </div>
+                    <div>
                         <dt className="font-semibold">1 dicembre 2026: chiedi agli agenti dal post</dt>
                         <dd>Aprendo un post da <a className="underline" href="/review">Oggi</a>, o dai tuoi post in <a className="underline" href="/posts#miei">Proponi</a>, trovi <strong>Chiedi agli agenti</strong>: il messaggio parte con il post già indicato e le risposte si leggono lì e in <a className="underline" href="/briefs">Brief</a>. Un post tuo che JJ rimanda lo correggi tu: gli agenti non lo toccano, salvo che glielo chieda tu.</dd>
                     </div>

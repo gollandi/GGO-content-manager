@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import MarkdownBlock from "../MarkdownBlock";
 import AssetSheet, { proxyUrl } from "./AssetSheet";
 import { PostStage, PostText, whatItIs } from "./PostPreview";
@@ -8,7 +8,7 @@ import { reachesPublic, where, noteTo } from "./GateSheets";
 import { Icon } from "../Ui";
 import AskAgents from "../social/AskAgents";
 import { refOf } from "../../lib/social/agents";
-import { composePosts } from "../../lib/cancello/post-preview";
+import { composePosts, type Problem } from "../../lib/cancello/post-preview";
 import { readableDetails } from "../../lib/cancello/need-details";
 import { readHistory, eventWhen } from "../../lib/cancello/history";
 import { dayLabel } from "../../lib/social/submission-state";
@@ -166,6 +166,11 @@ export function NextStrip({ entries, openKey, acted, decided, onOpen, onAll }: {
 
 /* ── The side: facts, words, acts ───────────────────────────────────────── */
 
+const MEDIA_REVIEW_BLOCKERS: ReadonlySet<Problem["code"]> = new Set([
+    "reel-no-video", "carousel-count", "post-too-many", "story-no-card", "story-one-frame",
+    "assets-unavailable", "staged-unreadable",
+]);
+
 export function DocumentSide({ entry, isSocial, act, busy, problem, plannedDate, note, onNote, onDecide, onPublish, onNoteSheet, onOther, next, onOpen }: {
     entry: Entry; isSocial: boolean; act: Act; busy: boolean; problem: React.ReactNode; plannedDate: string;
     note: string; onNote: (value: string) => void;
@@ -175,6 +180,8 @@ export function DocumentSide({ entry, isSocial, act, busy, problem, plannedDate,
 }) {
     const c = entry.calendar, d = entry.desk, w = entry.website;
     const posts = c ? composePosts(c) : [];
+    const mediaNeedsReview = isSocial && posts.some((post) => post.problems.some(({ code }) => MEDIA_REVIEW_BLOCKERS.has(code)));
+    const readyHintId = useId();
     const mark = entry.mark ?? null;
     const { events, rest } = readHistory(c?.notes ?? (d ? d.correction : ""));
     // The day only: an approval sends a day, so a time here would promise an hour nobody keeps.
@@ -229,6 +236,7 @@ export function DocumentSide({ entry, isSocial, act, busy, problem, plannedDate,
                         <span>
                             <strong>{mark.kind === "ready" ? `Controllato da ${mark.by}` : `${mark.by} ha chiesto modifiche`}</strong>
                             {(() => { const said = [...events].reverse().find((e) => e.by === mark.by)?.text; return said ? <span className="block">{said}</span> : null; })()}
+                            {isSocial && mark.kind === "changes" && <span className="block">JJ deve rimandare il post per la correzione.</span>}
                         </span>
                     </p>
                 )}
@@ -281,7 +289,7 @@ export function DocumentSide({ entry, isSocial, act, busy, problem, plannedDate,
                             placeholder="Cosa va cambiato, o cosa hai controllato"
                             className="field mt-1.5 font-normal"
                         />
-                        <span id="pronto-aiuto" className="hint mt-1.5 block font-normal">
+                        <span className="hint mt-1.5 block font-normal">
                             La nota serve per chiedere modifiche, è facoltativa per «Pronto per JJ». Da qui non esce niente: pubblica solo JJ.
                         </span>
                     </label>
@@ -310,12 +318,28 @@ export function DocumentSide({ entry, isSocial, act, busy, problem, plannedDate,
                     </div>
                 ))}
                 {w?.patchState === "awaiting-publish" ? (
-                    <p className="font-semibold">La bozza è già in Sanity ({w.draftId ?? "drafts"}). Resta solo pubblicarla in Studio.</p>
+                    <>
+                        <p className="font-semibold">La bozza è già in Sanity. Rileggila in Studio prima di pubblicarla.</p>
+                        {w.draftId?.startsWith("drafts.") && w.draftType ? (
+                            <a href={`https://ggomed.co.uk/studio/intent/edit/id=${encodeURIComponent(w.draftId.slice("drafts.".length))};type=${encodeURIComponent(w.draftType)}`}
+                                target="_blank" rel="noreferrer" className="act-primary w-full">Apri la bozza in Studio</a>
+                        ) : (
+                            <>
+                                {w.draftId && <p className="hint break-all">ID bozza: {w.draftId}</p>}
+                                <a href="https://ggomed.co.uk/studio" target="_blank" rel="noreferrer" className="act-outline w-full">Apri Sanity Studio</a>
+                            </>
+                        )}
+                    </>
                 ) : act ? (
                     <Landed entry={entry} act={act} next={next} onOpen={onOpen} />
                 ) : isSocial ? (
                     <>
-                        <button type="button" disabled={busy} onClick={() => onDecide("ready")} className="act-primary w-full" aria-describedby="pronto-aiuto">
+                        {mediaNeedsReview && (
+                            <p id={readyHintId} className="text-soft">
+                                Per segnare il post come pronto, serve un&apos;anteprima completa. Segnala il problema con «Chiedi modifiche» oppure aggiorna la coda se i file sono stati aggiunti.
+                            </p>
+                        )}
+                        <button type="button" disabled={busy || mediaNeedsReview} onClick={() => onDecide("ready")} className="act-primary w-full" aria-describedby={mediaNeedsReview ? readyHintId : undefined}>
                             Pronto per JJ
                         </button>
                         <div className="grid grid-cols-2 gap-2">

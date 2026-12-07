@@ -31,7 +31,8 @@ interface VideoRef { url: string; name: string; path: string; ageDays: number }
 interface MediaRef { kind: "image" | "video"; url: string }
 interface DeskRow {
     rowId: string; url: string; title: string; type: string; status: string | null;
-    priority: string; due: string | null; correction: string; body: string;
+    priority: string; due: string | null; correction: string; body: string; bodyComplete?: boolean;
+    bodyLinks?: { label: string; href: string }[];
     videos: VideoRef[]; media?: MediaRef[];
 }
 interface ReviewState { readModel?: import("../../lib/cockpit/snapshots").SnapshotFreshness; desk: DeskRow[]; generatedAt: string; cached: boolean }
@@ -79,6 +80,7 @@ function QuestionRow({
     const [more, setMore] = useState(false);
     const overdue = daysOverdue(row.due);
     const urgent = row.priority === "Urgent" || row.priority === "High";
+    const bodyComplete = row.bodyComplete === true;
     return (
         <li className="border-t border-line">
             <button
@@ -103,11 +105,22 @@ function QuestionRow({
             </button>
             {open && (
                 <div className="pb-7 pt-1">
+                    {!bodyComplete && (
+                        <p className="notice mb-3">Il testo qui è incompleto. Apri la domanda in Notion per leggerla per intero, oppure ricarica la coda.</p>
+                    )}
                     {row.body ? (
                         <MarkdownBlock content={row.body} className="max-w-[70ch]" />
-                    ) : (
-                        <p className="text-soft">Nessun testo nella pagina: si legge in Notion.</p>
+                    ) : bodyComplete ? (
+                        <p className="text-soft">La domanda contiene solo il titolo.</p>
+                    ) : null}
+                    {row.bodyLinks && row.bodyLinks.length > 0 && (
+                        <ul aria-label="Link nella domanda" className="mt-3 list-disc space-y-1 pl-5">
+                            {row.bodyLinks.map(({ href, label }) => (
+                                <li key={href}><a href={href} target="_blank" rel="noreferrer" className="underline break-words">{label}</a></li>
+                            ))}
+                        </ul>
                     )}
+                    {row.url && <a href={row.url} target="_blank" rel="noreferrer" className="act-text mt-2">Apri in Notion</a>}
                     {/* A row with a clip is an editorial proposal and stands at the
                         gate; this is kept for the rare row that still carries one. */}
                     {(row.videos.length > 0 || (row.media?.length ?? 0) > 0) && <AssetSheet videos={row.videos} media={row.media} />}
@@ -122,8 +135,8 @@ function QuestionRow({
                         />
                     </label>
                     <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                        <button type="button" disabled={busy} onClick={() => void onDecide(row, "approve", answer)} className="act-primary">
-                            Approva
+                        <button type="button" disabled={busy || !bodyComplete} onClick={() => void onDecide(row, "approve", answer)} className="act-primary">
+                            Approva sul Desk
                         </button>
                         <button
                             type="button"
@@ -137,7 +150,6 @@ function QuestionRow({
                         <button type="button" disabled={busy} onClick={() => setMore(true)} className="act-outline" aria-haspopup="dialog">
                             Altro…
                         </button>
-                        <a href={row.url} target="_blank" rel="noreferrer" className="act-text">Apri in Notion</a>
                     </div>
                 </div>
             )}

@@ -100,7 +100,7 @@ function calls(s: HouseState): Call[] {
 
 /** The house in brief: one line each, quiet unless something is off. */
 function facts(s: HouseState): Fact[] {
-  const n = s.night, w = s.week, e = s.editorial, p = s.pif, a = s.awaiting;
+  const n = s.night, w = s.week, e = s.editorial, p = s.pif;
   const produced = daysAgo(n?.lastProductiveAt ?? null);
   return [
     {
@@ -118,10 +118,9 @@ function facts(s: HouseState): Fact[] {
       look: !w || w.total === 0,
     },
     {
-      href: "/review",
+      href: "/calendario?stato=programmati",
       label: "Programmati",
-      value: !a ? "Il Cancello non risponde" : a.scheduled === 0 ? "nessun post" : a.scheduled === 1 ? "un post" : `${a.scheduled} post`,
-      look: !a,
+      value: "Consulta per mese",
     },
     {
       href: "/casa-di-ernesto",
@@ -170,6 +169,13 @@ export default async function AtrioPage() {
   const others = calls(state);
   const brief = facts(state);
   const gate = a?.total ?? 0;
+  const held = a?.held ?? 0;
+  const gateBacklog = gate + held;
+  const gateByKind = [
+    a?.social ? `${a.social} social` : null,
+    a?.desk ? `${a.desk} scrivania editoriale` : null,
+    a?.website ? `${a.website} ${a.website === 1 ? "pagina" : "pagine"}` : null,
+  ].filter(Boolean).join(" · ");
   const questions = a?.questions ?? 0;
 
   const night = state.night && state.night.attention > 0 ? state.night : null;
@@ -178,10 +184,10 @@ export default async function AtrioPage() {
   const headline =
     a === null
       ? "Il Cancello non risponde"
-      : gate + questions + look === 0
+      : gateBacklog + questions + look === 0
         ? "La casa è in ordine"
-        : gate > 0
-          ? gate === 1 ? "Una cosa aspetta la tua decisione" : `${gate} cose aspettano la tua decisione`
+        : gateBacklog > 0
+          ? gateBacklog === 1 ? "Un elemento al Cancello" : `${gateBacklog} elementi al Cancello`
           : questions > 0
             ? questions === 1 ? "Una questione aspetta una risposta" : `${questions} questioni aspettano una risposta`
             : look === 1 ? "C'è una cosa da guardare" : `Ci sono ${look} cose da guardare`;
@@ -212,12 +218,15 @@ export default async function AtrioPage() {
           <p className="relative mb-6 mt-1 max-w-[40ch]">
             {!a ? "Non riesco a leggere che cosa ti aspetta."
               : gate === 0 ? "Niente aspetta una tua decisione."
-              : [
-                  a.oldestDays ? `La più vecchia aspetta da ${a.oldestDays === 1 ? "un giorno" : `${a.oldestDays} giorni`}.` : null,
-                  a.held ? `Altre ${a.held} in coda.` : null,
-                ].filter(Boolean).join(" ") || "Da pubblicare, correggere o rimandare."}
+              : gateByKind || "Da pubblicare, correggere o rimandare."}
+            {held > 0 && <span className="mt-1 block">{gate} nel primo gruppo, {held} nella coda completa.</span>}
+            {a?.oldestDays ? (
+              <span className="mt-1 block">La scadenza editoriale più vecchia è passata da {a.oldestDays === 1 ? "un giorno" : `${a.oldestDays} giorni`}.</span>
+            ) : null}
           </p>
-          <Link href="/review" className={`relative mt-auto ${gate > 0 ? "act-primary" : "act-outline"}`}>Apri Il Cancello</Link>
+          <Link href="/review" className={`relative mt-auto ${gate > 0 ? "act-primary" : "act-outline"}`}>
+            {held > 0 ? `Apri i primi ${gate}` : "Apri Il Cancello"}
+          </Link>
         </section>
 
         <section className={`flex min-h-64 flex-col items-start px-10 py-9 max-sm:min-h-0 max-sm:px-5 max-sm:py-7 ${questions > 0 ? "field-rose" : "field-mint"}`} aria-labelledby="oggi-questioni">
@@ -225,7 +234,10 @@ export default async function AtrioPage() {
           <p className="mb-6 mt-1">
             {!a ? "Non riesco a leggere la scrivania."
               : questions === 0 ? "Nessuna domanda in sospeso."
-              : QUESTION_KINDS.filter((k) => a.questionsByKind[k.type]).map((k) => `${k.label}: ${a.questionsByKind[k.type]}`).join(", ")}
+              : <>
+                  <span className="block font-semibold">{questions} in attesa</span>
+                  {QUESTION_KINDS.filter((k) => a.questionsByKind[k.type]).map((k) => `${k.label}: ${a.questionsByKind[k.type]}`).join(", ")}
+                </>}
           </p>
           <Link href="/questioni" className="act-outline mt-auto">Apri Le Questioni</Link>
         </section>
