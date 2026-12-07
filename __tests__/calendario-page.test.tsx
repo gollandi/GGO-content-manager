@@ -30,7 +30,7 @@ describe("Calendario", () => {
         const nav = within(screen.getByRole("navigation", { name: "Mese" }));
         expect(nav.getByRole("link", { name: "Mese precedente" }).getAttribute("href")).toBe("/calendario?m=2026-11&stato=programmati");
         expect(nav.getByRole("link", { name: "Mese successivo" }).getAttribute("href")).toBe("/calendario?m=2027-01&stato=programmati");
-        expect(screen.getByRole("link", { name: "Programmati", exact: true }).getAttribute("aria-current")).toBe("page");
+        expect(screen.getByRole("link", { name: "Programmati" }).getAttribute("aria-current")).toBe("page");
         expect(screen.getByRole("link", { name: "Tutte le uscite" }).getAttribute("href")).toBe("/calendario?m=2026-12");
     });
 
