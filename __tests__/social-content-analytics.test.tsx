@@ -98,6 +98,7 @@ it("shows native fixtures in the Results room and distinguishes the reporting wi
     render(<PerformancePage />);
     const panel = screen.getByRole("region", { name: "I post, uno per uno" });
     expect(await within(panel).findByText("Solo per i reel")).toBeTruthy();
+    expect(await screen.findByText("Ancora nessuna lettura settimanale.")).toBeTruthy();
     expect(screen.queryByText("Feed fixture")).toBeNull();
     fireEvent.change(within(panel).getByRole("combobox", { name: "Settimana di pubblicazione" }), { target: { value: weekOf } });
     expect(within(panel).getByText("2%")).toBeTruthy();
@@ -165,4 +166,62 @@ it("returns native metrics and provenance through the signed-in social snapshot 
         vi.doUnmock("../lib/auth/api-guard");
         vi.unstubAllEnvs();
     }
+});
+
+
+it("puts Natascia's measured signal ahead of the technical appendix", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (path: string) => ({
+        ok: true,
+        json: async () => path === "/api/natascia/weekly" ? { reports: [{
+            id: "week-23", title: "Weekly report — 2026-11-23", weekOf: "2026-11-23",
+            writtenAt: "2026-12-04T08:00:00Z",
+            editorial: "Something broke the eight-week pattern this week — clicks.",
+            summary: "Week of 2026-11-23: 348896 impressions, 2553 clicks (CTR 0.73%), 3737 sessions (Vercel) across 108 asset(s) with recorded activity. Top performer: fixture.\n\nBehaviour (Vercel): cookie_banner_shown.",
+            anomaly: "clicks: 2553 vs 3361.13 baseline mean (z=-2.13)",
+            silentPages: "some-page", body: "Technical event appendix.", bodyTruncated: false,
+            interpretation: "### Readings\n- Compare like-for-like search traffic.", interpretationTruncated: false,
+        }] } : [],
+    })));
+
+    render(<PerformancePage />);
+    const panel = within(screen.getByRole("region", { name: "Che cosa dice Natascia" }));
+    expect(await panel.findByText("Clic")).toBeTruthy();
+    expect(panel.getByText(/24% in meno rispetto alla media delle 8 settimane considerate nel report/)).toBeTruthy();
+    expect(panel.getByText(/23.*29 novembre 2026/)).toBeTruthy();
+    expect(panel.getByText(/Report del 4 dicembre 2026/)).toBeTruthy();
+    expect(panel.getByText("Somma dei visitatori per pagina (Vercel)")).toBeTruthy();
+    expect(panel.getByRole("heading", { name: "Cosa emerge", level: 4 })).toBeTruthy();
+    expect(panel.getByText("Compare like-for-like search traffic.").closest("details")).toBeNull();
+    expect(panel.getByText("Technical event appendix.").closest("details")?.open).toBe(false);
+});
+
+it("keeps an unrecognised historical report available without guessing a measured signal", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (path: string) => ({
+        ok: true,
+        json: async () => path === "/api/natascia/weekly" ? { reports: [{
+            id: "legacy", title: "Earlier reading", weekOf: null,
+            summary: "An unfamiliar format.", editorial: "", anomaly: "", silentPages: "", body: "", bodyTruncated: false,
+        }] } : [],
+    })));
+    render(<PerformancePage />);
+    const panel = within(screen.getByRole("region", { name: "Che cosa dice Natascia" }));
+    expect(await panel.findByText("Interpretazione non disponibile in questa lettura.")).toBeTruthy();
+    expect(panel.getByText("An unfamiliar format.").closest("details")?.open).toBe(false);
+    expect(panel.queryByText("Clic")).toBeNull();
+});
+
+it("does not promote ambiguous zero totals or source-less sessions as measured metrics", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (path: string) => ({
+        ok: true,
+        json: async () => path === "/api/natascia/weekly" ? { reports: [{
+            id: "week-zero", title: "Weekly report", weekOf: "2026-11-23",
+            summary: "Week of 2026-11-23: 0 impressions, 0 clicks (CTR n/a), 0 sessions across 0 asset(s) with recorded activity.",
+            anomaly: "clicks: 0 vs 100 baseline mean (z=-2.5)", editorial: "", silentPages: "", body: "", bodyTruncated: false,
+        }] } : [],
+    })));
+    render(<PerformancePage />);
+    const panel = within(screen.getByRole("region", { name: "Che cosa dice Natascia" }));
+    expect(await panel.findByText("Interpretazione non disponibile in questa lettura.")).toBeTruthy();
+    expect(panel.queryByText("Clic")).toBeNull();
+    expect(panel.queryByText(/100% in meno/)).toBeNull();
 });

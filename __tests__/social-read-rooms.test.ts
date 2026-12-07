@@ -84,6 +84,24 @@ describe("Natascia's weekly reading", () => {
         expect("url" in r).toBe(false);
     });
 
+    it("keeps a late interpretation visible beyond the technical excerpt", () => {
+        const historical = "## Behaviour by page\n" + "x".repeat(20_000);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const r = mapReport(page as any, historical + "\n## Interpretation\n### Readings\n- Compare search traffic.\n## Notes\nAppendix.");
+        expect(r).toMatchObject({
+            interpretation: "### Readings\n- Compare search traffic.",
+            interpretationTruncated: false,
+            bodyTruncated: true,
+        });
+    });
+
+    it("reads an older manual interpretation heading and keeps the shared excerpt budget", () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const r = mapReport(page as any, "## Technical\n" + "a".repeat(20_000) + "\n### **interpretation — manual readout**\n### **Readings**\nA finding.\n## Notes\nAppendix.");
+        expect(r.interpretation).toBe("### **Readings**\nA finding.");
+        expect(r.body.length + r.interpretation.length).toBe(12_000);
+    });
+
     it("says when the body was cut", () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const r = mapReport(page as any, "x".repeat(20_000));
@@ -101,6 +119,39 @@ describe("GET /api/natascia/weekly", () => {
         }));
         const { GET } = await import("../app/api/natascia/weekly/route");
         expect((await GET()).status).toBe(401);
+    });
+
+    it("returns the reading from a later Notion page before truncating the appendix", async () => {
+        const block = (type: string, text: string) => ({ type, [type]: { rich_text: [{ plain_text: text }] } });
+        const list = vi.fn()
+            .mockResolvedValueOnce({ results: [block("paragraph", "x".repeat(20_000))], next_cursor: "more" })
+            .mockResolvedValueOnce({ results: [
+                block("heading_2", "Interpretation"), block("heading_3", "Readings"), block("bulleted_list_item", "Compare the week."),
+            ], next_cursor: null });
+        vi.doMock("../lib/notion/client", () => ({ notion: {
+            databases: { query: async () => ({ results: [{ id: "p1", created_time: "2026-12-04T08:00:00Z", properties: {} }] }) },
+            blocks: { children: { list } },
+        } }));
+        vi.doMock("../lib/auth/api-guard", () => ({
+            requireAuth: async () => ({ authenticated: true, role: "social" }),
+        }));
+        vi.doMock("../lib/cache", () => ({ cached: (_key: string, read: () => unknown) => read() }));
+        try {
+            const { GET } = await import("../app/api/natascia/weekly/route");
+            const response = await GET();
+            expect(response.status).toBe(200);
+            expect(response.headers.get("cache-control")).toBe("private, no-store");
+            const { reports: [report] } = await response.json();
+            expect(report).toMatchObject({
+                interpretation: "### Readings\n- Compare the week.",
+                writtenAt: "2026-12-04T08:00:00Z",
+                bodyTruncated: true,
+            });
+            expect(list).toHaveBeenNthCalledWith(2, { block_id: "p1", start_cursor: "more", page_size: 100 });
+        } finally {
+            vi.doUnmock("../lib/notion/client");
+            vi.doUnmock("../lib/cache");
+        }
     });
 
     it("reports a Notion refusal as an error, never as an empty list", async () => {

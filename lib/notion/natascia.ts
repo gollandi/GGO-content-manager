@@ -1,9 +1,9 @@
 /**
  * Natascia's weekly readings (📊 Natascia Weekly Reports), read-only.
  *
- * One row per week, written by the house on Monday after the Sunday
- * Performance Snapshot ingest; the Friday interpretive slot adds a section
- * to the row's body. The cockpit shows the newest few, properties and body,
+ * One row per week, written after the late Search Console revision. The
+ * interpretive slot adds a section to the row's body. The cockpit shows the
+ * newest few, with the interpretation kept clear of the technical excerpt,
  * to the people who plan social work. This module holds no write call.
  */
 import type { BlockObjectResponse, PageObjectResponse, QueryDatabaseResponse } from "@notionhq/client/build/src/api-endpoints";
@@ -21,27 +21,43 @@ export interface NatasciaReport {
     id: string;
     title: string;
     weekOf: string | null;
+    writtenAt?: string;
     summary: string;
     editorial: string;
     anomaly: string;
     silentPages: string;
-    /** The page body as Markdown (the interpretive section lives here). */
+    /** Technical appendices as Markdown, within the combined excerpt budget. */
     body: string;
     bodyTruncated: boolean;
+    interpretation: string;
+    interpretationTruncated: boolean;
 }
 
 export function mapReport(p: PageObjectResponse, body: string): NatasciaReport {
-    const truncated = body.length > MAX_BODY_CHARS;
+    const heading = /^(#{1,3})[ \t]+(?:\*\*)?Interpretation[^\r\n]*/im.exec(body);
+    const afterHeading = heading ? body.slice(heading.index + heading[0].length) : "";
+    const level = heading?.[1].length ?? 0;
+    const nextSection = Array.from(afterHeading.matchAll(/^(#{1,3})[ \t]+([^\r\n]+)/gm))
+        .find(([, marks, title]) => marks.length <= level &&
+            !(marks.length === 3 && /^(?:\*\*)?(Readings|Where I would look first)(?:\*\*)?[ \t]*$/i.test(title)))?.index ?? -1;
+    const interpretation = afterHeading.slice(0, nextSection < 0 ? undefined : nextSection).trim();
+    const details = heading
+        ? (body.slice(0, heading.index) + (nextSection < 0 ? "" : afterHeading.slice(nextSection))).trim()
+        : body;
+    const detailsLimit = Math.max(0, MAX_BODY_CHARS - interpretation.length);
     return {
         id: p.id,
         title: x.anyTitle(p.properties),
         weekOf: x.date(x.prop(p.properties, "Week Of")),
+        writtenAt: p.created_time,
         summary: x.richText(x.prop(p.properties, "Summary")),
         editorial: x.richText(x.prop(p.properties, "Editorial")),
         anomaly: x.richText(x.prop(p.properties, "Anomaly")),
         silentPages: x.richText(x.prop(p.properties, "Silent Pages")),
-        body: truncated ? body.slice(0, MAX_BODY_CHARS) : body,
-        bodyTruncated: truncated,
+        body: details.slice(0, detailsLimit),
+        bodyTruncated: details.length > detailsLimit,
+        interpretation: interpretation.slice(0, MAX_BODY_CHARS),
+        interpretationTruncated: interpretation.length > MAX_BODY_CHARS,
     };
 }
 
