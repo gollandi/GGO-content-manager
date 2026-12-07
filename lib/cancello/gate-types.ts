@@ -1,5 +1,8 @@
 import type { CollaboratorMark } from "./notes";
 
+/** Legacy snapshots capped the Desk text at this length. */
+export const DESK_BODY_PREVIEW_LENGTH = 700;
+
 /** The gate as its page reads it: the state route's answer, and one line of the queue. */
 
 export type Decision = "approve" | "modify" | "reject" | "done" | "delete" | "send" | "settle" | "comment" | "ready" | "request";
@@ -38,6 +41,7 @@ export interface WebsiteArticle {
     } | null;
     patchState?: "awaiting-publish" | "published" | "stale";
     draftId?: string;
+    draftType?: string;
 }
 export interface ReviewState { readModel?: import("../cockpit/snapshots").SnapshotFreshness;
     wall: DeskRow[];

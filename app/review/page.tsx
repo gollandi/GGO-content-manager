@@ -559,22 +559,22 @@ export default function ReviewPage() {
 
     /* Nothing to decide, or nothing read yet. */
     if (!open) {
+        const hasQueue = held.length > 0 || drafts.length > 0 || laterSections.some(({ rows }) => rows.length > 0);
         return (
             <>
-                <div className={`flex min-h-[100dvh] flex-col ${state ? "field-mint" : ""}`}>
+                <div className={`flex flex-col ${hasQueue ? "" : "min-h-[100dvh]"} ${state ? "field-mint" : ""}`}>
                     <header className="flex flex-1 flex-col justify-center gap-5 px-10 py-12 max-sm:px-5">
                         <h1 className="document-title max-w-[14ch] text-[3.25rem] max-sm:text-[2.25rem]">{heading}</h1>
                         {problem}
-                        {state && <p className="max-w-[36rem]">Ogni proposta è decisa. Il resto della casa è qui sotto.</p>}
+                        {hasQueue && <p className="max-w-[36rem]">Cerca tra le bozze e le altre lavorazioni della coda.</p>}
                         <div className="flex flex-wrap items-center gap-4">{reload}{freshness}</div>
                     </header>
                 </div>
-                {drafts.length > 0 && (
-                    <section className="mx-auto max-w-3xl px-10 pt-10 max-sm:px-5" aria-label="Bozze in Sanity">
-                        <QueueList title="In Sanity, da pubblicare in Studio" entries={drafts} acted={{}} openKey="" onOpen={show} />
+                {hasQueue && (
+                    <section className="mx-auto max-w-3xl px-10 py-10 max-sm:px-5" aria-label="Tutta la coda">
+                        <QueueContents entries={entries} held={held} drafts={drafts} later={laterSections} acted={acted} openKey="" onOpen={show} />
                     </section>
                 )}
-                {state && <LaterList sections={laterSections} />}
                 {toastLine}
             </>
         );
@@ -589,7 +589,6 @@ export default function ReviewPage() {
     // by the next: it is offered for editing, so a short note cannot erase it.
     const note = notes[open.key] ?? (open.target === "desk" ? open.desk?.correction ?? "" : "");
     const closeSheet = () => { if (!inFlight.current) setSheet(null); };
-    const waitingHeld = held.filter((e) => !acted[e.key]).length;
     const sheetName = sheet?.key === open.key ? sheet.name : null;
     const openSheet = (name: SheetName) => { setOpenKey(open.key); setError(null); setLinkedinDestination(""); setSheet({ name, key: open.key }); };
 
@@ -680,14 +679,9 @@ export default function ReviewPage() {
                 />
             )}
             {sheetName === "queue" && (
-                <Sheet title={heading} lead={<div className="flex flex-wrap items-center justify-between gap-3">{freshness}{reload}</div>} onClose={closeSheet}>
+                <Sheet title="Tutta la coda" lead={<div className="flex flex-wrap items-center gap-3">{freshness}{reload}</div>} onClose={closeSheet}>
                     {problem && <div className="mb-5">{problem}</div>}
-                    <div className="space-y-8">
-                        <QueueList entries={entries} acted={acted} openKey={open.key} onOpen={show} />
-                        {held.length > 0 && <QueueList title={waitingHeld === 0 ? "Già decise" : waitingHeld === 1 ? "Un'altra in coda" : `Altre ${waitingHeld} in coda`} entries={held} acted={acted} openKey={open.key} onOpen={show} />}
-                        {drafts.length > 0 && <QueueList title="In Sanity, da pubblicare in Studio" entries={drafts} acted={{}} openKey={open.key} onOpen={show} />}
-                    </div>
-                    <LaterList sections={laterSections} inSheet />
+                    <QueueContents entries={entries} held={held} drafts={drafts} later={laterSections} acted={acted} openKey={open.key} onOpen={show} onClose={closeSheet} />
                 </Sheet>
             )}
             {toastLine}
@@ -696,6 +690,49 @@ export default function ReviewPage() {
 }
 
 type Later = { label: string; rows: { key: string; title: string; state: string; url: string }[] }[];
+
+const searchableTitle = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("it-IT");
+
+function QueueContents({ entries, held, drafts, later, acted, openKey, onOpen, onClose }: {
+    entries: Entry[]; held: Entry[]; drafts: Entry[]; later: Later;
+    acted: Record<string, { decision: Decision; at: number }>; openKey: string; onOpen: (key: string) => void; onClose?: () => void;
+}) {
+    const [query, setQuery] = useState("");
+    const words = searchableTitle(query.trim()).split(/\s+/).filter(Boolean);
+    const searching = words.length > 0;
+    const matches = (row: { title: string }) => {
+        const title = searchableTitle(row.title);
+        return words.every((word) => title.includes(word));
+    };
+    const first = entries.filter(matches);
+    const rest = held.filter(matches);
+    const inStudio = drafts.filter(matches);
+    const laterMatches = later.map(({ label, rows }) => ({ label, rows: rows.filter(matches) }));
+    const count = first.length + rest.length + inStudio.length + laterMatches.reduce((n, section) => n + section.rows.length, 0);
+    const waitingHeld = held.filter((e) => !acted[e.key]).length;
+    const heldTitle = searching ? "Dalla coda completa" : waitingHeld === 0 ? "Già decise" : waitingHeld === 1 ? "Un'altra in coda" : `Altre ${waitingHeld} in coda`;
+
+    return (
+        <>
+            <div className={onClose ? "sticky top-0 z-10 flex items-end gap-3 bg-white pb-2 pt-1" : "mb-2"}>
+                <label className="label block min-w-0 flex-1">
+                    Cerca per titolo
+                    <input className="field mt-1.5 w-full font-normal" type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+                </label>
+                {onClose && <button type="button" className="act-quiet shrink-0" onClick={onClose}>Chiudi coda</button>}
+            </div>
+            <p className="mb-5 text-soft" role="status">
+                {searching && (count === 0 ? "Nessun elemento trovato." : count === 1 ? "Un elemento trovato." : `${count} elementi trovati.`)}
+            </p>
+            <div className="space-y-8">
+                {first.length > 0 && <QueueList entries={first} acted={acted} openKey={openKey} onOpen={onOpen} />}
+                {rest.length > 0 && <QueueList title={heldTitle} entries={rest} acted={acted} openKey={openKey} onOpen={onOpen} />}
+                {inStudio.length > 0 && <QueueList title="In Sanity, da pubblicare in Studio" entries={inStudio} acted={{}} openKey={openKey} onOpen={onOpen} />}
+            </div>
+            <LaterList key={searching ? "filtered" : "all"} sections={laterMatches} expand={searching} />
+        </>
+    );
+}
 
 /** The whole queue by family, for when one at a time is not enough. */
 function QueueList({ title, entries, acted, openKey, onOpen }: {
@@ -740,13 +777,13 @@ function QueueList({ title, entries, acted, openKey, onOpen }: {
 }
 
 /** The rest of the house: what is being made, waiting or already scheduled. */
-function LaterList({ sections, inSheet = false }: { sections: Later; inSheet?: boolean }) {
+function LaterList({ sections, expand = false }: { sections: Later; expand?: boolean }) {
     const full = sections.filter((s) => s.rows.length > 0);
     if (full.length === 0) return null;
     return (
-        <div className={inSheet ? "mt-6 border-t border-line pt-3" : "mx-auto max-w-3xl px-10 py-10 max-sm:px-5"}>
+        <div className="mt-6 border-t border-line pt-3">
             {full.map((section) => (
-                <details key={section.label} className="border-b border-line last:border-b-0">
+                <details key={section.label} open={expand || undefined} className="border-b border-line last:border-b-0">
                     <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 font-semibold">
                         <span>{section.label}</span>
                         <span className="tabular text-soft">{section.rows.length}</span>

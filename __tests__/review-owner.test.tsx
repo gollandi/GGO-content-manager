@@ -283,7 +283,7 @@ describe("the queue", () => {
 
     it("gives no place to a website draft that has no act left here, and still lets it be read", async () => {
         posts = [];
-        withSite([1, 2, 3, 4].map(draft), [row()]);
+        withSite([draft(1), { ...draft(2), draftType: "treatment" }, draft(3), draft(4)], [row()]);
         render(<ReviewPage />);
         expect(await screen.findByRole("heading", { name: "Varicocele" })).toBeTruthy();
         expect(screen.getByText("1 di 1")).toBeTruthy();
@@ -291,6 +291,14 @@ describe("the queue", () => {
         expect(screen.getByRole("heading", { name: "In Sanity, da pubblicare in Studio" })).toBeTruthy();
         await press("Draft 2");
         expect(screen.getByText(/La bozza è già in Sanity/)).toBeTruthy();
+        expect(screen.getByRole("link", { name: "Apri la bozza in Studio" }).getAttribute("href")).toBe(
+            "https://ggomed.co.uk/studio/intent/edit/id=d;type=treatment",
+        );
+        await press("Tutta la coda");
+        await press("Draft 1");
+        expect(screen.getByRole("link", { name: "Apri Sanity Studio" }).getAttribute("href")).toBe("https://ggomed.co.uk/studio");
+        expect(screen.getByText("ID bozza: drafts.d")).toBeTruthy();
+        expect(posts).toEqual([]);
     });
 
     it("opens any post past the five, publishes that one, and keeps what happened in view", async () => {
@@ -325,4 +333,31 @@ describe("the queue", () => {
         expect(within(screen.getByRole("dialog")).getByRole("button", { name: /Clip 5/ })).toBeTruthy();
         expect(screen.getByRole("heading", { name: "Già decise" })).toBeTruthy();
     });
+});
+
+it("finds a held title in the full queue, ignoring case and accents, then opens it without deciding", async () => {
+    const first = Array.from({ length: 5 }, (_, i) => row({ rowId: `first-${i}`, title: `Current post ${i}`, date: iso(2) }));
+    serve([[...first, row({ rowId: "held", title: "Caffè dopo la visita", date: iso(9) })]]);
+    render(<ReviewPage />);
+    await press("Tutta la coda");
+    const queue = within(screen.getByRole("dialog"));
+    fireEvent.change(queue.getByRole("searchbox", { name: "Cerca per titolo" }), { target: { value: "zzzz" } });
+    expect(queue.getByRole("status").textContent).toBe("Nessun elemento trovato.");
+    fireEvent.change(queue.getByRole("searchbox", { name: "Cerca per titolo" }), { target: { value: "CAFFE visita" } });
+    expect(queue.getByRole("status").textContent).toBe("Un elemento trovato.");
+    expect(queue.queryByRole("button", { name: /Current post/ })).toBeNull();
+    await press(/Caffè dopo la visita/);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Caffè dopo la visita" })).toBeTruthy();
+    expect(posts).toEqual([]);
+});
+
+it("offers search when only scheduled rows remain", async () => {
+    serve([[row({ status: "Scheduled", title: "A reel next month" }), row({ rowId: "r2", status: "Scheduled", title: "Another item" })]]);
+    render(<ReviewPage />);
+    const queue = within(await screen.findByRole("region", { name: "Tutta la coda" }));
+    fireEvent.change(queue.getByRole("searchbox", { name: "Cerca per titolo" }), { target: { value: "next month" } });
+    expect(queue.getByRole("link", { name: "A reel next month" }).getAttribute("href")).toBe("https://notion.so/r1");
+    expect(queue.queryByText("Another item")).toBeNull();
+    expect(posts).toEqual([]);
 });

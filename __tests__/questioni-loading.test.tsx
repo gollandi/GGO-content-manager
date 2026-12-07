@@ -9,7 +9,7 @@ vi.mock("../components/Registro", () => ({ Guilloche: () => null, Mark: () => nu
 const response = (value: unknown) => ({ ok: true, json: async () => value }) as Response;
 const desk = (title: string) => ({
   desk: [{ rowId: "fixture", title, type: "question", status: "Pending", priority: "Normal", due: null,
-    correction: "", body: "", videos: [], media: [], url: "" }],
+    correction: "", body: "", bodyComplete: true, videos: [], media: [], url: "" }],
   cached: false, generatedAt: "2026-09-08T10:00:00.000Z",
 });
 const house = { night: null, runs: { active: 0, failed: 0 }, pif: null, snapshot: null, errors: [] };
@@ -27,6 +27,41 @@ function withPipeline(fn: (url: string) => Promise<unknown>) {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Questioni independent loading", () => {
+  it("puts full context and source links ahead of the decision", async () => {
+    const state = desk("Clinical question");
+    const source = "https://example.org/primary-source";
+    const body = `${"a".repeat(700)}\n\nRead the proposed wording and [unsupported link](custom:open).`;
+    vi.stubGlobal("fetch", withPipeline(async (url) => response(url.includes("/house/") ? house : {
+      ...state, desk: [{ ...state.desk[0], body, bodyComplete: true, bodyLinks: [{ href: source, label: "Primary source" }] }],
+    })));
+    render(<QuestioniPage />);
+    fireEvent.click(await screen.findByText("Clinical question"));
+    expect(screen.getByText(/Read the proposed wording/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Primary source" }).getAttribute("href")).toBe(source);
+    expect(screen.queryByRole("link", { name: "unsupported link" })).toBeNull();
+    expect((screen.getByRole("button", { name: "Approva sul Desk" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it.each([
+    { body: "An old preview shorter than 700 characters.", bodyComplete: undefined },
+    { body: "", bodyComplete: false },
+  ])("keeps a route to the source when context is incomplete", async (context) => {
+    const state = desk("Question with incomplete context");
+    const source = "https://www.notion.so/0123456789abcdef0123456789abcdef";
+    const fetch = withPipeline(async (url) => response(url.includes("/house/") ? house : {
+      ...state, desk: [{ ...state.desk[0], ...context, url: source }],
+    }));
+    vi.stubGlobal("fetch", fetch);
+    render(<QuestioniPage />);
+    fireEvent.click(await screen.findByText("Question with incomplete context"));
+    expect(screen.getByText(/Il testo qui è incompleto/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Apri in Notion" }).getAttribute("href")).toBe(source);
+    const approve = screen.getByRole("button", { name: "Approva sul Desk" }) as HTMLButtonElement;
+    expect(approve.disabled).toBe(true);
+    fireEvent.click(approve);
+    expect(fetch.mock.calls.some(([url]) => url.includes("/decision"))).toBe(false);
+  });
+
   it("shows questions before the slower house summary resolves", async () => {
     const summary = deferred<Response>();
     vi.stubGlobal("fetch", withPipeline((url: string) => url.includes("/house/") ? summary.promise : Promise.resolve(response(desk("Ready question")))));
@@ -92,7 +127,7 @@ describe("Questioni independent loading", () => {
     render(<QuestioniPage />);
     const title = await screen.findByText("Decide me");
     await act(async () => { fireEvent.click(title); });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Approva" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Approva sul Desk" })); });
     await waitFor(() => expect(urls.filter((u) => u.startsWith("/api/review-dashboard/state")).length).toBe(2));
     expect(urls.some((u) => u.includes("refresh=1"))).toBe(false);
   });

@@ -49,6 +49,41 @@ beforeEach(() => {
 afterEach(() => { resetCancelloCaches(); vi.useRealTimers(); });
 
 describe("Cancello request volume and freshness", () => {
+  it("keeps a pending question's complete text without changing the editorial preview", async () => {
+    rows = [page("question"), page("editorial", { Type: select("publish-approval") })];
+    const prefix = "a".repeat(700);
+    blocks.mockImplementation(async ({ start_cursor }: { start_cursor?: string }) => ({
+      results: [{ type: "paragraph", paragraph: { rich_text: [{ plain_text: start_cursor ? "Decision and sources." : prefix }] } }],
+      next_cursor: start_cursor ? null : "next",
+    }));
+    const state = await loadCancelloState();
+    expect(state.desk[0]).toMatchObject({ body: `${prefix}\nDecision and sources.`, bodyComplete: true });
+    expect(state.desk[1].body).toBe(prefix);
+    expect(state.desk[1]).not.toHaveProperty("bodyComplete");
+    expect(blocks).toHaveBeenCalledTimes(4);
+  });
+
+  it("flags nested content and preserves native source links without reading child blocks", async () => {
+    rows = [page("nested"), page("linked")];
+    const paragraph = {
+      type: "paragraph", has_children: false,
+      paragraph: { rich_text: [{ plain_text: "Primary source", href: "https://example.org/source" }] },
+    };
+    blocks.mockImplementation(async ({ block_id }) => ({
+      results: block_id === "nested"
+        ? [paragraph, { type: "toggle", has_children: true, toggle: { rich_text: [{ plain_text: "Evidence inside" }] } }]
+        : [paragraph],
+      next_cursor: null,
+    }));
+    const result = await loadCancelloState();
+    expect(result.desk[0]).toMatchObject({ body: "Primary source\nEvidence inside", bodyComplete: false });
+    expect(result.desk[1]).toMatchObject({
+      body: "Primary source", bodyComplete: true,
+      bodyLinks: [{ href: "https://example.org/source", label: "Primary source" }],
+    });
+    expect(blocks.mock.calls.map(([request]) => request.block_id)).toEqual(["nested", "linked"]);
+  });
+
   it("reads a shared asset once and reuses unchanged bodies on the next snapshot", async () => {
     const first = await loadCancelloState();
     expect(first.desk).toHaveLength(233);

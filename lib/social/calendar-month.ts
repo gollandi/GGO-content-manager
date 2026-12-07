@@ -52,8 +52,8 @@ const WORD: Record<string, [string, Tone]> = {
     "In Production": ["In lavorazione", "work"],
     Review: ["Da decidere", "turn"],
     Approved: ["Approvato", "settled"],
-    Scheduled: ["Programmato", "settled"],
-    Published: ["Pubblicato", "settled"],
+    Scheduled: ["Programmato nel registro", "settled"],
+    Published: ["Pubblicato nel registro", "settled"],
     Blocked: ["Bloccato", "late"],
 };
 

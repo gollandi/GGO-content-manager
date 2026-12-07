@@ -7,6 +7,7 @@ import AskAgents from "../../components/social/AskAgents";
 import { uploadFile } from "../../lib/media/client-upload";
 import { eventWhen, readHistory } from "../../lib/cancello/history";
 import { comingDays, slotIsPast } from "../../lib/social/calendar-days";
+import { localDraftPrefix } from "../../lib/social/local-drafts";
 import { dayLabel, sentBackByJJ, submissionState, TYPE_LABEL, waitingForCorrection, type SubmissionView } from "../../lib/social/submission-state";
 
 /**
@@ -26,6 +27,50 @@ const CAPTION_MAX = 1900;
 
 type Sub = SubmissionView;
 interface Pick { key: string; file: File; url: string; uploadId?: string }
+interface DraftFields {
+    title: string;
+    type: string;
+    channels: string[];
+    caption: string;
+    hashtags: string;
+    date: string;
+    note: string;
+    reselectFiles: boolean;
+}
+
+const EMPTY_DRAFT: DraftFields = {
+    title: "", type: "Static", channels: ["Instagram"], caption: "", hashtags: "", date: "", note: "", reselectFiles: false,
+};
+
+function correctionDraft(s: Sub): DraftFields {
+    return {
+        title: s.title, type: TYPES.some(([type]) => type === s.contentType) ? s.contentType : "Static",
+        channels: CHANNELS.filter((channel) => s.channels.includes(channel)), caption: s.caption, hashtags: s.hashtags,
+        date: s.date && !slotIsPast(s.date) ? s.date : "", note: "Sostituisce la versione rimandata da JJ.", reselectFiles: false,
+    };
+}
+
+const draftKey = (prefix: string, correctionId: string | null) => `${prefix}:${correctionId ? `correction:${correctionId}` : "new"}`;
+
+function savedDraft(prefix: string, correctionId: string | null, fallback: DraftFields): DraftFields {
+    const raw = sessionStorage.getItem(draftKey(prefix, correctionId));
+    if (!raw) return fallback;
+    let saved: Partial<DraftFields> | null;
+    try { saved = JSON.parse(raw); } catch { return fallback; }
+    if (!saved || typeof saved !== "object") return fallback;
+    const type = TYPES.find(([candidate]) => candidate === saved.type)?.[0];
+    const channels = saved.channels;
+    return {
+        title: typeof saved.title === "string" ? saved.title : fallback.title,
+        type: type ?? fallback.type,
+        channels: Array.isArray(channels) ? CHANNELS.filter((channel) => channels.includes(channel)) : fallback.channels,
+        caption: typeof saved.caption === "string" ? saved.caption : fallback.caption,
+        hashtags: typeof saved.hashtags === "string" ? saved.hashtags : fallback.hashtags,
+        date: typeof saved.date === "string" ? saved.date : fallback.date,
+        note: typeof saved.note === "string" ? saved.note : fallback.note,
+        reselectFiles: saved.reselectFiles === true,
+    };
+}
 
 const fileUrl = (id: string, name: string) => `/api/social/submissions/file?id=${id}&name=${name}`;
 
@@ -171,32 +216,56 @@ function Preview({ type, picks, caption, hashtags }: { type: string; picks: Pick
 export default function PostsPage() {
     // Only the collaborator proposes (the route refuses anyone else): JJ reads the list.
     const { data: session, status } = useSession();
-    const reader = Boolean(session?.user?.role) && session?.user?.role !== "social";
+    if (status === "loading") return <p className="p-10 text-soft">Apro…</p>;
+    const { email, role } = session?.user ?? {};
+    const draftPrefix = role === "social" && email ? localDraftPrefix(email) : null;
+    return <PostsWorkspace key={draftPrefix ?? role} reader={Boolean(role) && role !== "social"} draftPrefix={draftPrefix} />;
+}
+
+function PostsWorkspace({ reader, draftPrefix }: { reader: boolean; draftPrefix: string | null }) {
     const [subs, setSubs] = useState<Sub[] | null>(null);
     const [loadError, setLoadError] = useState("");
     const [view, setView] = useState<"new" | "mine">("new");
     const [correcting, setCorrecting] = useState<Sub | null>(null);
     const [picks, setPicks] = useState<Pick[]>([]);
-    const [title, setTitle] = useState("");
-    const [type, setType] = useState<string>("Static");
-    const [channels, setChannels] = useState<string[]>(["Instagram"]);
-    const [caption, setCaption] = useState("");
-    const [hashtags, setHashtags] = useState("");
-    const [date, setDate] = useState("");
-    const [note, setNote] = useState("");
+    const [draft, setDraft] = useState(EMPTY_DRAFT);
+    const { title, type, channels, caption, hashtags, date, note, reselectFiles } = draft;
+    const [draftReady, setDraftReady] = useState(reader);
+    const [correctionProblem, setCorrectionProblem] = useState<"missing" | "unreadable" | null>(null);
+    const [storageUnavailable, setStorageUnavailable] = useState(false);
+    const [resumed, setResumed] = useState(false);
+    const baseline = useRef(EMPTY_DRAFT);
+    const change = (fields: Partial<DraftFields>) => setDraft((current) => ({ ...current, ...fields }));
     const [noPatient, setNoPatient] = useState(false);
     const [progress, setProgress] = useState<string | null>(null);
     const [message, setMessage] = useState<{ bad: boolean; text: string } | null>(null);
     const [asked, setAsked] = useState(false);
     const input = useRef<HTMLInputElement>(null);
+    const mounted = useRef(false);
+    const mediaUrls = useRef(new Set<string>());
+    const clearMedia = useCallback(() => {
+        for (const url of mediaUrls.current) URL.revokeObjectURL(url);
+        mediaUrls.current.clear();
+    }, []);
+    useEffect(() => {
+        mounted.current = true;
+        return () => {
+            mounted.current = false;
+            clearMedia();
+        };
+    }, [clearMedia]);
     const busy = progress !== null;
 
     const load = useCallback(async () => {
         try {
             const res = await fetch("/api/social/submissions", { cache: "no-store" });
             const json = await res.json().catch(() => ({}));
-            if (!res.ok) { setLoadError(json.error || `Caricamento non riuscito (${res.status})`); return; }
-            setLoadError(""); setSubs(json.submissions);
+            if (!res.ok || !Array.isArray(json.submissions)) {
+                setLoadError(typeof json.error === "string" && json.error ? json.error : "Non riesco a leggere i post.");
+                return;
+            }
+            setSubs(json.submissions);
+            setLoadError("");
         } catch { setLoadError("Non riesco a raggiungere il cockpit."); }
     }, []);
     useEffect(() => {
@@ -218,39 +287,96 @@ export default function PostsPage() {
         return () => window.removeEventListener("beforeunload", ask);
     }, [busy]);
 
-    /** A new proposal filled with the old words. The files cannot be carried over. */
-    const correct = useCallback((s: Sub) => {
-        setCorrecting(s);
-        // Files chosen for another post must not leave with this one.
-        setPicks((now) => { for (const p of now) URL.revokeObjectURL(p.url); return []; });
-        setTitle(s.title); setType(TYPES.some(([t]) => t === s.contentType) ? s.contentType : "Static");
-        setChannels(s.channels.filter((c) => (CHANNELS as readonly string[]).includes(c)));
-        setCaption(s.caption); setHashtags(s.hashtags);
-        setDate(s.date && !slotIsPast(s.date) ? s.date : ""); setNote("Sostituisce la versione rimandata da JJ."); setNoPatient(false); setMessage(null); setAsked(false);
-        setView("new");
-        window.history.replaceState(null, "", `/posts?correggi=${encodeURIComponent(s.id)}`);
-        window.scrollTo?.({ top: 0 });
-    }, []);
-    const answered = useRef(false);
+    const resetFilesAndNotices = useCallback(() => {
+        clearMedia();
+        setPicks([]);
+        setNoPatient(false);
+        setMessage(null);
+        setAsked(false);
+    }, [clearMedia]);
+
+    const openDraft = useCallback((source: Sub | null, showComposer: boolean) => {
+        resetFilesAndNotices();
+        setCorrectionProblem(null);
+        baseline.current = source ? correctionDraft(source) : EMPTY_DRAFT;
+        let fields = baseline.current;
+        if (draftPrefix) {
+            try { fields = savedDraft(draftPrefix, source?.id ?? null, fields); }
+            catch { setStorageUnavailable(true); }
+        }
+        setDraft(fields);
+        setResumed(fields !== baseline.current);
+        setCorrecting(source);
+        if (showComposer) {
+            setView("new");
+            window.history.replaceState(null, "", source ? `/posts?correggi=${encodeURIComponent(source.id)}` : "/posts");
+            window.scrollTo?.({ top: 0 });
+        }
+    }, [resetFilesAndNotices, draftPrefix]);
+    const correct = (source: Sub) => openDraft(source, true);
+
     useEffect(() => {
-        if (!subs || answered.current) return;
-        answered.current = true;
-        const id = new URLSearchParams(window.location.search).get("correggi");
-        const s = id ? subs.find((x) => x.id === id) : null;
-        if (s && sentBackByJJ(s)) Promise.resolve().then(() => correct(s));
-    }, [subs, correct]);
+        if (draftReady) return;
+        const explicit = new URLSearchParams(window.location.search).get("correggi");
+        let requested = explicit;
+        if (!requested && draftPrefix) {
+            try { requested = sessionStorage.getItem(`${draftPrefix}:active`); }
+            catch { setStorageUnavailable(true); }
+        }
+        if (requested && (!subs || loadError)) return;
+        const source = subs?.find((s) => s.id === requested) ?? null;
+        if (requested && (!source || !sentBackByJJ(source))) {
+            setCorrectionProblem(source?.unreadable ? "unreadable" : "missing");
+            return;
+        }
+        openDraft(source, Boolean(source) && window.location.hash !== "#miei");
+        setDraftReady(true);
+    }, [draftReady, draftPrefix, subs, loadError, openDraft]);
+
+    const correctionId = correcting?.id ?? null;
+    const draftChanged = JSON.stringify(draft) !== JSON.stringify(baseline.current);
+    const discardDraft = () => {
+        if (!window.confirm("Scartare le modifiche di questa bozza e deselezionare i file?")) return;
+        resetFilesAndNotices();
+        setDraft(baseline.current);
+        setResumed(false);
+    };
+    useEffect(() => {
+        if (!draftReady || !draftPrefix) return;
+        const key = draftKey(draftPrefix, correctionId);
+        const activeKey = `${draftPrefix}:active`;
+        const text = JSON.stringify(draft);
+        try {
+            if (text === JSON.stringify(baseline.current)) sessionStorage.removeItem(key);
+            else sessionStorage.setItem(key, text);
+            if (correctionId) sessionStorage.setItem(activeKey, correctionId);
+            else sessionStorage.removeItem(activeKey);
+            setStorageUnavailable(false);
+        } catch { setStorageUnavailable(true); }
+    }, [draft, correctionId, draftReady, draftPrefix]);
 
     const add = (list: FileList | null) => {
-        if (!list) return;
-        const files = Array.from(list);
-        setPicks((now) => [...now, ...files.map((file) => ({ key: crypto.randomUUID(), file, url: URL.createObjectURL(file) }))]);
+        if (!list?.length) return;
+        const added = Array.from(list, (file) => {
+            const url = URL.createObjectURL(file);
+            mediaUrls.current.add(url);
+            return { key: crypto.randomUUID(), file, url };
+        });
+        setPicks((current) => [...current, ...added]);
+        change({ reselectFiles: true });
+        setNoPatient(false);
         if (input.current) input.current.value = "";
     };
-    const drop = (key: string) => setPicks((now) => {
-        const gone = now.find((p) => p.key === key);
-        if (gone) URL.revokeObjectURL(gone.url);
-        return now.filter((p) => p.key !== key);
-    });
+    const drop = (key: string) => {
+        const gone = picks.find((p) => p.key === key);
+        if (!gone) return;
+        URL.revokeObjectURL(gone.url);
+        mediaUrls.current.delete(gone.url);
+        const remaining = picks.filter((p) => p.key !== key);
+        setPicks(remaining);
+        change({ reselectFiles: remaining.length > 0 });
+        setNoPatient(false);
+    };
     const move = (i: number, by: number) => setPicks((now) => {
         const next = [...now];
         const [p] = next.splice(i, 1);
@@ -291,10 +417,20 @@ export default function PostsPage() {
             });
             const json = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(json.error || "Non salvato. Riprova.");
-            for (const p of picks) URL.revokeObjectURL(p.url);
-            setPicks([]); setTitle(""); setCaption(""); setHashtags(""); setDate(""); setNote(""); setNoPatient(false);
-            setCorrecting(null); setAsked(false);
-            window.history.replaceState(null, "", "/posts");
+            if (draftPrefix) {
+                const key = draftKey(draftPrefix, correctionId);
+                const activeKey = `${draftPrefix}:active`;
+                try {
+                    // This request may finish after the user left the composer.
+                    // Only clear the browser copy if it is the version we sent.
+                    if (sessionStorage.getItem(key) === JSON.stringify(draft)) {
+                        sessionStorage.removeItem(key);
+                        if (correctionId && sessionStorage.getItem(activeKey) === correctionId) sessionStorage.removeItem(activeKey);
+                    }
+                } catch { setStorageUnavailable(true); }
+            }
+            if (!mounted.current) return;
+            openDraft(null, true);
             setMessage({ bad: false, text: "Mandato. Il server prepara i file, la casa fa il controllo e poi passa a JJ." });
             await load();
         } catch (err) {
@@ -319,13 +455,40 @@ export default function PostsPage() {
         <div className="flex gap-1 px-10 max-sm:px-5" role="group" aria-label="Che cosa vedere">
             {([["new", correcting ? "La correzione" : "Nuovo"], ["mine", `I tuoi post${subs ? ` (${subs.length})` : ""}`]] as const).map(([id, label]) => (
                 <button key={id} type="button" aria-pressed={view === id}
-                    onClick={() => { setView(id); window.history.replaceState(null, "", id === "mine" ? "#miei" : window.location.pathname + window.location.search); }}
+                    onClick={() => {
+                        setView(id);
+                        const path = correctionId ? `/posts?correggi=${encodeURIComponent(correctionId)}` : "/posts";
+                        window.history.replaceState(null, "", id === "mine" ? `${path}#miei` : path);
+                    }}
                     className={`min-h-11 rounded-xl px-4 font-semibold ${view === id ? "bg-ink text-white" : "hover:bg-stone"}`}>{label}</button>
             ))}
+            {correcting && <button type="button" className="act-quiet" disabled={busy} onClick={() => openDraft(null, true)}>Nuovo post</button>}
         </div>
     );
 
-    if (status === "loading") return <p className="p-10 text-soft">Apro…</p>;
+    if (!draftReady && view !== "mine") {
+        const canRetry = Boolean(loadError) || correctionProblem === "unreadable";
+        const canStartNew = canRetry || correctionProblem === "missing";
+        return (
+            <div className="px-10 py-8 max-sm:px-5">
+                <h1 className="document-title text-[2rem]">Riprendi la correzione</h1>
+                {canRetry ? (
+                    <p className="notice my-3" role="alert">{loadError || "Lo stato del post non è leggibile."} Riprova per riaprire la correzione.</p>
+                ) : correctionProblem === "missing" ? (
+                    <p className="notice my-3">Non trovo una correzione aperta tra le proposte recenti.</p>
+                ) : <p className="mt-2 text-soft">Apro…</p>}
+                {canStartNew && (
+                    <div className="flex flex-wrap gap-3">
+                        {canRetry && <button type="button" className="act-outline" onClick={() => void load()}>Riprova</button>}
+                        <button type="button" className="act-outline" onClick={() => {
+                            openDraft(null, true);
+                            setDraftReady(true);
+                        }}>Nuovo post</button>
+                    </div>
+                )}
+            </div>
+        );
+    }
     if (view === "mine" || reader) return (
         <div>
             <header className="px-10 pb-6 pt-9 max-sm:px-5 max-sm:pt-6"><h1 className="document-title text-[2.5rem] max-sm:text-[2rem]">{reader ? "Post proposti" : "I tuoi post"}</h1></header>
@@ -346,6 +509,17 @@ export default function PostsPage() {
                     <p className="mt-2 max-w-[42rem] text-soft">Il tuo lavoro finito. Da qui non si pubblica niente: prima il controllo della casa, poi decide JJ.</p>
                 </header>
                 {tabs}
+                {draftPrefix && (
+                    <div className="mx-10 mt-3 max-sm:mx-5">
+                        <p className="hint">
+                            {storageUnavailable ? "Il browser non riesce a salvare la bozza. Tieni aperta questa pagina."
+                                : resumed ? "Bozza ripresa in questa scheda."
+                                    : "La bozza si conserva in questa scheda. Se esci dalla pagina, dovrai scegliere di nuovo i file."}
+                            {" "}Evita nomi, recapiti o altri dati che rendono riconoscibile un paziente.
+                        </p>
+                        {draftChanged && <button type="button" className="act-quiet mt-1" disabled={busy} onClick={discardDraft}>Scarta bozza</button>}
+                    </div>
+                )}
 
                 {correcting && (
                     <div className="field-sun mt-6 px-10 py-5 max-sm:px-5">
@@ -359,12 +533,15 @@ export default function PostsPage() {
                     <div role="radiogroup" aria-label="Che cosa porti?">
                         <p className="label mb-2">Che cosa porti?</p>
                         <div className="flex flex-wrap gap-2.5">
-                            {TYPES.map(([id, label]) => <label key={id} className="choice"><input type="radio" name="type" checked={type === id} onChange={() => setType(id)} /> {label}</label>)}
+                            {TYPES.map(([id, label]) => <label key={id} className="choice"><input type="radio" name="type" checked={type === id} onChange={() => change({ type: id })} /> {label}</label>)}
                         </div>
                     </div>
 
                     <div>
                         <div className="field-rose p-5 max-sm:p-4">
+                            {resumed && reselectFiles && picks.length === 0 && (
+                                <p className="mb-3 font-semibold">Seleziona di nuovo i file e ricontrolla la conferma sulla privacy.</p>
+                            )}
                             {picks.length > 0 && (
                                 <ol className="mb-4 space-y-2">
                                     {picks.map((p, i) => (
@@ -392,32 +569,32 @@ export default function PostsPage() {
                     </div>
 
                     <label className="label">Titolo interno <span className="hint font-normal">(non esce)</span>
-                        <input className="field mt-1.5 font-normal" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
+                        <input className="field mt-1.5 font-normal" value={title} maxLength={120} onChange={(e) => change({ title: e.target.value })} /></label>
                     <label className="label">Testo, in inglese
-                        <textarea className="field mt-1.5 font-normal" rows={7} value={caption} onChange={(e) => setCaption(e.target.value)} />
+                        <textarea className="field mt-1.5 font-normal" rows={7} value={caption} onChange={(e) => change({ caption: e.target.value })} />
                         <span className={`mt-1 block font-normal tabular ${caption.trim().length > CAPTION_MAX ? "text-alarm" : "text-soft"}`}>{caption.trim().length} di {CAPTION_MAX} caratteri</span></label>
                     <label className="label">Hashtag
-                        <input className="field mt-1.5 font-normal" value={hashtags} maxLength={400} onChange={(e) => setHashtags(e.target.value)} placeholder="#menshealth #urology" /></label>
+                        <input className="field mt-1.5 font-normal" value={hashtags} maxLength={400} onChange={(e) => change({ hashtags: e.target.value })} placeholder="#menshealth #urology" /></label>
 
                     <div role="group" aria-label="Dove">
                         <p className="label mb-2">Dove</p>
                         <div className="flex flex-wrap gap-2.5">
-                            {CHANNELS.map((c) => <label key={c} className="choice"><input type="checkbox" checked={channels.includes(c)} onChange={(e) => setChannels(e.target.checked ? [...channels, c] : channels.filter((x) => x !== c))} /> {c}</label>)}
+                            {CHANNELS.map((c) => <label key={c} className="choice"><input type="checkbox" checked={channels.includes(c)} onChange={(e) => change({ channels: e.target.checked ? [...channels, c] : channels.filter((x) => x !== c) })} /> {c}</label>)}
                         </div>
                         <p className="hint mt-2">TikTok non passa da qui: si pubblica dal tuo accesso, dopo il sì di JJ.</p>
                     </div>
 
                     <div>
                         <p className="label">Quando, secondo te <span className="hint font-normal">(decide JJ)</span></p>
-                        <FreeDays value={date} onPick={setDate} mine={subs ?? []} />
+                        <FreeDays value={date} onPick={(value) => change({ date: value })} mine={subs ?? []} />
                         <label className="mt-3 flex flex-wrap items-center gap-3">
                             <span>Un altro giorno</span>
-                            <input type="date" className="field w-auto" value={date} onChange={(e) => setDate(e.target.value)} />
+                            <input type="date" className="field w-auto" value={date} onChange={(e) => change({ date: e.target.value })} />
                         </label>
                     </div>
 
                     <label className="label">Nota per JJ e il team <span className="hint font-normal">(facoltativa)</span>
-                        <input className="field mt-1.5 font-normal" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /></label>
+                        <input className="field mt-1.5 font-normal" value={note} maxLength={500} onChange={(e) => change({ note: e.target.value })} /></label>
 
                     <label className="flex min-h-11 cursor-pointer items-start gap-3">
                         <input type="checkbox" className="mt-0.5 size-6 flex-none" checked={noPatient} onChange={(e) => setNoPatient(e.target.checked)} />
