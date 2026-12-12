@@ -104,7 +104,39 @@ type RowInput = {
  */
 export function composePosts(row: RowInput): PostPreview[] {
     if (row.staged && row.staged.length > 0) return composeStaged(row.staged, row.platforms);
-    return [composePost(row)];
+    return composeByPlatform(row);
+}
+
+/**
+ * A Review row whose media carry a platform (an Instagram close and a Facebook
+ * close side by side) is composed once per platform, as staging composes it
+ * (ernesto-agents-house `mediaForPlatform`): each platform takes the untagged
+ * media plus those tagged for it. Platforms that end up identical are shown
+ * once. A row with no tagged media is one post, as before.
+ */
+function composeByPlatform(row: RowInput): PostPreview[] {
+    if (!row.media.some((m) => m.platform)) return [composePost(row)];
+    const listed = (row.platforms ?? "").split(",").map((p) => p.trim()).filter(Boolean);
+    const channelled = listed.filter((p) => CHANNELS[p]);
+    // Platforms the pipeline does not publish to (YouTube) stay on the first
+    // post's "elsewhere" line, as composePost lists them.
+    const elsewhere = listed.filter((p) => !CHANNELS[p]);
+    if (channelled.length === 0) return [composePost(row)];
+    const groups = new Map<string, PostPreview>();
+    for (const platform of channelled) {
+        const own = row.media.filter((m) => !m.platform || m.platform === platform);
+        const post = composePost({ ...row, platforms: platform, media: own });
+        const key = JSON.stringify([post.images.map((m) => m.url), post.video?.url ?? null]);
+        const existing = groups.get(key);
+        if (existing) {
+            for (const c of post.channels) if (!existing.channels.includes(c)) existing.channels.push(c);
+            continue;
+        }
+        groups.set(key, post);
+    }
+    const posts = [...groups.values()];
+    posts[0].elsewhere = Array.from(new Set(elsewhere));
+    return posts;
 }
 
 function composeStaged(staged: NonNullable<RowInput["staged"]>, platforms: string | null): PostPreview[] {

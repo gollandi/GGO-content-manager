@@ -37,7 +37,8 @@ import type {
 /* ── Response shapes (mirror the old server exactly) ─────────────────── */
 
 export interface VideoRef { url: string; name: string; path: string; ageDays: number }
-export interface MediaRef { kind: "image" | "video"; url: string }
+/** `platform`: the one Notion platform a render is for (Media Assets "Platform"); absent, it serves every platform. */
+export interface MediaRef { kind: "image" | "video"; url: string; platform?: string }
 export interface DeskRow {
     rowId: string; url: string; title: string; type: string; status: string | null;
     priority: string; due: string | null; correction: string; body: string;
@@ -488,7 +489,11 @@ async function resolvePostMedia(props: Props, context: ReadContext): Promise<{
     const assets = await mapLimit(relationIds(props, "Media Assets"), NOTION_CONCURRENCY, async (id) => {
         try {
             const page = await readPage(id, context);
-            return { location: propText(page.properties, "File Location"), format: propText(page.properties, "Format") };
+            return {
+                location: propText(page.properties, "File Location"),
+                format: propText(page.properties, "Format"),
+                platform: propText(page.properties, "Platform"),
+            };
         } catch { return null; }
     });
     for (const asset of assets) {
@@ -497,7 +502,7 @@ async function resolvePostMedia(props: Props, context: ReadContext): Promise<{
         if (kind === "other") { ignored += 1; continue; }
         const url = previewableUrl(asset.location, kind);
         if (!url) { unavailable += 1; continue; }
-        media.push({ kind, url });
+        media.push(asset.platform ? { kind, url, platform: asset.platform } : { kind, url });
     }
     // Staging uses the card for stories only (notion-to-sanity-sync.js).
     if (propText(props, "Content Type") === "Story" && !media.some((m) => m.kind === "image")) {

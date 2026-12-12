@@ -9,7 +9,8 @@ export type Decision = "approve" | "modify" | "reject" | "done" | "delete" | "se
 export type Target = "desk" | "calendar" | "website";
 
 export interface VideoRef { url: string; name?: string; path?: string; ageDays?: number }
-export interface MediaRef { kind: "image" | "video"; url: string }
+/** `platform`: the one Notion platform a render is for (Media Assets "Platform"); absent, it serves every platform. */
+export interface MediaRef { kind: "image" | "video"; url: string; platform?: string }
 export interface DeskRow {
     rowId: string; url: string; title: string; type: string; status: string;
     priority: string; due: string | null; correction: string; body: string;

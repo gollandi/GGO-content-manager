@@ -98,3 +98,26 @@ describe("when the staged version cannot be read", () => {
         expect(p.problems).toEqual(expect.arrayContaining([{ code: "no-channel" }, { code: "post-too-many", count: 2 }]));
     });
 });
+
+describe("media made for one platform", () => {
+    const tagged = (n: number, platform: string) => ({ ...img(n), platform });
+    it("shows each platform its own media, as staging sends them", () => {
+        const posts = composePosts(row({ media: [tagged(1, "Instagram"), tagged(2, "Instagram"), tagged(3, "Facebook"), tagged(4, "Facebook")] }));
+        expect(posts.map((p) => p.channels)).toEqual([["Instagram"], ["Facebook"]]);
+        expect(posts[0].images.map((m) => m.url)).toEqual([img(1).url, img(2).url]);
+        expect(posts[1].images.map((m) => m.url)).toEqual([img(3).url, img(4).url]);
+        expect(posts.flatMap((p) => p.problems)).toEqual([]);
+    });
+    it("adds the untagged media to every platform and merges platforms that end up the same", () => {
+        const posts = composePosts(row({ media: [img(1), img(2), tagged(3, "YouTube")], platforms: "Instagram, Facebook, YouTube" }));
+        expect(posts).toHaveLength(1);
+        expect(posts[0].channels).toEqual(["Instagram", "Facebook"]);
+        expect(posts[0].elsewhere).toEqual(["YouTube"]);
+        expect(posts[0].images.map((m) => m.url)).toEqual([img(1).url, img(2).url]);
+    });
+    it("a reel takes the video tagged for its platform", () => {
+        const fbVid = { ...vid, url: "/video?path=fb.mp4", platform: "Facebook" };
+        const posts = composePosts(row({ contentType: "Reel", media: [{ ...vid, platform: "Instagram" }, fbVid] }));
+        expect(posts.map((p) => p.video?.url)).toEqual([vid.url, fbVid.url]);
+    });
+});
