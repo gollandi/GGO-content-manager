@@ -115,6 +115,10 @@ describe("media made for one platform", () => {
         expect(posts[0].elsewhere).toEqual(["YouTube"]);
         expect(posts[0].images.map((m) => m.url)).toEqual([img(1).url, img(2).url]);
     });
+    it("keeps a platform's own warning instead of merging it into a sibling with the same media", () => {
+        const posts = composePosts(row({ contentType: "Reel", platforms: "Instagram, LinkedIn", media: [vid, { ...img(1), platform: "Facebook" }] }));
+        expect(posts.flatMap((p) => p.problems.map((q) => q.code))).toContain("channel-refuses");
+    });
     it("a reel takes the video tagged for its platform", () => {
         const fbVid = { ...vid, url: "/video?path=fb.mp4", platform: "Facebook" };
         const posts = composePosts(row({ contentType: "Reel", media: [{ ...vid, platform: "Instagram" }, fbVid] }));

@@ -126,7 +126,10 @@ function composeByPlatform(row: RowInput): PostPreview[] {
     for (const platform of channelled) {
         const own = row.media.filter((m) => !m.platform || m.platform === platform);
         const post = composePost({ ...row, platforms: platform, media: own });
-        const key = JSON.stringify([post.images.map((m) => m.url), post.video?.url ?? null]);
+        // Problems are part of the key: a platform that refuses the format
+        // (LinkedIn and a reel) must keep its warning, not vanish into a
+        // sibling with the same media.
+        const key = JSON.stringify([post.images.map((m) => m.url), post.video?.url ?? null, post.problems]);
         const existing = groups.get(key);
         if (existing) {
             for (const c of post.channels) if (!existing.channels.includes(c)) existing.channels.push(c);
