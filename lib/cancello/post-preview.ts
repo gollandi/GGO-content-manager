@@ -27,7 +27,7 @@ export type Problem =
     | { code: "no-text" } | { code: "no-kind" } | { code: "no-channel" }
     | { code: "kind-not-published"; kind: string } | { code: "channel-refuses"; channel: Channel }
     | { code: "reel-no-video" } | { code: "story-no-card" } | { code: "story-no-link" }
-    | { code: "carousel-count"; count: number } | { code: "post-too-many"; count: number }
+    | { code: "carousel-count"; count: number } | { code: "post-too-many"; count: number } | { code: "post-no-image" }
     | { code: "story-one-frame"; count: number } | { code: "video-unused" }
     | { code: "assets-unavailable"; count: number } | { code: "assets-ignored"; count: number }
     | { code: "staged-unreadable" };
@@ -193,6 +193,9 @@ export function composePost(row: RowInput): PostPreview {
     problems.push(...assetProblems(format, images, video));
     if (format === "story" && !storyLink) problems.push({ code: "story-no-link" });
     if (format && format !== "reel" && row.media.some((m) => m.kind === "video")) problems.push({ code: "video-unused" });
+    // Staging refuses a post that has media but no image of its own
+    // (ernesto-agents-house notion-to-sanity-sync.js); say so before approval.
+    if (format === "post" && images.length === 0 && (row.media.length > 0 || row.mediaIgnored)) problems.push({ code: "post-no-image" });
     if (row.mediaUnavailable) problems.push({ code: "assets-unavailable", count: row.mediaUnavailable });
     if (row.mediaIgnored) problems.push({ code: "assets-ignored", count: row.mediaIgnored });
     if (row.stagedUnreadable) problems.unshift({ code: "staged-unreadable" });

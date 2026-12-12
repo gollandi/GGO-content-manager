@@ -119,6 +119,10 @@ describe("media made for one platform", () => {
         const posts = composePosts(row({ contentType: "Reel", platforms: "Instagram, LinkedIn", media: [vid, { ...img(1), platform: "Facebook" }] }));
         expect(posts.flatMap((p) => p.problems.map((q) => q.code))).toContain("channel-refuses");
     });
+    it("flags a post left with no image of its own, as staging refuses it", () => {
+        const posts = composePosts(row({ contentType: "Static", media: [{ ...img(1), platform: "Instagram" }, vid] }));
+        expect(posts.find((p) => p.channels.includes("Facebook"))?.problems.map((q) => q.code)).toContain("post-no-image");
+    });
     it("a reel takes the video tagged for its platform", () => {
         const fbVid = { ...vid, url: "/video?path=fb.mp4", platform: "Facebook" };
         const posts = composePosts(row({ contentType: "Reel", media: [{ ...vid, platform: "Instagram" }, fbVid] }));

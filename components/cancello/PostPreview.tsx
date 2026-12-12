@@ -46,6 +46,7 @@ function problemText(p: Problem, lang: Lang): string {
         case "channel-refuses": return en ? `${p.channel} does not take this kind of post.` : `${p.channel} non accetta questo tipo di post.`;
         case "reel-no-video": return en ? "The reel has no video yet." : "Il reel non ha ancora il video.";
         case "carousel-count": return en ? `A carousel needs 2 to 10 images; this one has ${p.count}.` : `Un carosello vuole da 2 a 10 immagini; questo ne ha ${p.count}.`;
+        case "post-no-image": return en ? "This post has media but no image it can send; staging will refuse it." : "Questo post ha dei file ma nessuna immagine da inviare: lo staging lo rifiuterà.";
         case "post-too-many": return en ? `An image post takes one image; this one has ${p.count}. Make it a carousel.` : `Un post immagine ne prende una; questo ne ha ${p.count}. Va fatto carosello.`;
         case "story-one-frame": return en ? `A story takes exactly one image; this one has ${p.count}.` : `Una storia prende una sola immagine; questa ne ha ${p.count}.`;
         case "video-unused": return en ? "A video is attached but this kind of post does not carry it: it will not go out." : "C'è un video allegato ma questo tipo di post non lo porta: non uscirà.";

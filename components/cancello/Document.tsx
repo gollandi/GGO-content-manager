@@ -167,7 +167,7 @@ export function NextStrip({ entries, openKey, acted, decided, onOpen, onAll }: {
 /* ── The side: facts, words, acts ───────────────────────────────────────── */
 
 const MEDIA_REVIEW_BLOCKERS: ReadonlySet<Problem["code"]> = new Set([
-    "reel-no-video", "carousel-count", "post-too-many", "story-no-card", "story-one-frame",
+    "reel-no-video", "carousel-count", "post-too-many", "post-no-image", "story-no-card", "story-one-frame",
     "assets-unavailable", "staged-unreadable",
 ]);
 
