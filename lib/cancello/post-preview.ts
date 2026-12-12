@@ -27,7 +27,7 @@ export type Problem =
     | { code: "no-text" } | { code: "no-kind" } | { code: "no-channel" }
     | { code: "kind-not-published"; kind: string } | { code: "channel-refuses"; channel: Channel }
     | { code: "reel-no-video" } | { code: "story-no-card" } | { code: "story-no-link" }
-    | { code: "carousel-count"; count: number } | { code: "post-too-many"; count: number }
+    | { code: "carousel-count"; count: number } | { code: "post-too-many"; count: number } | { code: "post-no-image" }
     | { code: "story-one-frame"; count: number } | { code: "video-unused" }
     | { code: "assets-unavailable"; count: number } | { code: "assets-ignored"; count: number }
     | { code: "staged-unreadable" };
@@ -104,7 +104,42 @@ type RowInput = {
  */
 export function composePosts(row: RowInput): PostPreview[] {
     if (row.staged && row.staged.length > 0) return composeStaged(row.staged, row.platforms);
-    return [composePost(row)];
+    return composeByPlatform(row);
+}
+
+/**
+ * A Review row whose media carry a platform (an Instagram close and a Facebook
+ * close side by side) is composed once per platform, as staging composes it
+ * (ernesto-agents-house `mediaForPlatform`): each platform takes the untagged
+ * media plus those tagged for it. Platforms that end up identical are shown
+ * once. A row with no tagged media is one post, as before.
+ */
+function composeByPlatform(row: RowInput): PostPreview[] {
+    if (!row.media.some((m) => m.platform)) return [composePost(row)];
+    const listed = (row.platforms ?? "").split(",").map((p) => p.trim()).filter(Boolean);
+    const channelled = listed.filter((p) => CHANNELS[p]);
+    // Platforms the pipeline does not publish to (YouTube) stay on the first
+    // post's "elsewhere" line, as composePost lists them.
+    const elsewhere = listed.filter((p) => !CHANNELS[p]);
+    if (channelled.length === 0) return [composePost(row)];
+    const groups = new Map<string, PostPreview>();
+    for (const platform of channelled) {
+        const own = row.media.filter((m) => !m.platform || m.platform === platform);
+        const post = composePost({ ...row, platforms: platform, media: own });
+        // Problems are part of the key: a platform that refuses the format
+        // (LinkedIn and a reel) must keep its warning, not vanish into a
+        // sibling with the same media.
+        const key = JSON.stringify([post.images.map((m) => m.url), post.video?.url ?? null, post.problems]);
+        const existing = groups.get(key);
+        if (existing) {
+            for (const c of post.channels) if (!existing.channels.includes(c)) existing.channels.push(c);
+            continue;
+        }
+        groups.set(key, post);
+    }
+    const posts = [...groups.values()];
+    posts[0].elsewhere = Array.from(new Set(elsewhere));
+    return posts;
 }
 
 function composeStaged(staged: NonNullable<RowInput["staged"]>, platforms: string | null): PostPreview[] {
@@ -158,6 +193,9 @@ export function composePost(row: RowInput): PostPreview {
     problems.push(...assetProblems(format, images, video));
     if (format === "story" && !storyLink) problems.push({ code: "story-no-link" });
     if (format && format !== "reel" && row.media.some((m) => m.kind === "video")) problems.push({ code: "video-unused" });
+    // Staging refuses a post that has media but no image of its own
+    // (ernesto-agents-house notion-to-sanity-sync.js); say so before approval.
+    if (format === "post" && images.length === 0 && (row.media.length > 0 || row.mediaIgnored)) problems.push({ code: "post-no-image" });
     if (row.mediaUnavailable) problems.push({ code: "assets-unavailable", count: row.mediaUnavailable });
     if (row.mediaIgnored) problems.push({ code: "assets-ignored", count: row.mediaIgnored });
     if (row.stagedUnreadable) problems.unshift({ code: "staged-unreadable" });
