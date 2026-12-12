@@ -123,6 +123,12 @@ describe("media made for one platform", () => {
         const posts = composePosts(row({ contentType: "Static", media: [{ ...img(1), platform: "Instagram" }, vid] }));
         expect(posts.find((p) => p.channels.includes("Facebook"))?.problems.map((q) => q.code)).toContain("post-no-image");
     });
+    it("flags Facebook when the only image is reserved for Instagram", () => {
+        const posts = composePosts(row({ contentType: "Static", media: [{ ...img(1), platform: "Instagram" }] }));
+        const fb = posts.find((p) => p.channels.includes("Facebook"));
+        expect(fb?.problems).toContainEqual({ code: "platform-no-media", channel: "Facebook" });
+        expect(posts.find((p) => p.channels.includes("Instagram"))?.problems).toEqual([]);
+    });
     it("a reel takes the video tagged for its platform", () => {
         const fbVid = { ...vid, url: "/video?path=fb.mp4", platform: "Facebook" };
         const posts = composePosts(row({ contentType: "Reel", media: [{ ...vid, platform: "Instagram" }, fbVid] }));
