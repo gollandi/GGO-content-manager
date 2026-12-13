@@ -11,6 +11,7 @@ import type { DeskRow, Decision, Entry, HandOff, ReviewState } from "../../lib/c
 import { Icon, Sheet } from "../../components/Ui";
 import SocialToday from "../../components/cancello/SocialToday";
 import { DocumentStage, DocumentSide, NextStrip } from "../../components/cancello/Document";
+import type { MetaDestination } from "../../lib/cancello/meta-destinations";
 import { NoteSheet, OtherSheet, PublishSheet } from "../../components/cancello/GateSheets";
 
 /**
@@ -384,7 +385,7 @@ export default function ReviewPage() {
         entry: Entry,
         decision: Decision,
         comment: string,
-        opts: { date?: string; sanityId?: string; verdict?: "sent" | "not-sent"; linkedinDestination?: LinkedInDestination | "" } = {}
+        opts: { date?: string; sanityId?: string; verdict?: "sent" | "not-sent"; linkedinDestination?: LinkedInDestination | ""; metaDestinations?: MetaDestination[] } = {}
     ) {
         if ((decision === "modify" || decision === "comment" || decision === "request") && !comment.trim()) {
             setError(isSocial ? "Scrivi cosa va cambiato: la nota resta sul post." : entry.target === "website"
@@ -423,6 +424,7 @@ export default function ReviewPage() {
                     rowId: entry.rowId, decision, comment, target: entry.target,
                     ...(opts.date ? { date: opts.date } : {}),
                     ...(opts.linkedinDestination ? { linkedinDestination: opts.linkedinDestination } : {}),
+                    ...(opts.metaDestinations ? { metaDestinations: opts.metaDestinations } : {}),
                     ...(decision === "settle" ? { sanityId: opts.sanityId, verdict: opts.verdict } : {}),
                 }),
             });
@@ -635,6 +637,7 @@ export default function ReviewPage() {
 
             {sheetName === "publish" && (
                 <PublishSheet
+                    key={open.key}
                     entry={open}
                     busy={busy}
                     error={error}
@@ -647,11 +650,11 @@ export default function ReviewPage() {
                     onClose={closeSheet}
                     linkedinDestination={linkedinDestination}
                     onLinkedInDestination={setLinkedinDestination}
-                    onConfirm={() => void (open.family === "Buffer"
+                    onConfirm={(metaDestinations) => void (open.family === "Buffer"
                         ? decide(open, "send", note, { linkedinDestination })
                         : decide(open, "approve", note, {
                             ...(open.target === "calendar" && plannedDate ? { date: plannedDate } : {}),
-                            linkedinDestination,
+                            linkedinDestination, metaDestinations,
                         }))}
                 />
             )}

@@ -3,7 +3,8 @@
 import { LINKEDIN_DESTINATIONS, isLinkedInDestination, type LinkedInDestination } from "../../lib/cancello/linkedin-destination";
 
 import { useState } from "react";
-import { composePosts } from "../../lib/cancello/post-preview";
+import { META_DESTINATIONS, type MetaDestination } from "../../lib/cancello/meta-destinations";
+import { composePosts, type PostPreview } from "../../lib/cancello/post-preview";
 import type { Decision, Entry } from "../../lib/cancello/gate-types";
 import { readHistory } from "../../lib/cancello/history";
 import { dayLabel } from "../../lib/social/submission-state";
@@ -45,7 +46,7 @@ function Failure({ error }: { error: string | null }) {
 export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDate, onDate, note, onNote, onClose, onConfirm, linkedinDestination, onLinkedInDestination }: {
     entry: Entry; busy: boolean; error: string | null; plannedDate: string; needsDate: boolean; minDate: string;
     onDate: (value: string) => void; note: string; onNote: (value: string) => void;
-    onClose: () => void; onConfirm: () => void;
+    onClose: () => void; onConfirm: (metaDestinations?: MetaDestination[]) => void;
     linkedinDestination: LinkedInDestination | "";
     onLinkedInDestination: (destination: LinkedInDestination | "") => void;
 }) {
@@ -53,9 +54,26 @@ export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDa
     const publishes = reachesPublic(entry);
     const c = entry.calendar;
     const posts = c ? composePosts(c) : [];
-    const stills = posts.flatMap((p) => p.images).filter((m, i, all) => all.findIndex((x) => x.url === m.url) === i).slice(0, 10);
-    const problems = posts.some((p) => p.problems.length > 0);
+    const [selection, setSelection] = useState<MetaDestination[]>([...META_DESTINATIONS]);
+    const [failedEndings, setFailedEndings] = useState<Partial<Record<MetaDestination, string>>>({});
+    const meta = META_DESTINATIONS.map((channel) => ({ channel, post: posts.find((p) => p.channels.includes(channel)) }));
+    const both = meta.every(({ post }) => post !== undefined);
     const buffer = entry.family === "Buffer";
+    const canChoose = both && c?.status === "Review" && !buffer;
+    const active = canChoose ? selection : [...META_DESTINATIONS];
+    const destinations = channelsOf(entry).filter((channel) =>
+        !canChoose || !META_DESTINATIONS.some((m) => m === channel) || selection.some((m) => m === channel));
+    const activePosts = canChoose && c ? composePosts({ ...c, platforms: destinations.join(", ") }) : posts;
+    const stop = canChoose && (selection.length === 0
+        || meta.some(({ channel, post }) => active.includes(channel) && failedEndings[channel] !== undefined && failedEndings[channel] === post?.images.at(-1)?.url)
+        || activePosts.some(({ problems }) =>
+        problems.some(({ code }) => [
+            "no-text", "no-kind", "no-channel", "channel-refuses", "reel-no-video", "platform-no-media",
+            "carousel-count", "post-too-many", "post-no-image", "assets-unavailable", "staged-unreadable",
+            "youtube-no-title", "youtube-title-too-long",
+        ].includes(code))));
+    const stills = posts.flatMap((p) => p.images).filter((m, i, all) => all.findIndex((x) => x.url === m.url) === i).slice(0, 10);
+    const problems = activePosts.some((p) => p.problems.length > 0);
     const hasLinkedIn = /\blinkedin\b/i.test(c?.platforms ?? "") || /-linkedin-post\b/i.test(c?.sanitySync ?? "");
     const day = dayLabel(plannedDate);
     const title = !publishes
@@ -67,7 +85,7 @@ export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDa
                 : day ? `Esce al pubblico ${day}`
                     : "Esce al pubblico appena è pronto";
     const lead = c
-        ? `Su ${where(entry)}: ${[...new Set(posts.map((p) => whatItIs(p).toLowerCase()))].join(", ")}.${buffer ? " Vale la data dei post già preparati: se manca o è passata, escono subito." : ""}`
+        ? `Su ${join(destinations) || "nessun canale selezionato"}: ${[...new Set(activePosts.map((p) => whatItIs(p).toLowerCase()))].join(", ")}.${buffer ? " Vale la data dei post già preparati: se manca o è passata, escono subito." : ""}`
         : entry.target === "website"
             ? "La correzione diventa una bozza in Sanity. Non pubblica: si pubblica in Studio."
             : publishes ? "Con il tuo sì la casa può portarla fuori. Una bozza del sito resta da pubblicare in Studio." : "La casa prosegue il lavoro. Da qui non esce niente.";
@@ -75,7 +93,36 @@ export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDa
         <Sheet title={title} tone={publishes ? "publish" : "plain"} lead={<p className="max-w-[46ch]">{lead}</p>} onClose={onClose}>
             <Failure error={error} />
             <p className="font-semibold">{entry.title}</p>
-            {stills.length > 0 && (
+            {both && (
+                <fieldset className="mt-4 min-w-0" disabled={busy}>
+                    <legend className="font-bold">{canChoose ? "Destinazioni e ultima slide" : "Versioni per canale"}</legend>
+                    <div className="grid grid-cols-2 gap-2">
+                        {meta.map(({ channel, post }) => (
+                            <div key={channel} className="min-w-0 rounded-lg border border-line p-2">
+                                {canChoose ? (
+                                    <label className="flex min-h-11 cursor-pointer items-center gap-2 font-bold">
+                                        <input type="checkbox" checked={active.includes(channel)} onChange={(event) => {
+                                            const checked = event.target.checked;
+                                            setSelection((current) => META_DESTINATIONS.filter((m) => m === channel ? checked : current.includes(m)));
+                                        }} />
+                                        {channel}
+                                    </label>
+                                ) : <h3 className="font-bold">{channel}</h3>}
+                                <ChannelEnding channel={channel} post={post!} failed={failedEndings[channel]}
+                                    onError={(url) => setFailedEndings((current) => ({ ...current, [channel]: url }))} />
+                                {canChoose && !active.includes(channel) && <p className="hint mt-1">Non verrà pubblicato</p>}
+                            </div>
+                        ))}
+                    </div>
+                    {c?.contentType === "Carousel" && meta[0].post!.images.at(-1) && meta[1].post!.images.at(-1) && (
+                        <p className="hint mt-2">{meta[0].post!.images.at(-1)?.url === meta[1].post!.images.at(-1)?.url
+                            ? "Stesso file finale su entrambi i canali."
+                            : "File finali diversi: confronta le due anteprime."}</p>
+                    )}
+                    {canChoose && selection.length === 0 && <p className="notice mt-2">Spunta almeno una destinazione Meta.</p>}
+                </fieldset>
+            )}
+            {!both && stills.length > 0 && (
                 <ul className="mt-3 flex flex-wrap gap-2" aria-label="Le immagini, in ordine">
                     {stills.map((m, i) => (
                         <li key={m.url}>
@@ -114,7 +161,7 @@ export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDa
                 </label>
             )}
             <div className="mt-6 grid gap-2">
-                <button type="button" className={publishes ? "act-publish min-h-14" : "act-primary min-h-14"} disabled={!armed || busy || (!buffer && needsDate) || (hasLinkedIn && !linkedinDestination)} onClick={onConfirm}>
+                <button type="button" className={publishes ? "act-publish min-h-14" : "act-primary min-h-14"} disabled={!armed || busy || (!buffer && needsDate) || (hasLinkedIn && !linkedinDestination) || stop} onClick={() => onConfirm(canChoose ? selection : undefined)}>
                     {busy ? "Un momento…" : !publishes ? (entry.target === "website" ? "Sì, applica come bozza" : "Sì, approva") : buffer ? "Sì, invia" : c ? "Sì, pubblica" : "Sì, approva"}
                 </button>
                 <button type="button" className="act-text" onClick={onClose}>Torna al post</button>
@@ -124,6 +171,23 @@ export function PublishSheet({ entry, busy, error, plannedDate, needsDate, minDa
 }
 
 /** Send it back: one note, one act. */
+/** Show the actual last image in its original proportions, not a square crop. */
+function ChannelEnding({ channel, post, failed, onError }: {
+    channel: MetaDestination; post: PostPreview; failed?: string; onError: (url: string) => void;
+}) {
+    const last = post.images.at(-1);
+    if (post.video) return <video controls preload="metadata" playsInline src={proxyUrl(post.video.url)} aria-label={channel + ": anteprima video"} className="mt-1 w-full rounded-md" />;
+    if (!last || failed === last.url) return <p className="notice mt-1">{post.format === "carousel" ? "Ultima slide non visibile" : "Immagine non visibile"}</p>;
+    const label = post.format === "carousel" ? `Ultima slide (${post.images.length} di ${post.images.length})` : "Immagine del post";
+    return (
+        <figure className="mt-1">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={proxyUrl(last.url)} alt={`${channel}: ${label}`} onError={() => onError(last.url)} className="max-h-64 w-full rounded-md bg-neutral object-contain" />
+            <figcaption className="hint mt-1">{label}</figcaption>
+        </figure>
+    );
+}
+
 export function NoteSheet({ entry, busy, error, note, standing, onNote, onClose, onSend }: {
     entry: Entry; busy: boolean; error: string | null; note: string;
     /** The instruction already on the row, offered for editing: sending it unchanged says nothing new. */

@@ -33,6 +33,14 @@ describe("JJ's send orders", () => {
         expect(orders.readLinkedInDestination("abc123")).toBeUndefined();
     });
 
+    it("replays the original Meta selection independently of LinkedIn", () => {
+        orders.recordSendOrder("abc-123", "owner@example.com", undefined, "practice", ["Facebook"]);
+        expect(orders.readMetaDestinations("abc123")).toEqual(["Facebook"]);
+        expect(orders.readLinkedInDestination("abc123")).toBe("practice");
+        orders.withdrawSendOrder("abc123");
+        expect(orders.readMetaDestinations("abc123")).toBeUndefined();
+    });
+
     it("starts empty: approvals from before the store existed authorise nothing", () => {
         expect(orders.sendOrderIds().size).toBe(0);
     });

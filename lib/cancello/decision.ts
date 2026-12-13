@@ -27,6 +27,7 @@ import { runHouseScript } from "./house";
 import { liveDeps, sendRow, settlePost, type SettleVerdict } from "./buffer-send";
 import { platformLabel, recordIds, restagePlan, type RestagePlan } from "./post-state";
 import { readLinkedInDestination, recordSendOrder, withdrawSendOrder } from "./send-orders";
+import { META_DESTINATIONS, isMetaDestination, validMetaSelection, type MetaDestination } from "./meta-destinations";
 import { isLinkedInDestination, LINKEDIN_DESTINATIONS } from "./linkedin-destination";
 import { invalidateCancelloCache } from "./state";
 import { appendNote, formatNote, type NoteKind } from "./notes";
@@ -59,6 +60,8 @@ export interface DecisionInput {
     /** Calendar only: JJ edited the proposed publish date before sealing. */
     date?: string;
     linkedinDestination?: unknown;
+    /** An explicit selection within a dual Instagram/Facebook Review row. */
+    metaDestinations?: unknown;
     /** `settle` only: the post in doubt, and whether JJ found it on Buffer. */
     sanityId?: string;
     verdict?: SettleVerdict;
@@ -269,9 +272,26 @@ export async function applyCancelloDecision(input: DecisionInput, actor: Actor):
             return { rowId, status: label, notes: notes.text };
         }
 
+        let metaDestinations: MetaDestination[] | undefined;
+        let narrowedPlatforms: string[] | undefined;
+        if (input.metaDestinations !== undefined && (target !== "calendar" || decision !== "approve" || !validMetaSelection(input.metaDestinations))) {
+            throw new DecisionForbiddenError("Seleziona almeno uno tra Instagram e Facebook prima di approvare.");
+        }
+
         const linkedinDestination = isLinkedInDestination(input.linkedinDestination) ? input.linkedinDestination : undefined;
         if (target === "calendar" && (decision === "approve" || decision === "send")) {
             const facts = await liveDeps.getRow(rowId);
+            if (validMetaSelection(input.metaDestinations)) {
+                // Never use the UI's snapshot as authority for adding or removing channels.
+                await assertRowOf(rowId, "calendar");
+                if (facts?.status !== "Review" || !META_DESTINATIONS.every((channel) => facts.platforms.includes(channel))) {
+                    throw new DecisionForbiddenError("Le destinazioni o lo stato del post sono cambiati. Aggiorna la coda e ricontrolla le anteprime.");
+                }
+                metaDestinations = input.metaDestinations;
+                if (metaDestinations.length < META_DESTINATIONS.length) {
+                    narrowedPlatforms = facts.platforms.filter((channel) => !isMetaDestination(channel) || metaDestinations!.includes(channel));
+                }
+            }
             const stagedLinkedIn = facts?.sanityIds?.some((id) => platformLabel(id) === "LinkedIn");
             const hasLinkedIn = stagedLinkedIn || facts?.platforms?.some((platform) => platform.toLowerCase().trim() === "linkedin");
             if (hasLinkedIn) {
@@ -323,6 +343,9 @@ export async function applyCancelloDecision(input: DecisionInput, actor: Actor):
         // refuse, before anything is written, and say what settles it.
         const restage: RestagePlan = target === "calendar" && actor.role === "admin" ? await planRestage(rowId) : { kind: "none" };
         if (decision === "approve" && restage.kind === "blocked") throw new DecisionForbiddenError(restage.reason);
+        if (narrowedPlatforms && restage.kind !== "all") {
+            throw new DecisionForbiddenError("La consegna è già iniziata o lo stato è cambiato: non posso cambiare le destinazioni di questo post.");
+        }
         // A YouTube reply row: approving is posting, so the draft is stamped
         // (or the act refused); a rework clears earlier stamps.
         if (target === "desk") {
@@ -335,13 +358,17 @@ export async function applyCancelloDecision(input: DecisionInput, actor: Actor):
         }
 
         const properties: Record<string, unknown> = { Status: { select: { name: status } } };
+        if (narrowedPlatforms) properties.Platform = { multi_select: narrowedPlatforms.map((name) => ({ name })) };
         let notesText: string | undefined;
         // A calendar approval always leaves JJ's signed line in the notes,
         // comment or not, for the row's history. What authorises the send is
         // the order recorded below on the cockpit's disk, not this line.
         const signsApproval = target === "calendar" && decision === "approve";
         if (comment || signsApproval) {
-            const notes = await ownerNotes(rowId, target, actor, NOTE_KIND[decision] ?? "note", comment, collaboratorPage);
+            const signed = signsApproval && metaDestinations
+                ? [`Destinazioni Meta approvate: ${metaDestinations.join(", ")}.`, comment].filter(Boolean).join(" ")
+                : comment;
+            const notes = await ownerNotes(rowId, target, actor, NOTE_KIND[decision] ?? "note", signed, collaboratorPage);
             if (notes.prop) properties[notes.prop] = notes.value;
             notesText = notes.text;
             if (notes.skipped) noteSkipped = notes.skipped;
@@ -365,7 +392,8 @@ export async function applyCancelloDecision(input: DecisionInput, actor: Actor):
         if (target === "calendar") {
             // Any decision of his replaces the one before: an approval records
             // the order to send, anything else withdraws it.
-            if (signsApproval && linkedinDestination) recordSendOrder(rowId, actor.email || "JJ", undefined, linkedinDestination);
+            if (signsApproval && metaDestinations) recordSendOrder(rowId, actor.email || "JJ", undefined, linkedinDestination, metaDestinations);
+            else if (signsApproval && linkedinDestination) recordSendOrder(rowId, actor.email || "JJ", undefined, linkedinDestination);
             else if (signsApproval) recordSendOrder(rowId, actor.email || "JJ");
             else if (actor.role === "admin") withdrawSendOrder(rowId);
         }

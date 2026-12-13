@@ -122,6 +122,35 @@ describe("Cancello decisions", () => {
         expect(result).toEqual(expect.objectContaining({ send: expect.objectContaining({ outcome: "awaiting-staging" }) }));
     });
 
+    it.each([
+        { chosen: ["Instagram"], kept: ["Instagram", "YouTube"] },
+        { chosen: ["Facebook"], kept: ["Facebook", "YouTube"] },
+        { chosen: ["Instagram", "Facebook"], kept: null },
+    ])("persists $chosen without touching the other destinations", async ({ chosen, kept }) => {
+        const page = { parent: { type: "database_id", database_id: "calendar-db" },
+            properties: { Status: { type: "select", select: { name: "Review" } } } };
+        retrieve.mockResolvedValue(page);
+        getRow.mockResolvedValue({ status: "Review", platforms: ["Instagram", "Facebook", "YouTube"], sanityIds: [] });
+        sendRow.mockResolvedValue({ outcome: "awaiting-staging" });
+        await applyCancelloDecision({ rowId: "cal", target: "calendar", decision: "approve", metaDestinations: chosen }, OWNER);
+        const { properties } = update.mock.calls[0][0];
+        expect(properties.Status).toEqual({ select: { name: "Approved" } });
+        expect(properties["Sanity Sync"]).toEqual({ rich_text: [] });
+        expect(properties.Platform).toEqual(kept ? { multi_select: kept.map((name) => ({ name })) } : undefined);
+        expect(recordSendOrder).toHaveBeenCalledWith("cal", "JJ", undefined, undefined, chosen);
+        expect(recordSendOrder.mock.invocationCallOrder.at(-1)!).toBeLessThan(sendRow.mock.invocationCallOrder.at(-1)!);
+    });
+
+    it.each([{ choice: [] }, { choice: ["TikTok"] }, { choice: ["Instagram", "Instagram"] }, { choice: ["Instagram"] }])("rejects invalid or stale $choice before writing", async ({ choice }) => {
+        retrieve.mockResolvedValue({ parent: { type: "database_id", database_id: "calendar-db" } });
+        getRow.mockResolvedValue({ status: "Review", platforms: ["Instagram"], sanityIds: [] });
+        sendRow.mockClear();
+        await expect(applyCancelloDecision({ rowId: "cal", target: "calendar", decision: "approve", metaDestinations: choice }, OWNER))
+            .rejects.toBeInstanceOf(DecisionForbiddenError);
+        expect(update).not.toHaveBeenCalled();
+        expect(sendRow).not.toHaveBeenCalled();
+    });
+
     it("saves the destination before a LinkedIn approval can defer to staging", async () => {
         getRow.mockResolvedValue({ platforms: ["LinkedIn"], sanityIds: [] });
         sendRow.mockResolvedValue({ outcome: "awaiting-staging", posts: [] });

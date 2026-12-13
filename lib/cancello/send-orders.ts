@@ -19,6 +19,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { authDir } from "../auth/users";
+import { validMetaSelection, type MetaDestination } from "./meta-destinations";
 import { isLinkedInDestination, type LinkedInDestination } from "./linkedin-destination";
 
 export interface SendOrder {
@@ -28,6 +29,7 @@ export interface SendOrder {
     /** The admin account that approved. */
     by: string;
     linkedinDestination?: LinkedInDestination;
+    metaDestinations?: MetaDestination[];
 }
 
 interface OrdersFile { version: 1; orders: SendOrder[] }
@@ -56,10 +58,10 @@ function write(file: OrdersFile): void {
 }
 
 /** Record JJ's approval of a row as an order to send it. Idempotent. */
-export function recordSendOrder(rowId: string, by: string, at = new Date(), linkedinDestination?: LinkedInDestination): void {
+export function recordSendOrder(rowId: string, by: string, at = new Date(), linkedinDestination?: LinkedInDestination, metaDestinations?: MetaDestination[]): void {
     const file = read();
     const others = file.orders.filter((o) => norm(o.rowId) !== norm(rowId));
-    write({ version: 1, orders: [...others, { rowId, approvedAt: at.toISOString(), by, ...(linkedinDestination ? { linkedinDestination } : {}) }] });
+    write({ version: 1, orders: [...others, { rowId, approvedAt: at.toISOString(), by, ...(linkedinDestination ? { linkedinDestination } : {}), ...(metaDestinations ? { metaDestinations } : {}) }] });
 }
 
 /** Withdraw the order (a later decision of JJ's, or the row has gone out). */
@@ -80,6 +82,12 @@ export function sendOrderIds(): Set<string> {
 export function readLinkedInDestination(rowId: string): LinkedInDestination | undefined {
     const destination = read().orders.find((order) => norm(order.rowId) === norm(rowId))?.linkedinDestination;
     return isLinkedInDestination(destination) ? destination : undefined;
+}
+
+export function readMetaDestinations(rowId: string): MetaDestination[] | undefined {
+    const destinations = read().orders.find((order) => norm(order.rowId) === norm(rowId))?.metaDestinations;
+    if (destinations !== undefined && !validMetaSelection(destinations)) throw new Error("La scelta delle destinazioni Meta salvata non è valida.");
+    return destinations;
 }
 
 export const sendOrderKey = norm;
