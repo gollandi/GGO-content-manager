@@ -27,7 +27,7 @@ export type Problem =
     | { code: "no-text" } | { code: "no-kind" } | { code: "no-channel" }
     | { code: "kind-not-published"; kind: string } | { code: "channel-refuses"; channel: Channel }
     | { code: "reel-no-video" } | { code: "story-no-card" } | { code: "story-no-link" }
-    | { code: "carousel-count"; count: number } | { code: "post-too-many"; count: number } | { code: "post-no-image" }
+    | { code: "carousel-count"; count: number } | { code: "post-too-many"; count: number } | { code: "post-no-image" } | { code: "platform-no-media"; channel: Channel }
     | { code: "story-one-frame"; count: number } | { code: "video-unused" }
     | { code: "assets-unavailable"; count: number } | { code: "assets-ignored"; count: number }
     | { code: "staged-unreadable" };
@@ -126,6 +126,9 @@ function composeByPlatform(row: RowInput): PostPreview[] {
     for (const platform of channelled) {
         const own = row.media.filter((m) => !m.platform || m.platform === platform);
         const post = composePost({ ...row, platforms: platform, media: own });
+        // Every asset is reserved for another platform: staging refuses the
+        // row ("no media asset serves …"), so the gate says so before approval.
+        if (own.length === 0) post.problems.push({ code: "platform-no-media", channel: CHANNELS[platform] });
         // Problems are part of the key: a platform that refuses the format
         // (LinkedIn and a reel) must keep its warning, not vanish into a
         // sibling with the same media.
