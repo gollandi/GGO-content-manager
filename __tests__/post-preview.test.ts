@@ -215,5 +215,7 @@ describe("YouTube", () => {
         expect(composePosts(row({ platforms: "Instagram, YouTube", staged: [carousel] }))[0]).toMatchObject({ channels: ["Instagram"], elsewhere: ["YouTube"], problems: [] });
         const bad = composePosts(row({ staged: [{ ...doc, youtubeTitle: null }] }))[0];
         expect(bad.problems).toContainEqual({ code: "youtube-no-title" });
+        expect(composePosts(row({ staged: [{ ...doc, youtubeTitle: "b".repeat(101) }] }))[0].problems)
+            .toContainEqual({ code: "youtube-title-too-long", length: 101 });
     });
 });

@@ -166,6 +166,8 @@ export function NextStrip({ entries, openKey, acted, decided, onOpen, onAll }: {
 
 /* ── The side: facts, words, acts ───────────────────────────────────────── */
 
+// Media only. Text problems (no-text, the YouTube title) stay advisory here, as
+// they always have: they are shown on the post, and staging refuses the row loudly.
 const MEDIA_REVIEW_BLOCKERS: ReadonlySet<Problem["code"]> = new Set([
     "reel-no-video", "carousel-count", "post-too-many", "post-no-image", "platform-no-media", "story-no-card", "story-one-frame",
     "assets-unavailable", "staged-unreadable",

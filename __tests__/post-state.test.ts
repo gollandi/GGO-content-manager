@@ -33,6 +33,7 @@ describe("post state", () => {
         expect(otherFormatIds("social-abc")).toEqual([]);
         expect(platformLabel("social-abc")).toBe("social-abc");
         expect(platformLabel("social-2f0e-11-youtube-reel")).toBe("YouTube");
+        expect(otherFormatIds("social-2f0e-11-youtube-reel")).toContain("social-2f0e-11-youtube-post");
     });
 
     it("a held post blocks the plan whatever its sisters are", () => {

@@ -190,8 +190,8 @@ function composeByPlatform(row: RowInput): PostPreview[] {
 
 function composeStaged(staged: NonNullable<RowInput["staged"]>, platforms: string | null): PostPreview[] {
     const listed = (platforms ?? "").split(",").map((p) => p.trim()).filter(Boolean);
-    // YouTube listed on a row staging did not stage it for (not a reel) is not
-    // published from here, as on a Review row.
+    // YouTube listed but not staged (a row that is not a reel, or staged before
+    // YouTube was) is not published from here: the staged posts are what goes.
     const stagedYouTube = staged.some((doc) => doc.platform === "youtube");
     const elsewhere = Array.from(new Set(listed.filter((p) => !CHANNELS[p] || (CHANNELS[p] === "YouTube" && !stagedYouTube))));
     const groups = new Map<string, PostPreview>();

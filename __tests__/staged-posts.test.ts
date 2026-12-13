@@ -41,6 +41,7 @@ describe("a staged YouTube post", () => {
     it("marks a generative reel as staging's isSyntheticVideo does", () => {
         expect(isSyntheticAsset({ assetType: "Generative Reel", sourceSkill: null })).toBe(true);
         expect(isSyntheticAsset({ assetType: null, sourceSkill: "ginevra-la-generativa" })).toBe(true);
+        expect(isSyntheticAsset({ assetType: null, sourceSkill: "Ginevra" })).toBe(true);
         expect(isSyntheticAsset({ assetType: "Reel", sourceSkill: "Greta" })).toBe(false);
     });
 });
