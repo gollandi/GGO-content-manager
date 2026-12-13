@@ -45,10 +45,10 @@ describe("what it shows", () => {
 });
 
 describe("where it goes, and what would stop it", () => {
-    it("lists the channels this pipeline publishes to, and YouTube apart", () => {
-        const p = composePost(row({ contentType: "Reel", platforms: "Instagram, YouTube", media: [vid] }));
+    it("lists the channels this pipeline publishes to, and a platform it does not apart", () => {
+        const p = composePost(row({ contentType: "Reel", platforms: "Instagram, TikTok", media: [vid] }));
         expect(p.channels).toEqual(["Instagram"]);
-        expect(p.elsewhere).toEqual(["YouTube"]);
+        expect(p.elsewhere).toEqual(["TikTok"]);
     });
     it("says plainly what is missing", () => {
         expect(composePost(row({ caption: "  " })).problems).toContainEqual({ code: "no-text" });
@@ -133,5 +133,89 @@ describe("media made for one platform", () => {
         const fbVid = { ...vid, url: "/video?path=fb.mp4", platform: "Facebook" };
         const posts = composePosts(row({ contentType: "Reel", media: [{ ...vid, platform: "Instagram" }, fbVid] }));
         expect(posts.map((p) => p.video?.url)).toEqual([vid.url, fbVid.url]);
+    });
+});
+
+describe("YouTube", () => {
+    const title = "Varicocele: three signs worth a check";
+    const yt = (over: Partial<Parameters<typeof composePost>[0]>) =>
+        row({ contentType: "Reel", platforms: "Instagram, YouTube", media: [vid], topicTitle: title, ...over });
+
+    it("a reel goes to YouTube with the row's Topic Title, shown apart from Instagram", () => {
+        const posts = composePosts(yt({}));
+        expect(posts.map((p) => p.channels)).toEqual([["Instagram"], ["YouTube"]]);
+        const [ig, tube] = posts;
+        expect(ig.title).toBeNull();
+        expect(tube.title).toBe(title);
+        expect(tube.video).toEqual(vid);
+        expect(tube.text).toBe(ig.text);
+        expect(tube.problems).toEqual([]);
+        expect(posts[0].elsewhere).toEqual([]);
+    });
+    it("trims the title as staging does", () => {
+        expect(composePost(yt({ platforms: "YouTube", topicTitle: `  ${title}  ` })).title).toBe(title);
+    });
+    it("on a static or a carousel, YouTube stays on the elsewhere line and stops nothing", () => {
+        for (const contentType of ["Static", "Carousel"]) {
+            const media = contentType === "Static" ? [img(1)] : [img(1), img(2)];
+            const posts = composePosts(yt({ contentType, media, topicTitle: "" }));
+            expect(posts).toHaveLength(1);
+            expect(posts[0].channels).toEqual(["Instagram"]);
+            expect(posts[0].elsewhere).toEqual(["YouTube"]);
+            expect(posts[0].title).toBeNull();
+            expect(posts[0].problems).toEqual([]);
+        }
+    });
+    it("says when the title is missing", () => {
+        expect(composePost(yt({ platforms: "YouTube", topicTitle: "   " })).problems).toEqual([{ code: "youtube-no-title" }]);
+        // An older cached row has no topicTitle; its display placeholder is not a title.
+        expect(composePost(yt({ platforms: "YouTube", topicTitle: undefined, title: "(untitled)" })).problems).toEqual([{ code: "youtube-no-title" }]);
+        expect(composePost(yt({ platforms: "YouTube", topicTitle: undefined, title })).title).toBe(title);
+    });
+    it("says when the title is longer than YouTube takes, counting characters, not bytes", () => {
+        expect(composePost(yt({ platforms: "YouTube", topicTitle: "a".repeat(101) })).problems)
+            .toEqual([{ code: "youtube-title-too-long", length: 101 }]);
+        expect(composePost(yt({ platforms: "YouTube", topicTitle: "a".repeat(100) })).problems).toEqual([]);
+        // 100 emoji: 200 UTF-16 units, 100 characters.
+        expect(composePost(yt({ platforms: "YouTube", topicTitle: "\u{1F600}".repeat(100) })).problems).toEqual([]);
+    });
+    it("a YouTube reel without a video says so", () => {
+        const tube = composePosts(yt({ media: [img(1)] })).find((p) => p.channels.includes("YouTube"));
+        expect(tube?.problems).toContainEqual({ code: "reel-no-video" });
+    });
+    it("media tagged YouTube serve YouTube only", () => {
+        const ytVid = { ...vid, url: "/video?path=yt.mp4", platform: "YouTube" };
+        const posts = composePosts(yt({ media: [ytVid] }));
+        const ig = posts.find((p) => p.channels.includes("Instagram"));
+        const tube = posts.find((p) => p.channels.includes("YouTube"));
+        expect(tube?.video?.url).toBe(ytVid.url);
+        expect(tube?.problems).toEqual([]);
+        expect(ig?.video).toBeNull();
+        expect(ig?.problems).toEqual(expect.arrayContaining([{ code: "reel-no-video" }, { code: "platform-no-media", channel: "Instagram" }]));
+    });
+    it("Instagram and Facebook still merge beside YouTube", () => {
+        const posts = composePosts(yt({ platforms: "Instagram, Facebook, YouTube" }));
+        expect(posts.map((p) => p.channels)).toEqual([["Instagram", "Facebook"], ["YouTube"]]);
+    });
+    it("notes a realistic AI-generated video on YouTube only", () => {
+        const posts = composePosts(yt({ media: [{ ...vid, synthetic: true as const }] }));
+        expect(posts.find((p) => p.channels.includes("YouTube"))?.synthetic).toBe(true);
+        expect(posts.find((p) => p.channels.includes("Instagram"))?.synthetic).toBe(false);
+    });
+    it("an approved row shows the staged YouTube title and label", () => {
+        const doc = { platform: "youtube", format: "reel", caption: "Staged.", hashtags: [], storyLinkUrl: null, images: [], video: vid,
+            youtubeTitle: "Staged title", containsSyntheticMedia: true };
+        const ig = { ...doc, platform: "instagram", youtubeTitle: null };
+        const posts = composePosts(row({ platforms: "Instagram, YouTube", staged: [ig, doc] }));
+        expect(posts.map((p) => p.channels)).toEqual([["Instagram"], ["YouTube"]]);
+        expect(posts[1]).toMatchObject({ title: "Staged title", synthetic: true, problems: [] });
+        expect(posts[0]).toMatchObject({ title: null, synthetic: false });
+        // A carousel row staging staged without YouTube keeps YouTube on the elsewhere line.
+        const carousel = { ...ig, format: "carousel", video: null, images: [img(1), img(2)] };
+        expect(composePosts(row({ platforms: "Instagram, YouTube", staged: [carousel] }))[0]).toMatchObject({ channels: ["Instagram"], elsewhere: ["YouTube"], problems: [] });
+        const bad = composePosts(row({ staged: [{ ...doc, youtubeTitle: null }] }))[0];
+        expect(bad.problems).toContainEqual({ code: "youtube-no-title" });
+        expect(composePosts(row({ staged: [{ ...doc, youtubeTitle: "b".repeat(101) }] }))[0].problems)
+            .toContainEqual({ code: "youtube-title-too-long", length: 101 });
     });
 });

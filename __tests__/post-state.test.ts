@@ -32,6 +32,8 @@ describe("post state", () => {
         expect(otherFormatIds(ID)).toEqual(["post", "reel", "story"].map((f) => `social-2f0e-11-instagram-${f}`));
         expect(otherFormatIds("social-abc")).toEqual([]);
         expect(platformLabel("social-abc")).toBe("social-abc");
+        expect(platformLabel("social-2f0e-11-youtube-reel")).toBe("YouTube");
+        expect(otherFormatIds("social-2f0e-11-youtube-reel")).toContain("social-2f0e-11-youtube-post");
     });
 
     it("a held post blocks the plan whatever its sisters are", () => {
@@ -53,6 +55,9 @@ describe("post state", () => {
 
     it("with every post out, restages only for a platform that has none, and never guesses at foreign ids", () => {
         expect(restagePlan([ID], [twin(null, "published")], ["Instagram", "YouTube"]).kind).toBe("none");
+        // YouTube is staged for a reel only: added to a reel row, it is a platform waiting for its post.
+        const reelId = "social-2f0e-11-instagram-reel";
+        expect(restagePlan([reelId], [{ ...twin(null, "published"), _id: reelId }], ["Instagram", "YouTube"]).kind).toBe("unsent");
         expect(restagePlan([ID], [twin(null, "published")], ["Instagram", "LinkedIn"]).kind).toBe("unsent");
         expect(restagePlan([ID], [draft({ postId: "b", status: "queued" })], ["Facebook"]).kind).toBe("blocked");
         expect(restagePlan(["social-abc"], [{ _id: "social-abc", status: "published" }], ["Facebook"]).kind).toBe("none");

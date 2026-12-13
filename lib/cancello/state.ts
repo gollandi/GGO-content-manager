@@ -37,8 +37,11 @@ import type {
 /* ── Response shapes (mirror the old server exactly) ─────────────────── */
 
 export interface VideoRef { url: string; name: string; path: string; ageDays: number }
-/** `platform`: the one Notion platform a render is for (Media Assets "Platform"); absent, it serves every platform. */
-export interface MediaRef { kind: "image" | "video"; url: string; platform?: string }
+/**
+ * `platform`: the one Notion platform a render is for (Media Assets "Platform"); absent, it serves every platform.
+ * `synthetic`: a realistic AI-generated video (staging's `isSyntheticVideo`), which YouTube labels.
+ */
+export interface MediaRef { kind: "image" | "video"; url: string; platform?: string; synthetic?: true }
 export interface DeskRow {
     rowId: string; url: string; title: string; type: string; status: string | null;
     priority: string; due: string | null; correction: string; body: string;
@@ -59,6 +62,8 @@ export interface CalendarRow {
     platforms: string | null; date: string | null; variant: string | null;
     caption: string; hashtags: string; notes: string; canva: string | null;
     hasAssets: boolean; media: MediaRef[]; url: string; sourceUrl: string | null; createdAt: string;
+    /** `Topic Title` as written (empty when unset): a YouTube post's title. Optional: older cached snapshots lack it. */
+    topicTitle?: string;
     /** `Ordered By`. Since 27 November 2026 every approval is final; rows approved earlier under the old rule still need "Invia a Buffer" unless JJ ordered them. */
     orderedBy: string | null;
     /** `Sanity Sync` — non-empty once the house has staged the row's drafts. */
@@ -91,6 +96,10 @@ export interface StagedPost {
     storyLinkUrl: string | null;
     images: MediaRef[];
     video: MediaRef | null;
+    /** The YouTube title; null on every other platform's post. */
+    youtubeTitle: string | null;
+    /** The video is realistic AI-generated content; YouTube labels it. */
+    containsSyntheticMedia: boolean;
 }
 export interface WebsiteArticle {
     rowId: string; title: string; status: string | null; category: string | null;
@@ -450,8 +459,9 @@ export async function stagedPosts(sanitySync: string): Promise<StagedPost[]> {
     const fetched = await ggomedRawClient.fetch<{
         _id: string; platform: string | null; format: string | null; caption: string | null;
         hashtags: string[] | null; storyLinkUrl: string | null; images: (string | null)[] | null; video: string | null;
+        youtubeTitle: string | null; containsSyntheticMedia: boolean | null;
     }[]>(
-        `*[_id in $ids]{ _id, platform, format, caption, hashtags, storyLinkUrl, "images": mediaItems[].asset->url, "video": videoUrl }`,
+        `*[_id in $ids]{ _id, platform, format, caption, hashtags, storyLinkUrl, "images": mediaItems[].asset->url, "video": videoUrl, youtubeTitle, containsSyntheticMedia }`,
         { ids: ids.flatMap((id) => [`drafts.${id}`, id]) }
     );
     return preferDrafts(fetched, ids).map((d) => ({
@@ -462,7 +472,17 @@ export async function stagedPosts(sanitySync: string): Promise<StagedPost[]> {
         storyLinkUrl: d.storyLinkUrl,
         images: (d.images ?? []).filter((u): u is string => Boolean(u)).map((url) => ({ kind: "image" as const, url })),
         video: d.video ? { kind: "video" as const, url: d.video } : null,
+        youtubeTitle: typeof d.youtubeTitle === "string" ? d.youtubeTitle : null,
+        containsSyntheticMedia: d.containsSyntheticMedia === true,
     }));
+}
+
+// Staging's `isSyntheticVideo` (ernesto-agents-house notion-to-sanity-sync.js):
+// Ginevra's generative reels, which YouTube asks to be labelled.
+const SYNTHETIC_ASSET_TYPES = new Set(["Generative Reel"]);
+const SYNTHETIC_SOURCE_SKILLS = new Set(["Ginevra", "ginevra-la-generativa"]);
+export function isSyntheticAsset(asset: { assetType: string | null; sourceSkill: string | null }): boolean {
+    return SYNTHETIC_ASSET_TYPES.has(asset.assetType ?? "") || SYNTHETIC_SOURCE_SKILLS.has(asset.sourceSkill ?? "");
 }
 
 /** Staging's `classifyMediaFormat`, by the Media Asset's Format select. */
@@ -493,6 +513,8 @@ async function resolvePostMedia(props: Props, context: ReadContext): Promise<{
                 location: propText(page.properties, "File Location"),
                 format: propText(page.properties, "Format"),
                 platform: propText(page.properties, "Platform"),
+                assetType: propText(page.properties, "Asset Type"),
+                sourceSkill: propText(page.properties, "Source Skill"),
             };
         } catch { return null; }
     });
@@ -502,7 +524,8 @@ async function resolvePostMedia(props: Props, context: ReadContext): Promise<{
         if (kind === "other") { ignored += 1; continue; }
         const url = previewableUrl(asset.location, kind);
         if (!url) { unavailable += 1; continue; }
-        media.push(asset.platform ? { kind, url, platform: asset.platform } : { kind, url });
+        const synthetic = kind === "video" && isSyntheticAsset(asset);
+        media.push({ kind, url, ...(asset.platform ? { platform: asset.platform } : {}), ...(synthetic ? { synthetic: true as const } : {}) });
     }
     // Staging uses the card for stories only (notion-to-sanity-sync.js).
     if (propText(props, "Content Type") === "Story" && !media.some((m) => m.kind === "image")) {
@@ -727,6 +750,7 @@ async function loadCalendarRows(rows: PageObjectResponse[], context: ReadContext
         return {
             rowId: row.id,
             title: propText(row.properties, "Topic Title") || "(untitled)",
+            topicTitle: propText(row.properties, "Topic Title") || "",
             contentType: propText(row.properties, "Content Type"),
             status,
             platforms: propText(row.properties, "Platform"),
