@@ -57,6 +57,28 @@ function harness(facts: CalendarRowFacts, docs: SocialDoc[], site: (id: string) 
 }
 
 describe("Buffer hand-off", () => {
+    it("sends one selected Meta destination after staging, not both", async () => {
+        const id = "social-row-1-facebook-carousel";
+        const { deps, calls } = harness(row({ platforms: ["Facebook"], sanityIds: [id] }), [draft(id)]);
+        deps.metaDestinations = () => ["Facebook"];
+        expect((await sendRow("row-1", deps)).outcome).toBe("handed-off");
+        expect(calls.site).toEqual([{ id, action: "queue" }]);
+    });
+
+    it("holds both sends on stale staging or when the approved Meta pair is incomplete", async () => {
+        const stale = row({ platforms: ["Instagram"] });
+        const left = harness(stale, stale.sanityIds.map((id) => draft(id)));
+        const incomplete = row({ sanityIds: [stale.sanityIds[0]] });
+        const right = harness(incomplete, incomplete.sanityIds.map((id) => draft(id)));
+        right.deps.metaDestinations = () => ["Instagram", "Facebook"];
+        for (const { deps, calls } of [left, right]) {
+            expect((await sendRow("row-1", deps)).outcome).toBe("partial");
+            expect(calls.lock).toEqual([]);
+            expect(calls.site).toEqual([]);
+            expect(calls.rowStatus).toEqual([]);
+        }
+    });
+
     it("defers an unselected LinkedIn post and sends a saved approval choice after staging", async () => {
         const id = "social-row-1-linkedin-post";
         const facts = row({ sanityIds: [id], platforms: ["LinkedIn"] });

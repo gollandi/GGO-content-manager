@@ -40,6 +40,47 @@ beforeEach(() => { sessionStorage.clear(); window.history.replaceState(null, "",
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("publishing takes two steps", () => {
+    const mixedCarousel = () => row({ contentType: "Carousel", platforms: "Instagram, Facebook", media: [
+        { kind: "image", url: "/media?path=common.png" },
+        { kind: "image", url: "/media?path=ig-end.png", platform: "Instagram" },
+        { kind: "image", url: "/media?path=fb-end.png", platform: "Facebook" },
+    ] });
+
+    it.each([
+        { omit: null, selected: ["Instagram", "Facebook"] },
+        { omit: "Facebook", selected: ["Instagram"] },
+        { omit: "Instagram", selected: ["Facebook"] },
+    ])("visually compares the actual last slides and submits $selected", async ({ omit, selected }) => {
+        serve([[mixedCarousel()]]);
+        render(<ReviewPage />);
+        await press("Approva e pubblica…");
+        const instagram = screen.getByRole("img", { name: "Instagram: Ultima slide (2 di 2)" });
+        const facebook = screen.getByRole("img", { name: "Facebook: Ultima slide (2 di 2)" });
+        expect(instagram.getAttribute("src")).toContain("ig-end.png");
+        expect(facebook.getAttribute("src")).toContain("fb-end.png");
+        expect(screen.getByText(/File finali diversi/)).toBeTruthy();
+        if (omit) fireEvent.click(screen.getByRole("checkbox", { name: omit }));
+        await arm();
+        expect(posts).toHaveLength(0);
+        await press("Sì, pubblica");
+        expect(posts[0]).toMatchObject({ decision: "approve", metaDestinations: selected });
+    });
+
+    it("does not approve an empty selection or an ending that fails to load", async () => {
+        serve([[mixedCarousel()]]);
+        render(<ReviewPage />);
+        await press("Approva e pubblica…");
+        fireEvent.error(screen.getByRole("img", { name: "Facebook: Ultima slide (2 di 2)" }));
+        await arm();
+        const publish = screen.getByRole("button", { name: "Sì, pubblica" }) as HTMLButtonElement;
+        expect(publish.disabled).toBe(true);
+        fireEvent.click(screen.getByRole("checkbox", { name: "Facebook" }));
+        expect(publish.disabled).toBe(false);
+        fireEvent.click(screen.getByRole("checkbox", { name: "Instagram" }));
+        expect(publish.disabled).toBe(true);
+        expect(posts).toHaveLength(0);
+    });
+
     it("requires a choice for each LinkedIn post and sends the selected destination", async () => {
         serve([[row({ platforms: "LinkedIn" })]]);
         render(<ReviewPage />);

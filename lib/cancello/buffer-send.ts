@@ -50,7 +50,8 @@ import { publishSocialPost } from "../sanity/social-publish";
 import {
     alreadySent, heldMessage, isHeld, isRefusal, otherFormatIds, platformLabel, recordIds, withOtherFormats,
 } from "./post-state";
-import { readLinkedInDestination, sendOrderIds, sendOrderKey, withdrawSendOrder } from "./send-orders";
+import { isMetaDestination, sameMetaSelection, type MetaDestination } from "./meta-destinations";
+import { readLinkedInDestination, readMetaDestinations, sendOrderIds, sendOrderKey, withdrawSendOrder } from "./send-orders";
 
 import type { LinkedInDestination } from "./linkedin-destination";
 
@@ -136,6 +137,7 @@ export interface SendDeps {
     lock(id: string, rev: string, set: Record<string, unknown>): Promise<unknown>;
     writeBack(id: string, set: Record<string, unknown>): Promise<unknown>;
     postToSite(sanityId: string, action: "queue" | "publishNow", linkedinDestination?: LinkedInDestination): Promise<SiteResult>;
+    metaDestinations?(rowId: string): MetaDestination[] | undefined;
     linkedinDestination?(rowId: string): LinkedInDestination | undefined;
     setRowStatus(rowId: string, status: string): Promise<unknown>;
     /** Publish the socialPost in Studio: drafts.<id> becomes <id>. */
@@ -186,6 +188,18 @@ export async function sendRow(
     const base = { rowId, title: row.title };
     if (row.status !== "Approved") return { ...base, outcome: "not-approved", posts: [] };
     if (row.sanityIds.length === 0) return { ...base, outcome: "awaiting-staging", posts: [] };
+
+    // Before any lock or provider call, enforce the choice even on a later retry.
+    // The Calendar check also covers the interval before the order is saved.
+    const calendarMeta = row.platforms.filter(isMetaDestination);
+    const stagedMeta = [...new Set(row.sanityIds.map(platformLabel).filter(isMetaDestination))];
+    const approvedMeta = deps.metaDestinations?.(rowId);
+    if ((calendarMeta.length > 0 && stagedMeta.some((channel) => !calendarMeta.includes(channel)))
+        || (approvedMeta && (!sameMetaSelection(approvedMeta, calendarMeta) || !sameMetaSelection(approvedMeta, stagedMeta)))) {
+        return { ...base, outcome: "partial", posts: row.sanityIds.map((sanityId) => ({
+            sanityId, outcome: "stuck", detail: "Le versioni preparate non corrispondono alle destinazioni approvate. Nessun invio eseguito.",
+        })) };
+    }
 
     // A rework that changes the content type gives a platform's post a new id,
     // which knows nothing of the one already out: read those too.
@@ -463,6 +477,7 @@ export const liveDeps: SendDeps = {
     lock: (id, rev, set) => patchDraftIfRevision(id, rev, set, ["buffer.lastError"]),
     writeBack: (id, set) => patchDraft(id, set),
     postToSite,
+    metaDestinations: (rowId) => readMetaDestinations(rowId),
     linkedinDestination: (rowId) => readLinkedInDestination(rowId),
     publish: (sanityId) => publishSocialPost(sanityId),
     setRowStatus: (rowId, status) =>
