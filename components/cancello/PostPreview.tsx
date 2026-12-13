@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../Ui";
 import { proxyUrl } from "./AssetSheet";
 import { videoFrame } from "./VideoFrame";
-import type { PostPreview as Preview, Problem } from "../../lib/cancello/post-preview";
+import { YOUTUBE_TITLE_MAX, type PostPreview as Preview, type Problem } from "../../lib/cancello/post-preview";
 
 /**
  * The post as it will go out, in two halves that sit side by side: the stage
@@ -28,6 +28,13 @@ const T = {
     prev: { it: "Immagine precedente", en: "Previous image" },
     next: { it: "Immagine successiva", en: "Next image" },
     zoomOpen: { it: "Ingrandisci", en: "Enlarge" },
+    ytTitle: { it: "Titolo su YouTube", en: "Title on YouTube" },
+    ytNoTitle: { it: "Nessun titolo", en: "No title" },
+    ytCount: { it: "{n} caratteri su {max}", en: "{n} of {max} characters" },
+    synthetic: {
+        it: "YouTube lo segnalerà come contenuto alterato o sintetico: il video è generato con l'IA.",
+        en: "YouTube will label this as altered or synthetic content: the video is AI-generated.",
+    },
     kinds: {
         carousel: { it: "Carosello", en: "Carousel" },
         reel: { it: "Reel", en: "Reel" },
@@ -58,6 +65,12 @@ function problemText(p: Problem, lang: Lang): string {
         case "assets-ignored": return en ? `${p.count} attached file(s) are not an image or video the post can carry: they will not go out.` : `${p.count} file allegati non sono immagini o video che il post può portare: non usciranno.`;
         case "story-no-card": return en ? "The story has no card yet." : "La storia non ha ancora la card.";
         case "story-no-link": return en ? "The story has no link to send people to." : "La storia non ha il link a cui portare le persone.";
+        case "youtube-no-title": return en
+            ? "YouTube needs a title: the row's Topic Title is empty."
+            : "YouTube vuole un titolo: il Topic Title della riga è vuoto.";
+        case "youtube-title-too-long": return en
+            ? `The YouTube title is ${p.length} characters; YouTube takes at most ${YOUTUBE_TITLE_MAX}. Shorten the Topic Title.`
+            : `Il titolo per YouTube è di ${p.length} caratteri; YouTube ne accetta al massimo ${YOUTUBE_TITLE_MAX}. Accorcia il Topic Title.`;
     }
 }
 
@@ -107,6 +120,7 @@ export function PostStage({ post, lang = "it" }: { post: Preview; lang?: Lang })
 
     return (
         <div className="flex h-full min-h-0 w-full flex-col justify-center">
+            {typeof post.title === "string" && <YouTubeTitle title={post.title} lang={lang} />}
             {post.video ? (
                 <video
                     controls
@@ -174,6 +188,21 @@ export function PostStage({ post, lang = "it" }: { post: Preview; lang?: Lang })
     );
 }
 
+/** The title YouTube will show above the video, counted against its limit. */
+export function YouTubeTitle({ title, lang = "it" }: { title: string; lang?: Lang }) {
+    const n = Array.from(title).length;
+    const over = n > YOUTUBE_TITLE_MAX;
+    return (
+        <div className="mx-auto w-full max-w-[40rem] flex-none px-6 pb-4 pt-6 max-lg:pt-4">
+            <p className="text-soft">{T.ytTitle[lang]}</p>
+            <p className={`break-words text-[1.25rem] font-bold leading-snug ${title ? "" : "text-soft"}`}>{title || T.ytNoTitle[lang]}</p>
+            <p className={`tabular mt-1 ${over ? "font-semibold text-alarm" : "text-soft"}`} aria-label={fill(T.ytCount[lang], { n, max: YOUTUBE_TITLE_MAX })}>
+                {n}/{YOUTUBE_TITLE_MAX}
+            </p>
+        </div>
+    );
+}
+
 export function PostText({ post, lang = "it" }: { post: Preview; lang?: Lang }) {
     // Files this server holds. A staged post's live on Sanity's CDN and open there.
     const downloads = (post.video ? [post.video] : post.images).map((m) => proxyUrl(m.url))
@@ -194,6 +223,7 @@ export function PostText({ post, lang = "it" }: { post: Preview; lang?: Lang }) 
             ) : (
                 <p className="text-soft">{T.noText[lang]}</p>
             )}
+            {post.synthetic && <p role="note">{T.synthetic[lang]}</p>}
             {post.storyLink && (
                 <p className="break-words">
                     {T.link[lang]}: <a href={post.storyLink} target="_blank" rel="noreferrer" className="underline">{post.storyLink}</a>

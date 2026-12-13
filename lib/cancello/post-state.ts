@@ -50,9 +50,9 @@ export function isRefusal(httpStatus: number): boolean {
 }
 
 // notion-to-sanity-sync's ids: social-<calendar row>-<platform>-<format>.
-const POST_ID = /^(social-.+-(instagram|facebook|linkedin))-(post|reel|carousel|story)$/;
+const POST_ID = /^(social-.+-(instagram|facebook|linkedin|youtube))-(post|reel|carousel|story)$/;
 const FORMATS = ["post", "reel", "carousel", "story"];
-const PLATFORM_LABEL: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", linkedin: "LinkedIn" };
+const PLATFORM_LABEL: Record<string, string> = { instagram: "Instagram", facebook: "Facebook", linkedin: "LinkedIn", youtube: "YouTube" };
 
 export function platformLabel(id: string): string {
     return PLATFORM_LABEL[POST_ID.exec(id)?.[2] ?? ""] ?? id;
@@ -108,8 +108,14 @@ export function restagePlan(ids: string[], docs: PostRecord[], platforms: string
     const left = ids.filter((id) => alreadySent(byId.get(`drafts.${id}`)) || alreadySent(byId.get(id)));
     if (left.length === 0) return { kind: "all" };
     const staged = ids.map((id) => POST_ID.exec(id)?.[2]);
+    // Staging drops YouTube from anything but a reel: on such a row it is not
+    // a platform waiting for its post, and restaging would stage nothing new.
+    const reel = ids.some((id) => POST_ID.exec(id)?.[3] === "reel");
     const added = !staged.includes(undefined)
-        && platforms.some((p) => p.toLowerCase() in PLATFORM_LABEL && !staged.includes(p.toLowerCase()));
+        && platforms.some((p) => {
+            const key = p.toLowerCase().trim();
+            return key in PLATFORM_LABEL && (key !== "youtube" || reel) && !staged.includes(key);
+        });
     if (left.length === ids.length && !added) return { kind: "none" };
     const draftOnly = left.find((id) => !alreadySent(byId.get(id)));
     if (draftOnly) {

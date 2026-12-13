@@ -5,7 +5,14 @@ async function main() {
 const generatedAt = new Date().toISOString();
 const desk = [{ rowId: "fixture", title: "Verificare il calendario editoriale", type: "question", status: "Pending",
     priority: "Normal", due: null, correction: "", body: "Synthetic local test data", videos: [], media: [], url: "" }];
-await snapshot("cancello", async () => ({ generatedAt, cached: false, desk, wall: [], calendar: [], website: [], warnings: [] }),
+// A Review row for Instagram and YouTube: the Cancello's YouTube preview (title above the video, n/100).
+// The video path is synthetic; the media route answers 404 and the player stays empty.
+const calendar = [{ rowId: "fixture-youtube", title: "Varicocele: three signs worth a check", topicTitle: "Varicocele: three signs worth a check",
+    contentType: "Reel", status: "Review", platforms: "Instagram, YouTube", date: null, variant: null,
+    caption: "Synthetic local test data: a reel for Instagram and YouTube.", hashtags: "#varicocele #menshealth", notes: "", canva: null,
+    hasAssets: true, media: [{ kind: "video", url: "/video?path=%2Fsrv%2Fggomed-media%2Ffixture-reel.mp4" }], url: "", sourceUrl: null,
+    createdAt: generatedAt, orderedBy: null, sanitySync: "" }];
+await snapshot("cancello", async () => ({ generatedAt, cached: false, desk, wall: [], calendar, website: [], warnings: [] }),
     { ttlMs: 300_000, valid: () => true });
 await snapshot("house", async () => ({ generatedAt,
     awaiting: { total: 0, social: 0, desk: 0, website: 0, impact: 0, oldestDays: null, scheduled: 0, needsOpen: 0,
